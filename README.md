@@ -3,80 +3,83 @@
 **Vehicle Underbody Positioning and Recognition System · Client**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-lightgrey?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/UI-Qt%206%20Widgets-lightgrey?style=flat-square" alt="Qt 6" />
-  <img src="https://img.shields.io/badge/Build-CMake-lightgrey?style=flat-square" alt="CMake" />
-  <img src="https://img.shields.io/badge/Link-TCP-lightgrey?style=flat-square" alt="TCP" />
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 </p>
 
-VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf` 录制/回放与 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs-support) 项目.
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
+</p>
 
-## 功能
+VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf` recording/playback and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs-support) project.
 
-- **单 TCP 连接** - JSON 控制命令, 服务端主动推送 BF / 扫描 / 推理二进制帧.
-- **直连与联调** - 板卡固定 `192.168.50.10:8080` 并提供 DHCP; 无板卡时可用 `vuprs_mock_server` 联调.
-- **波束控制** - 参数读取与修改, 波束算法切换, 指向调整, 启动, 停止与复位.
-- **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样.
-- **空间扫描** - 半球热力图, 斐波那契网格, 反距离加权插值, 色标, 最大能量点与波束指向标记.
-- **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
-- **录制回放** - 自描述 `.vbf` 录制, 时间段选择, 暂停/拖动定位与 CSV 导出.
+## Features
 
-## 文档
+- **Single TCP link** - JSON control commands plus binary BF / scan / inference frames pushed by the server.
+- **Direct link & mock** - the board is fixed at `192.168.50.10:8080` and serves DHCP; use `vuprs_mock_server` when no board is available.
+- **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
+- **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout and per-pixel min/max downsampling.
+- **Spatial scan** - hemisphere heat map with a Fibonacci grid, inverse-distance weighting, color scale, peak marker and beam-pointing marker.
+- **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
+- **Recording & playback** - self-describing `.vbf` recording, time-range selection, pause/seek and CSV export.
 
-| 文档 | 内容 |
+## Documentation
+
+| Document | Content |
 | :--- | :--- |
-| [使用说明](./doc/usage.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
-| [`.vbf` 格式](./doc/vbf_format.md) | 逐字节文件结构, 数据类型与读取规则 |
-| [网络协议](./doc/protocol_cmd.md) | 控制命令, 错误码与数据帧格式 |
-| [配置模板](./doc/client_config.json) | 客户端默认配置 |
+| [Usage](./doc/usage.md) | Connection, control, display, recording, playback, settings and FAQ |
+| [`.vbf` format](./doc/vbf_format.md) | Byte-level file layout, data types and read rules |
+| [Network protocol](./doc/protocol_cmd.md) | Control commands, error codes and frame layouts |
+| [Config template](./doc/client_config.json) | Default client configuration |
 
-## 环境依赖
+## Requirements
 
-| 依赖 | 说明 |
+| Dependency | Notes |
 | :--- | :--- |
-| 操作系统 | Windows 10/11 |
+| OS | Windows 10/11 |
 | Qt | 6.11 MinGW 64-bit (Core, Widgets, Network, Test) |
-| MinGW | 13.1 (随 Qt 安装) |
+| MinGW | 13.1 (bundled with Qt) |
 | CMake | >= 3.16 |
-| Shell | Git Bash 或 MSYS2 Bash |
+| Shell | Git Bash or MSYS2 Bash |
 
-## 构建
+## Build
 
-在 Git Bash 中执行:
+Run in Git Bash:
 
 ```bash
 ./build.sh
 ```
 
-默认 Release 构建, 构建后运行测试, 产物为 `build/vuprs_client.exe`. Qt/MinGW 路径可通过 `QT_ROOT` 和 `MINGW_BIN` 覆盖.
+Release build by default; tests run after the build and the output is `build/vuprs_client.exe`. Override the Qt/MinGW paths with `QT_ROOT` and `MINGW_BIN`.
 
-## 运行
+## Run
 
 ```bash
-# 板卡直连
+# Board
 ./build/vuprs_client.exe --connect --host 192.168.50.10 --port 8080
 
-# 本地 mock
+# Local mock
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 
-# 回放
+# Playback
 ./build/vuprs_client.exe --playback recordings/xxx.vbf
 ```
 
-详见 [使用说明](./doc/usage.md).
+See [Usage](./doc/usage.md) for details.
 
-## 仓库结构
+## Repository Layout
 
-| 路径 | 内容 |
+| Path | Content |
 | :--- | :--- |
-| `core/` | 帧编解码, 斐波那契网格, 波形环形缓冲, 配置读写 |
-| `net/` | TCP 控制/数据客户端与命令队列 |
-| `record/` | `.vbf` 读写, CSV 导出与录制线程 |
-| `ui/` | 主窗口, 设置对话框, 波形与半球热力图控件 |
-| `tests/` | 协议, 网格, 缓冲, 配置, 录制与回放测试 |
-| `doc/` | 使用说明, 协议与文件格式文档 |
-| `build.sh` | 构建脚本 |
-| `CMakeLists.txt` | 构建定义 |
+| `core/` | Frame codec, Fibonacci grid, waveform ring buffer, configuration |
+| `net/` | TCP control/data client and command queue |
+| `record/` | `.vbf` read/write, CSV export and recording thread |
+| `ui/` | Main window, settings dialog, waveform and hemisphere widgets |
+| `tests/` | Protocol, grid, buffer, configuration, recording and playback tests |
+| `doc/` | Usage, protocol and file-format documents |
+| `build.sh` | Build script |
+| `CMakeLists.txt` | Build definition |
 
 ---
 _Shixuan Liu 2025_

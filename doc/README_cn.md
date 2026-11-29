@@ -1,0 +1,85 @@
+# VUPRS Client
+
+**Vehicle Underbody Positioning and Recognition System · Client**
+
+<p align="center">
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
+</p>
+
+<p align="center">
+  <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
+</p>
+
+VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf` 录制/回放与 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs-support) 项目.
+
+## 功能
+
+- **单 TCP 连接** - JSON 控制命令, 服务端主动推送 BF / 扫描 / 推理二进制帧.
+- **直连与联调** - 板卡固定 `192.168.50.10:8080` 并提供 DHCP; 无板卡时可用 `vuprs_mock_server` 联调.
+- **波束控制** - 参数读取与修改, 波束算法切换, 指向调整, 启动, 停止与复位.
+- **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样.
+- **空间扫描** - 半球热力图, 斐波那契网格, 反距离加权插值, 色标, 最大能量点与波束指向标记.
+- **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
+- **录制回放** - 自描述 `.vbf` 录制, 时间段选择, 暂停/拖动定位与 CSV 导出.
+
+## 文档
+
+| 文档 | 内容 |
+| :--- | :--- |
+| [使用说明](./usage.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
+| [`.vbf` 格式](./vbf_format.md) | 逐字节文件结构, 数据类型与读取规则 |
+| [网络协议](./protocol_cmd.md) | 控制命令, 错误码与数据帧格式 |
+| [配置模板](./client_config.json) | 客户端默认配置 |
+
+## 环境依赖
+
+| 依赖 | 说明 |
+| :--- | :--- |
+| 操作系统 | Windows 10/11 |
+| Qt | 6.11 MinGW 64-bit (Core, Widgets, Network, Test) |
+| MinGW | 13.1 (随 Qt 安装) |
+| CMake | >= 3.16 |
+| Shell | Git Bash 或 MSYS2 Bash |
+
+## 构建
+
+在 Git Bash 中执行:
+
+```bash
+./build.sh
+```
+
+默认 Release 构建, 构建后运行测试, 产物为 `build/vuprs_client.exe`. Qt/MinGW 路径可通过 `QT_ROOT` 和 `MINGW_BIN` 覆盖.
+
+## 运行
+
+```bash
+# 板卡直连
+./build/vuprs_client.exe --connect --host 192.168.50.10 --port 8080
+
+# 本地 mock
+./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
+
+# 回放
+./build/vuprs_client.exe --playback recordings/xxx.vbf
+```
+
+详见 [使用说明](./usage.md).
+
+## 仓库结构
+
+| 路径 | 内容 |
+| :--- | :--- |
+| `core/` | 帧编解码, 斐波那契网格, 波形环形缓冲, 配置读写 |
+| `net/` | TCP 控制/数据客户端与命令队列 |
+| `record/` | `.vbf` 读写, CSV 导出与录制线程 |
+| `ui/` | 主窗口, 设置对话框, 波形与半球热力图控件 |
+| `tests/` | 协议, 网格, 缓冲, 配置, 录制与回放测试 |
+| `doc/` | 使用说明, 协议与文件格式文档 |
+| `build.sh` | 构建脚本 |
+| `CMakeLists.txt` | 构建定义 |
+
+---
+_Shixuan Liu 2025_
