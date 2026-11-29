@@ -12,7 +12,7 @@
   <b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
 </p>
 
-VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf` recording/playback and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs-support) project.
+VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf` recording/playback and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
 
 ## Features
 
