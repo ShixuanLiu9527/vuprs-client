@@ -82,4 +82,4 @@ See [Usage](./doc/usage.md) for details.
 | `CMakeLists.txt` | Build definition |
 
 ---
-_Shixuan Liu 2025_
+shixuanliu2025

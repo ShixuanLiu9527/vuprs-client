@@ -1,429 +1,435 @@
-# VUPRS 客户端使用说明
+# VUPRS Client Usage Guide
 
-本文面向客户端使用者, 说明连接, 控制, 显示, 录制, 回放和设置操作. 编译方法, 环境依赖和构建脚本见仓库根目录 [README.md](../README.md). `.vbf` 文件格式见 [vbf_format.md](vbf_format.md). 网络协议见 [protocol_cmd.md](protocol_cmd.md).
+[← Back to home](../README.md)
 
-## 1. 启动程序
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="./usage_cn.md">简体中文</a>
+</p>
 
-构建完成后运行:
+This document is intended for client users and explains connection, control, display, recording, playback and settings. For compilation, environment dependencies and the build script, see [README.md](../README.md) in the repository root. For the `.vbf` file format, see [vbf_format.md](vbf_format.md). For the network protocol, see [protocol_cmd.md](protocol_cmd.md).
+
+## 1. Launching the Program
+
+After building, run:
 
 ```bash
 ./build/vuprs_client.exe
 ```
 
-直接在资源管理器中双击 `vuprs_client.exe` 时, 系统必须能找到 Qt DLL. 可以执行 `windeployqt` 部署依赖, 或把 `D:/QT6.11/6.11.0/mingw_64/bin` 加入系统 `PATH`. 具体步骤见 [README.md](../README.md).
+When `vuprs_client.exe` is double-clicked directly in File Explorer, the system must be able to find the Qt DLLs. You can run `windeployqt` to deploy the dependencies, or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`. For details, see [README.md](../README.md).
 
-### 1.1 命令行参数
+### 1.1 Command-Line Arguments
 
-| 参数 | 说明 |
+| Argument | Description |
 | :--- | :--- |
-| `--host <host>` | 配合 `--connect` 使用, 指定服务器地址 |
-| `--port <port>` | 配合 `--connect` 使用, 指定服务器端口 |
-| `--connect` | 启动后自动连接. 未给 `--host` 时使用 `127.0.0.1`, 未给 `--port` 或端口无效时使用 `18080` |
-| `--playback <file>` | 启动后打开指定 `.vbf` 或 `.part` 文件并进入回放 |
-| `--tab <index>` | 启动后切换到指定标签页: `0` 为 BF 波形, `1` 为半球能量, `2` 为协议日志 |
-| `--screenshot <file>` | 等待一段时间后把主窗口保存为图片并退出, 用于界面自动化 |
-| `--screenshot-delay <ms>` | 截图前等待的毫秒数, 默认 `1500`, 最小 `100` |
-| `-h`, `--help` | 显示帮助 |
-| `--version` | 显示版本 |
+| `--host <host>` | Used with `--connect`; specifies the server address |
+| `--port <port>` | Used with `--connect`; specifies the server port |
+| `--connect` | Connect automatically after startup. Uses `127.0.0.1` if `--host` is not given, and `18080` if `--port` is not given or invalid |
+| `--playback <file>` | Open the specified `.vbf` or `.part` file after startup and enter playback |
+| `--tab <index>` | Switch to the specified tab after startup: `0` for BF waveform, `1` for hemisphere energy, `2` for protocol log |
+| `--screenshot <file>` | Wait for a period, save the main window as an image and exit; used for UI automation |
+| `--screenshot-delay <ms>` | Milliseconds to wait before the screenshot, default `1500`, minimum `100` |
+| `-h`, `--help` | Show help |
+| `--version` | Show version |
 
-示例:
+Example:
 
 ```bash
-# DHCP 直连板卡
+# DHCP direct connection to the board
 ./build/vuprs_client.exe --connect --host 192.168.50.10 --port 8080
 
-# 连接本机 mock
+# Connect to the local mock
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 
-# 打开录制文件回放
+# Open a recording file for playback
 ./build/vuprs_client.exe --playback recordings/task1234_id1.vbf
 
-# 截取半球能量页
+# Capture the hemisphere energy tab
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
 ```
 
-注意: 命令行 `--connect` 不带 `--host` 时使用 mock 地址 `127.0.0.1:18080`. 界面默认连接板卡 `192.168.50.10:8080`.
+Note: when `--connect` is passed on the command line without `--host`, the mock address `127.0.0.1:18080` is used. The UI connects to the board `192.168.50.10:8080` by default.
 
-## 2. 界面布局
+## 2. Interface Layout
 
-左侧是操作区, 从上到下依次为:
+The left side is the operation area. From top to bottom:
 
-- `连接`: 服务器地址, 端口, 连接/断开, 本地 Mock, 直连板卡, 连接状态.
-- `算法参数`: 采样率, 声速, 通带, 快照窗口, 协方差平均, 读取/检查/应用按钮和约束提示.
-- `波束控制`: 波束算法, 启动/停止/复位, 指向角.
-- `空间扫描`: 扫描点数, 最低俯仰角, 开启/关闭扫描.
-- `录制`: 录制目录, 开始/停止录制, 回放入口.
-- `状态`: 运行, 推理, 故障 ID, 接收速率, 队列和丢帧.
+- `Connect`: server address, port, connect/disconnect, Local Mock, direct board connection, and connection status.
+- `Algorithm parameters`: sample rate, speed of sound, passband, snapshot window, covariance averaging, Read/Check/Apply buttons, and constraint hints.
+- `Beam control`: beamforming algorithm, start/stop/reset, and pointing angles.
+- `Spatial scan`: scan point count, minimum elevation angle, and enable/disable scan.
+- `Recording`: recording directory, start/stop recording, and playback entry.
+- `Status`: running, inference, fault ID, receive rate, queue and dropped frames.
 
-右侧是标签页:
+The right side contains tabs:
 
-- `BF 波形`: 实时 BF 波形或 `.vbf` 回放.
-- `半球能量`: 空间扫描热力图和推理结果柱状图.
-- `协议日志`: 控制命令, 响应, 连接和错误日志.
+- `BF waveform`: real-time BF waveform or `.vbf` playback.
+- `Hemisphere energy`: spatial scan heat map and inference result bar chart.
+- `Protocol log`: control commands, responses, connection and error logs.
 
-窗口底部状态栏显示最近一次操作结果或错误信息.
+The status bar at the bottom of the window shows the result of the most recent operation or an error message.
 
-## 3. 连接服务器
+## 3. Connecting to the Server
 
-默认连接方式是 DHCP 直连:
+The default connection mode is a direct DHCP connection:
 
-- 板卡 `eth0` 固定为 `192.168.50.10/24`, 并运行 dnsmasq DHCP 服务.
-- Windows 以太网适配器保持 `自动获得 IP 地址`; 插线后应获得 `192.168.50.100-200`.
-- 板卡不向 PC 下发默认网关和 DNS, 不影响 Wi-Fi.
-- 客户端默认连接 `192.168.50.10:8080`.
+- The board `eth0` is fixed at `192.168.50.10/24` and runs a dnsmasq DHCP service.
+- Keep the Windows Ethernet adapter set to `Obtain an IP address automatically`; after plugging in the cable it should receive `192.168.50.100-200`.
+- The board does not issue a default gateway or DNS server to the PC, so Wi-Fi is unaffected.
+- The client connects to `192.168.50.10:8080` by default.
 
-操作:
+Operations:
 
-1. 确认 Windows 以太网适配器为自动 DHCP. 可以用 `ipconfig /all` 检查 DHCP 服务器是否为 `192.168.50.10`.
-2. 启动客户端. `服务器地址` 和 `端口` 默认来自 `client_config.json`, 新安装为 `192.168.50.10:8080`.
-3. 点击 `连接`, 或点击 `直连板卡` 自动填入默认板卡地址并连接.
-4. 连接成功后按钮变为 `断开`, 地址和端口输入框锁定. 客户端自动发送:
-   - `ack`: 读取协议版本, 服务器版本和能力.
-   - `read_algorithm_parameters`: 读取当前算法参数并填入界面.
-   - `get_status`: 读取运行, 推理, 扫描状态和当前波束算法.
-5. 再次点击 `断开` 可主动断开. 断开时如果正在录制, 客户端会停止录制并保留已写入的数据.
+1. Confirm that the Windows Ethernet adapter uses automatic DHCP. You can use `ipconfig /all` to check whether the DHCP server is `192.168.50.10`.
+2. Start the client. `Server address` and `Port` default to the values in `client_config.json`; for a new installation they are `192.168.50.10:8080`.
+3. Click `Connect`, or click `Direct board connection` to automatically fill in the default board address and connect.
+4. After a successful connection, the button changes to `Disconnect`, and the address and port input fields are locked. The client automatically sends:
+   - `ack`: read the protocol version, server version and capabilities.
+   - `read_algorithm_parameters`: read the current algorithm parameters and fill them into the UI.
+   - `get_status`: read the running, inference and scan states and the current beamforming algorithm.
+5. Click `Disconnect` again to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
-如果板卡 IP 或用 `setup_all.sh --ip` 修改过地址, 请同时修改客户端地址和端口. 端口以板卡 `configs/server_config.json` 为准, 默认 `8080`.
+If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, change the client address and port accordingly. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
 
-`本地 Mock` 按钮会把地址填为 `127.0.0.1`, 端口填为 `18080`, 然后立即连接. 适合无板卡联调.
+The `Local Mock` button fills the address with `127.0.0.1` and the port with `18080`, then connects immediately. This is suitable for debugging without a board.
 
-服务端同一时间只维护一个客户端连接. 新连接会替换旧连接.
+The server maintains only one client connection at a time. A new connection replaces the old one.
 
-## 4. 算法参数
+## 4. Algorithm Parameters
 
-| 界面字段 | 单位 | 默认值 | 范围 | 说明 |
+| UI field | Unit | Default | Range | Description |
 | :--- | :--- | ---: | ---: | :--- |
-| `采样率 fs` | Hz | 10000 | 服务端限制, 默认 10 到 120000 | 波束形成器采样率 |
-| `声速` | m/s | 346 | 1 到 服务端上限, 默认 100000 | 用于波束形成和空间扫描 |
-| `通带下限` | Hz | 500 | 服务端限制, 默认 10 到 60000 | 带通滤波下限 |
-| `通带上限` | Hz | 3000 | 服务端限制, 默认 10 到 60000 | 带通滤波上限 |
-| `快照窗口` | 等效快照数 | 200 | 1 到 1000000 | 协方差估计窗口 |
-| `协方差平均` | 无 | 0.8 | 0 到 0.999 | 协方差矩阵平均系数 |
+| `Sampling rate fs` | Hz | 10000 | Server-limited, default 10 to 120000 | Beamformer sample rate |
+| `Speed of sound` | m/s | 346 | 1 to server upper limit, default 100000 | Used for beamforming and spatial scanning |
+| `Passband lower limit` | Hz | 500 | Server-limited, default 10 to 60000 | Band-pass filter lower limit |
+| `Passband upper limit` | Hz | 3000 | Server-limited, default 10 to 60000 | Band-pass filter upper limit |
+| `Snapshot window` | Equivalent snapshots | 200 | 1 to 1000000 | Covariance estimation window |
+| `Covariance averaging` | None | 0.8 | 0 to 0.999 | Covariance matrix averaging coefficient |
 
-连接成功后, 客户端从 `ack` 的 `limits` 读取服务端能力, 自动调整 `fs`, 频率和声速范围. `ack` 未提供限制时使用内置默认值.
+After a successful connection, the client reads the server capabilities from `limits` in `ack` and automatically adjusts the `fs`, frequency and speed-of-sound ranges. If `ack` does not provide limits, the built-in defaults are used.
 
-操作:
+Operations:
 
-- `读取`: 发送 `read_algorithm_parameters`, 用服务端返回值刷新界面. 服务端值超出界面当前范围时, 客户端会扩展显示范围并记录日志, 不会静默钳位.
-- `检查`: 发送 `validate_config`, 只让服务端检查参数, 不重启波束形成器.
-- `应用`: 发送 `change_algorithm_parameters`, 服务端会重启波束形成器.
+- `Read`: sends `read_algorithm_parameters` and refreshes the UI with the values returned by the server. If a server value is outside the current UI range, the client expands the display range and logs it rather than silently clamping.
+- `Check`: sends `validate_config`, asking the server only to validate the parameters without restarting the beamformer.
+- `Apply`: sends `change_algorithm_parameters`; the server restarts the beamformer.
 
-`检查` 返回频率分辨率, 通带内 FFT 频点数, 推理帧长和警告. 例如 100 kHz, 512 点 FFT 时:
+`Check` returns the frequency resolution, the number of FFT bins in the passband, the inference frame length and warnings. For example, at 100 kHz with a 512-point FFT:
 
 ```text
 df = 195.3125 Hz
-通带 500..3000 Hz 约 13 个频点
+passband 500..3000 Hz covers about 13 bins
 ```
 
-客户端在发送前做基本校验:
+The client performs basic validation before sending:
 
-- `fs` 在服务端限制内.
-- `服务端最小频率 <= 通带下限 < 通带上限 < fs/2`.
-- 声速大于 0, 快照窗口至少为 1.
-- 协方差平均必须在 `[0, 1)` 内.
+- `fs` is within the server limits.
+- `Server minimum frequency <= passband lower limit < passband upper limit < fs/2`.
+- The speed of sound is greater than 0, and the snapshot window is at least 1.
+- The covariance averaging coefficient must be in `[0, 1)`.
 
-校验失败或服务端拒绝时, 客户端会记录错误; 参数应用失败后会自动重新读取服务端参数, 避免界面和服务端状态长期不一致.
+If validation fails or the server rejects the request, the client logs an error; after a failed parameter application, it automatically re-reads the server parameters to avoid a persistent mismatch between the UI and the server state.
 
-### 4.1 参数约束和派生指标
+### 4.1 Parameter Constraints and Derived Metrics
 
-算法参数下方显示当前参数对应的派生值:
+Below the algorithm parameters, the derived values corresponding to the current parameters are displayed:
 
-- `df`: 频率分辨率, 等于 `fs / fft_points`.
-- `通带约 N 个频点`: 通带覆盖的 FFT 频点数. 少于 16 个显示 "偏少", 少于 8 个显示 "过少" 并标红.
-- `快照约 N s`: 快照窗口按当前 fs 和 FFT 点数折算的近似时间.
-- `数据块 N ms`: 每个 BF 数据块的时长, 等于 `dma_buffer_points / fs`.
-- `接收队列约 N s`, `录制队列约 N s`: 队列按当前块时长能缓冲的时间.
-- `服务端: fs ..., FFT ..., FIR ..., DMA ...`: 服务端能力摘要.
+- `df`: frequency resolution, equal to `fs / fft_points`.
+- `Passband about N bins`: number of FFT bins covered by the passband. Fewer than 16 is shown as "low"; fewer than 8 is shown as "too low" and highlighted in red.
+- `Snapshot about N s`: approximate time of the snapshot window converted at the current fs and FFT size.
+- `Data block N ms`: duration of each BF data block, equal to `dma_buffer_points / fs`.
+- `Receive queue about N s`, `Recording queue about N s`: time that the queue can buffer at the current block duration.
+- `Server: fs ..., FFT ..., FIR ..., DMA ...`: summary of server capabilities.
 
-当 DMA 缓冲小于一个推理帧时, 该区域会提示推理不会启动. 这些提示只用于判断参数是否合理, 不会阻止应用; 最终由服务端校验决定.
+When the DMA buffer is smaller than one inference frame, this area indicates that inference will not start. These hints are only used to judge whether the parameters are reasonable and do not block applying them; the final decision is made by server validation.
 
-修改 `fs` 并应用后, 客户端会按新采样率重建波形缓存并复位波形视图. 所有数值参数按服务端协议要求以十进制字符串发送, 保留 6 位小数.
+After modifying `fs` and applying it, the client rebuilds the waveform buffer according to the new sample rate and resets the waveform view. All numeric parameters are sent as decimal strings with 6 decimal places, as required by the server protocol.
 
-## 5. 波束控制
+## 5. Beam Control
 
-### 5.1 波束算法
+### 5.1 Beamforming Algorithm
 
-`波束算法` 下拉框提供:
+The `Beamforming algorithm` drop-down provides:
 
 - `dcrcb`
 - `mvdr`
 - `cbf`
 
-点击 `应用算法` 发送 `change_beamformer`. 切换算法会重启波束形成器.
+Click `Apply algorithm` to send `change_beamformer`. Switching algorithms restarts the beamformer.
 
-### 5.2 启动, 停止, 复位
+### 5.2 Start, Stop, Reset
 
-- `启动`: 发送 `start`, 启动波束形成器.
-- `停止`: 发送 `stop`.
-- `复位`: 发送 `reset`, 停止后按当前配置重新启动.
+- `Start`: sends `start` to start the beamformer.
+- `Stop`: sends `stop`.
+- `Reset`: sends `reset`; stops and then restarts with the current configuration.
 
-命令执行后客户端会再次发送 `get_status`, 刷新运行状态和按钮可用性.
+After a command is executed, the client sends `get_status` again to refresh the running state and button availability.
 
-### 5.3 指向
+### 5.3 Pointing
 
-- `指向 alt`: 俯仰角, 范围 `-90` 到 `90` 度, `90` 表示天顶.
-- `指向 az`: 方位角, 范围 `-180` 到 `180` 度.
+- `Pointing alt`: elevation angle, range `-90` to `90` degrees; `90` means zenith.
+- `Pointing az`: azimuth angle, range `-180` to `180` degrees.
 
-修改这两个数值会立即更新半球热力图上的波束指向标记, 但不会下发. 点击 `应用指向` 后才发送 `redirect`.
+Modifying these two values immediately updates the beam-pointing marker on the hemisphere heat map, but does not send anything. Only after clicking `Apply pointing` is `redirect` sent.
 
-## 6. 空间扫描
+## 6. Spatial Scan
 
-参数:
+Parameters:
 
-| 字段 | 默认值 | 范围 | 说明 |
+| Field | Default | Range | Description |
 | :--- | ---: | ---: | :--- |
-| `points (half)` | 100 | 1 到 10000 | 斐波那契半球网格的半数量, 决定扫描点总数 |
-| `alt_min` | 15 | 大于 10 到 90 | 扫描半球的最低俯仰角, 必须大于 10 度; 低于该角度的网格点不生成 |
+| `points (half)` | 100 | 1 to 10000 | Half-count of the Fibonacci hemisphere grid; determines the total number of scan points |
+| `alt_min` | 15 | greater than 10 and at most 90 | Minimum elevation angle of the scan hemisphere; must be greater than 10 degrees. Grid points below this angle are not generated |
 
-操作:
+Operations:
 
-- `开启扫描`: 发送 `enable_scan`, 参数为 `points` 和 `alt_min`.
-- `关闭扫描`: 发送 `disable_scan`.
-- 开启后服务端持续推送扫描帧, 客户端在 `半球能量` 标签页绘制热力图.
+- `Enable scan`: sends `enable_scan` with `points` and `alt_min`.
+- `Disable scan`: sends `disable_scan`.
+- Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Hemisphere energy` tab.
 
-热力图说明:
+Heat map notes:
 
-- 圆心附近为天顶, 外圈为低俯仰角. 上方为北 `N`, 右侧为东 `E`, 下方为南 `S`, 左侧为西 `W`.
-- 颜色由服务端给出的最小/最大功率归一化到 `uint16`, 客户端按 `min_power_mdb` 和 `max_power_mdb` 还原 dB 值.
-- 鼠标悬停显示最近的 `alt`, `az` 和 dB 值.
-- 图中标记最大能量点和当前波束指向.
-- 双击热力图会把该位置的 `alt` 和 `az` 填入左侧波束控制, 再点击 `应用指向` 才会下发.
-- 扫描数据不写入 `.vbf` 录制文件.
+- The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
+- Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
+- Hovering the mouse shows the nearest `alt`, `az` and dB value.
+- The map marks the peak energy point and the current beam pointing.
+- Double-clicking the heat map fills that position's `alt` and `az` into the beam control on the left; `redirect` is only sent after clicking `Apply pointing`.
+- Scan data is not written to `.vbf` recording files.
 
-### 6.1 推理结果柱状图
+### 6.1 Inference Result Bar Chart
 
-`半球能量` 页下方显示推理结果柱状图, 数据来自独立的 `INFERENCE_DATA` 帧:
+Below the `Hemisphere energy` page, the inference result bar chart is displayed. The data comes from separate `INFERENCE_DATA` frames:
 
-- 每个 tensor 元素一根柱子, 横轴为元素下标 `#0`, `#1`, ...
-- 每帧按当前 tensor 做 min-max 归一化, 显示为 `0` 到 `100%`.
-- 最大值对应的柱子用橙色标记, 标题显示 `argmax=#N`.
-- 鼠标悬停显示该元素的原始 Q31 值, 解码值和百分比.
-- 推理数据与空间扫描独立. 即使未开启扫描, 只要波束形成器运行且推理可用, 仍会收到推理帧.
-- 推理帧频率不超过 10 Hz.
-- `故障ID` 状态更新为最近一帧推理 tensor 的 argmax 下标.
+- One bar per tensor element; the horizontal axis shows element indices `#0`, `#1`, ...
+- Each frame is min-max normalized by the current tensor and displayed as `0` to `100%`.
+- The bar corresponding to the maximum value is marked in orange, and the title shows `argmax=#N`.
+- Hovering the mouse shows the raw Q31 value, decoded value and percentage of that element.
+- Inference data is independent of the spatial scan. Even if the scan is not enabled, inference frames are still received as long as the beamformer is running and inference is available.
+- The inference frame rate does not exceed 10 Hz.
+- The `Fault ID` status is updated to the argmax index of the most recent inference tensor.
 
-## 7. BF 波形
+## 7. BF Waveform
 
-### 7.1 实时波形控制
+### 7.1 Real-Time Waveform Controls
 
-- `自动跟随`: 视图跟随最新数据滚动. 默认开启.
-- `冻结`: 冻结当前视图, 后台仍继续接收和缓存数据.
-- `窗口`: 显示时间窗长度, 范围 `0.5` 到 `120` 秒.
-- `重置视图`: 恢复自动跟随和默认窗口; 回放时恢复完整录制视图.
+- `Auto-follow`: the view scrolls with the latest data. Enabled by default.
+- `Freeze`: freezes the current view; data continues to be received and buffered in the background.
+- `Window`: length of the displayed time window, range `0.5` to `120` seconds.
+- `Reset view`: restores auto-follow and the default window; during playback, restores the full recording view.
 
-### 7.2 鼠标操作
+### 7.2 Mouse Operations
 
-实时模式:
+Real-time mode:
 
-| 操作 | 效果 |
+| Operation | Effect |
 | :--- | :--- |
-| 滚轮 | 以鼠标位置为锚点缩放时间轴 |
-| `Ctrl + 滚轮` | 缩放纵轴 |
-| 左键拖动 | 平移视图 |
-| 右键或中键拖动 | 平移视图 |
-| 双击波形 | 恢复自动跟随和默认视图 |
-| 鼠标悬停 | 显示时间, 样本下标和幅度 |
+| Mouse wheel | Zooms the time axis anchored at the mouse position |
+| `Ctrl + wheel` | Zooms the vertical axis |
+| Left-button drag | Pans the view |
+| Right- or middle-button drag | Pans the view |
+| Double-click waveform | Restores auto-follow and the default view |
+| Mouse hover | Shows time, sample index and amplitude |
 
-回放模式的鼠标操作不同, 见第 9 节.
+Mouse operations in playback mode are different; see Section 9.
 
-波形左上角显示当前采样率, 显示窗口长度和缓存样本数. 纵轴在自动模式下按当前可见数据范围缩放; 使用 `Ctrl + 滚轮` 后切换为手动范围.
+The upper-left corner of the waveform shows the current sample rate, display window length and buffered sample count. The vertical axis scales to the currently visible data range in automatic mode; after using `Ctrl + wheel`, it switches to a manual range.
 
-左侧状态分组中的 `接收` 显示每秒帧数, 当前队列深度, 丢帧计数和累计接收字节数.
+The `Received` entry in the status group on the left shows frames per second, current queue depth, dropped-frame count and cumulative received bytes.
 
-## 8. 录制
+## 8. Recording
 
-录制前必须先连接服务器. 未连接时点击 `开始录制` 只会记录提示, 不会创建文件.
+A server connection is required before recording. When not connected, clicking `Start recording` only logs a hint and does not create a file.
 
-### 8.1 录制目录
+### 8.1 Recording Directory
 
-- 在 `录制目录` 中直接输入路径, 或点击 `选择目录...`.
-- 选择后立即写入配置, 本次会话生效.
-- 相对路径按当前用户的 `文档` 目录解析.
-- 配置模板中的默认值为 `recordings`, 通常解析为 `文档/recordings`. 如果配置中没有录制目录, 客户端回退到 `文档/VUPRS/recordings`.
+- Enter the path directly in `Recording directory`, or click `Choose directory...`.
+- The selection is written to the configuration immediately and takes effect for this session.
+- Relative paths are resolved against the current user's `Documents` folder.
+- The default value in the configuration template is `recordings`, usually resolved to `Documents/recordings`. If the configuration has no recording directory, the client falls back to `Documents/VUPRS/recordings`.
 
-### 8.2 文件命名
+### 8.2 File Naming
 
-- 客户端每次启动生成一个任务 ID: Unix 秒时间戳的后 4 位十进制数字, 不足 4 位时左侧补零, 例如 `task0427`.
-- 文件名格式为 `task<任务ID>_id<序号>.vbf`, 序号从 1 开始.
-- 开始录制前会扫描目录中同一任务 ID 的已有文件, 包括 `.part` 文件, 取最大序号加 1. 因此重启客户端或任务 ID 重复时不会覆盖已有文件.
-- 如果目标 `.vbf` 已存在, 录制启动失败并提示.
+- The client generates a task ID on each startup: the last 4 decimal digits of the Unix seconds timestamp, left-padded with zeros when shorter than 4 digits, e.g. `task0427`.
+- The file name format is `task<task ID>_id<index>.vbf`, with the index starting at 1.
+- Before starting recording, the client scans the directory for existing files with the same task ID, including `.part` files, and takes the maximum index plus 1. This prevents overwriting existing files after a client restart or when task IDs repeat.
+- If the target `.vbf` already exists, recording fails to start and a message is shown.
 
-### 8.3 开始和停止
+### 8.3 Starting and Stopping
 
-1. 确认 `录制目录` 正确.
-2. 点击 `开始录制`. 按钮变为 `停止录制`, 目录输入和选择按钮禁用.
-3. 录制期间左侧显示任务 ID, 已写帧数, 数据量和丢弃帧数.
-4. 点击 `停止录制` 后, 客户端写入文件尾, 关闭文件, 把 `.vbf.part` 重命名为 `.vbf`, 并弹窗显示完整保存路径.
+1. Confirm that `Recording directory` is correct.
+2. Click `Start recording`. The button changes to `Stop recording`, and the directory input and selection button are disabled.
+3. During recording, the left side shows the task ID, number of written frames, data volume and dropped frames.
+4. After clicking `Stop recording`, the client writes the file footer, closes the file, renames `.vbf.part` to `.vbf`, and shows the full saved path in a dialog.
 
-录制在独立线程中进行. 网络接收队列到录制线程之间还有一个队列; 队列满时会丢弃最旧的帧并计数, 录制状态显示丢弃数量. 丢弃会造成录制文件中 `sequence` 不连续, 但已写入的记录仍然有效.
+Recording runs in a separate thread. There is another queue between the network receive queue and the recording thread; when the queue is full, the oldest frames are dropped and counted, and the recording status shows the number dropped. Dropping frames causes `sequence` gaps in the recording file, but the written records remain valid.
 
-断开连接时会自动停止录制. 程序正常退出时也会尝试停止录制并写入文件尾.
+Recording stops automatically when the connection is disconnected. A normal program exit also attempts to stop recording and write the file footer.
 
-### 8.4 异常退出
+### 8.4 Abnormal Exit
 
-如果程序崩溃或被强制结束, 目录中会保留未完成的 `.vbf.part` 文件. 该文件没有文件尾, 但其中完整的记录仍可回放或导出 CSV. 客户端在回放时会记录 "文件末尾不完整" 或 "缺少文件尾" 提示.
+If the program crashes or is forcibly terminated, an incomplete `.vbf.part` file remains in the directory. This file has no footer, but its complete records can still be played back or exported to CSV. During playback, the client logs "file end incomplete" or "missing footer" hints.
 
-只录制 BF 波形. 空间扫描数据和推理 tensor 不会写入 `.vbf`. BF 记录头中旧的推理字段为兼容保留, 新录制的实时帧写 `flags=0`, `inference_identity=-1`; 旧录制文件仍可回放和导出.
+Only BF waveforms are recorded. Spatial scan data and inference tensors are not written to `.vbf`. The legacy inference fields in the BF record header are retained for compatibility; newly recorded real-time frames write `flags=0` and `inference_identity=-1`; old recording files can still be played back and exported.
 
-## 9. 回放
+## 9. Playback
 
-### 9.1 打开文件
+### 9.1 Opening a File
 
-可以通过以下入口打开回放:
+Playback can be opened through the following entry points:
 
-- 菜单 `文件 -> 打开回放...`, 快捷键 `Ctrl+O`.
-- 左侧 `录制` 分组中的 `回放...`.
-- 命令行 `--playback <file>`.
+- Menu `File -> Open playback...`, shortcut `Ctrl+O`.
+- `Playback...` in the `Recording` group on the left.
+- Command line `--playback <file>`.
 
-文件选择框支持 `.vbf` 和 `.part`. 载入时:
+The file dialog supports `.vbf` and `.part`. When loading:
 
-- 客户端把整个文件读入内存, 文件大于 512 MiB 时会先弹窗确认.
-- 采样率以第一条 BF 记录为准; 如果该帧采样率为 0, 则使用文件头 JSON 中的 `sample_rate_millihz`.
-- 采样率非 0 且与首帧不一致的帧会被跳过, 跳过数量写入协议日志.
-- 文件末尾不完整时只载入完整的帧.
-- 只有 BF 记录, 没有扫描数据, 因此回放只显示 BF 波形.
+- The client reads the entire file into memory; if the file is larger than 512 MiB, it first asks for confirmation.
+- The sample rate is taken from the first BF record; if that frame's sample rate is 0, the `sample_rate_millihz` from the header JSON is used.
+- Frames whose sample rate is non-zero and differs from the first frame are skipped, and the skip count is written to the protocol log.
+- If the file end is incomplete, only complete frames are loaded.
+- There are only BF records and no scan data, so playback only shows the BF waveform.
 
-载入完成后自动切换到 `BF 波形` 标签页并显示回放控制条. 实时接收和录制不受回放影响.
+After loading completes, the client automatically switches to the `BF waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
 
-### 9.2 播放控制
+### 9.2 Playback Controls
 
-回放控制条包含:
+The playback control bar contains:
 
-- 文件名标签: 悬停显示完整路径.
-- `播放` / `暂停`: 播放或暂停. 播放到末尾自动暂停.
-- `时间段...`: 打开时间段选择对话框.
-- `退出回放`: 返回实时波形.
-- `导出 CSV...`: 导出当前文件.
-- 进度滑块: 拖动定位. 时间标签显示当前位置和总时长.
+- File name label: hovering shows the full path.
+- `Play` / `Pause`: plays or pauses. Playback pauses automatically at the end.
+- `Time range...`: opens the time range selection dialog.
+- `Exit playback`: returns to the real-time waveform.
+- `Export CSV...`: exports the current file.
+- Progress slider: drag to seek. The time label shows the current position and total duration.
 
-回放期间 `自动跟随` 禁用. 修改 `窗口` 会清除已选择的时间段.
+During playback, `Auto-follow` is disabled. Changing `Window` clears the selected time range.
 
-### 9.3 时间段选择
+### 9.3 Time Range Selection
 
-两种方式:
+Two ways:
 
-1. 点击 `时间段...`, 输入开始时刻和结束时刻, 单位为秒, 保留 3 位小数. 结束时刻必须大于开始时刻, 且不能超过录制总时长.
-2. 在波形绘图区按住鼠标左键拖动框选. 拖动距离小于 3 像素时不会触发选择; 所选范围少于 16 个采样时提示时间段过短.
+1. Click `Time range...` and enter the start and end times in seconds with 3 decimal places. The end time must be greater than the start time and must not exceed the total recording duration.
+2. Hold the left mouse button and drag in the waveform plot area to select a range. A drag distance of less than 3 pixels does not trigger selection; if the selected range contains fewer than 16 samples, a message indicates that the time range is too short.
 
-选择后:
+After selection:
 
-- 正在播放的回放会暂停.
-- 视图切换到所选时间段, 整段数据铺满波形窗.
-- 播放只在该时间段内进行, 到达结束位置后暂停.
-- 可以在已放大的视图上继续框选, 进一步放大.
-- 拖动进度滑块到时间段之外会清除时间段.
-- 双击波形或点击 `重置视图` 恢复完整录制视图并清除时间段.
+- Playback in progress is paused.
+- The view switches to the selected time range, and the entire segment fills the waveform window.
+- Playback only proceeds within that time range and pauses when it reaches the end.
+- You can continue drag-selecting on the zoomed view to zoom in further.
+- Dragging the progress slider outside the time range clears the range.
+- Double-clicking the waveform or clicking `Reset view` restores the full recording view and clears the time range.
 
-回放时按住鼠标右键拖动可以平移视图. 此时左键用于框选, 不再用于平移. 滚轮缩放仍然可用.
+During playback, holding the right mouse button and dragging pans the view. In this case, the left button is used for drag-selection and no longer for panning. Wheel zoom remains available.
 
-### 9.4 导出 CSV
+### 9.4 Exporting CSV
 
-在回放控制条点击 `导出 CSV...`:
+Click `Export CSV...` in the playback control bar:
 
-- 默认输出到源 `.vbf` 同目录, 文件名为 `<源文件名>.csv`.
-- 输出路径不能与 `.vbf` 源文件相同.
-- 导出的是整个 `.vbf` 文件, 不是当前选择的时间段.
-- 导出过程显示进度, 可以取消.
-- 源文件末尾不完整或缺文件尾时, 只导出完整的帧, 并在日志中提示.
+- Output defaults to the same directory as the source `.vbf`, with the file name `<source file name>.csv`.
+- The output path must not be the same as the `.vbf` source file.
+- The entire `.vbf` file is exported, not the currently selected time range.
+- The export process shows progress and can be cancelled.
+- If the source file end is incomplete or the footer is missing, only complete frames are exported, and a hint is logged.
 
-CSV 为 UTF-8, 开头是 4 行注释:
+CSV is UTF-8 and starts with 4 comment lines:
 
 ```text
 # VUPRS BF CSV
-# source=<源文件绝对路径>
-# exported_utc=<导出时间, ISO 8601 UTC>
-# metadata=<.vbf 文件头 JSON>
+# source=<absolute path of the source file>
+# exported_utc=<export time, ISO 8601 UTC>
+# metadata=<.vbf header JSON>
 ```
 
-随后是表头:
+This is followed by the header:
 
 ```text
 frame_index,sequence,timestamp_ns,arrival_ms,sample_rate_hz,sample_index,global_sample,time_s,global_time_s,amplitude,raw_q16_16,inference_identity,inference_valid
 ```
 
-| 列 | 说明 |
+| Column | Description |
 | :--- | :--- |
-| `frame_index` | BF 记录序号, 从 0 开始 |
-| `sequence` | 服务端帧序列号 |
-| `timestamp_ns` | 服务端发送时间戳, Unix 纳秒 |
-| `arrival_ms` | 客户端接收时间, Unix 毫秒 |
-| `sample_rate_hz` | 该帧采样率, Hz |
-| `sample_index` | 帧内采样下标 |
-| `global_sample` | 导出文件内的累计采样下标 |
-| `time_s` | 帧内时间, 秒 |
-| `global_time_s` | 按采样率累计的时间, 秒 |
-| `amplitude` | Q16.16 归一化幅度, 等于 `raw_q16_16 / 65536` |
-| `raw_q16_16` | 原始 `int32` 值 |
-| `inference_identity` | 旧录制文件中的推理结果 ID; 新协议实时录制为 `-1` |
-| `inference_valid` | 旧录制文件中的推理有效标志; 新协议实时录制为 `0` |
+| `frame_index` | BF record index, starting from 0 |
+| `sequence` | Server frame sequence number |
+| `timestamp_ns` | Server send timestamp, Unix nanoseconds |
+| `arrival_ms` | Client receive time, Unix milliseconds |
+| `sample_rate_hz` | Sample rate of the frame, Hz |
+| `sample_index` | Sample index within the frame |
+| `global_sample` | Cumulative sample index within the exported file |
+| `time_s` | Time within the frame, seconds |
+| `global_time_s` | Cumulative time at the sample rate, seconds |
+| `amplitude` | Q16.16 normalized amplitude, equal to `raw_q16_16 / 65536` |
+| `raw_q16_16` | Raw `int32` value |
+| `inference_identity` | Inference result ID in old recording files; `-1` for real-time recordings with the new protocol |
+| `inference_valid` | Inference valid flag in old recording files; `0` for real-time recordings with the new protocol |
 
-CSV 每个采样一行, 体积通常远大于原 `.vbf` 文件.
+CSV has one row per sample, so its size is usually much larger than the original `.vbf` file.
 
-新协议中推理 tensor 独立推送, 不写入 `.vbf`, 因此 CSV 中的推理列只对旧录制文件有意义.
+In the new protocol, inference tensors are pushed separately and are not written to `.vbf`, so the inference columns in CSV are only meaningful for old recording files.
 
-## 10. 软件设置
+## 10. Software Settings
 
-通过菜单 `设置` 或快捷键 `Ctrl+,` 打开 `软件设置` 对话框. 点击 `OK` 保存并应用, 点击 `Cancel` 放弃修改.
+Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. Click `OK` to save and apply, or `Cancel` to discard the changes.
 
-| 分组 | 字段 | 默认值 | 范围 | 生效时间 |
+| Group | Field | Default | Range | Takes effect |
 | :--- | :--- | ---: | ---: | :--- |
-| 服务器 | 默认地址 | `192.168.50.10` | 非空 | 下次连接 |
-| 服务器 | 默认端口 | 8080 | 1 到 65535 | 下次连接 |
-| 服务器 | 连接超时 | 3000 ms | 500 到 30000 ms | 下次连接 |
-| 服务器 | 命令超时 | 5000 ms | 500 到 30000 ms | 下次启动 |
-| 波形 | 历史长度 | 60 s | 5 到 300 s | 保存后 |
-| 波形 | 默认窗口 | 10 s | 1 到 120 s, 且不超过历史长度 | 保存后 |
-| 波形 | 接收队列帧数 | 256 | 32 到 4096 | 下次启动 |
-| 录制 | 录制目录 | `recordings` | 非空 | 保存后 |
-| 录制 | 录制队列帧数 | 512 | 32 到 8192 | 下一次录制开始 |
+| Server | Default address | `192.168.50.10` | Non-empty | Next connection |
+| Server | Default port | 8080 | 1 to 65535 | Next connection |
+| Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
+| Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
+| Waveform | History length | 60 s | 5 to 300 s | After saving |
+| Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After saving |
+| Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
+| Recording | Recording directory | `recordings` | Non-empty | After saving |
+| Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
 
-配置文件位置:
+Configuration file location:
 
 ```text
 %LOCALAPPDATA%/VUPRS/VUPRS Client/client_config.json
 ```
 
-首次启动时, 如果该文件不存在, 客户端会从可执行文件目录的 `client_config.json` 或 [client_config.json](client_config.json) 模板创建. 之后所有读写都以 AppData 中的文件为准.
+On first startup, if this file does not exist, the client creates it from `client_config.json` in the executable directory or from the [client_config.json](client_config.json) template. After that, all reads and writes use the file in AppData.
 
-配置文件字段:
+Configuration file fields:
 
-| 键 | 类型 | 说明 |
+| Key | Type | Description |
 | :--- | :--- | :--- |
-| `config_version` | number | 当前为 1 |
-| `server.host` | string | 默认服务器地址 |
-| `server.port` | number | 默认端口 |
-| `server.connect_timeout_ms` | number | 连接超时, 毫秒 |
-| `server.command_timeout_ms` | number | 命令超时, 毫秒 |
-| `waveform.history_seconds` | number | 波形历史长度, 秒 |
-| `waveform.default_window_seconds` | number | 默认显示窗口, 秒 |
-| `waveform.queue_frames` | number | BF 接收队列容量 |
-| `recording.directory` | string | 录制目录, 相对路径按 `文档` 目录解析 |
-| `recording.queue_frames` | number | 录制队列容量 |
-| `heatmap.resolution` | number | 热力图插值分辨率, 默认 256, 范围 64 到 1024 |
+| `config_version` | number | Currently 1 |
+| `server.host` | string | Default server address |
+| `server.port` | number | Default port |
+| `server.connect_timeout_ms` | number | Connection timeout, milliseconds |
+| `server.command_timeout_ms` | number | Command timeout, milliseconds |
+| `waveform.history_seconds` | number | Waveform history length, seconds |
+| `waveform.default_window_seconds` | number | Default display window, seconds |
+| `waveform.queue_frames` | number | BF receive queue capacity |
+| `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
+| `recording.queue_frames` | number | Recording queue capacity |
+| `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |
 
-载入配置时, 超出范围的值会被限制到有效范围内. 删除 AppData 中的 `client_config.json` 后重启, 会重新生成默认配置.
+When loading the configuration, out-of-range values are clamped to the valid range. Deleting `client_config.json` in AppData and restarting regenerates the default configuration.
 
-## 11. 状态和日志
+## 11. Status and Logs
 
-`状态` 分组显示:
+The `Status` group shows:
 
-- `运行`: 波束形成器是否运行.
-- `推理`: 推理是否就绪.
-- `故障ID`: 最近一帧推理 tensor 的 argmax 下标; 没有推理数据时显示 `无有效推理`.
-- `接收`: 每秒帧数, 队列深度, 丢帧数, 累计接收字节数.
+- `Running`: whether the beamformer is running.
+- `Inference`: whether inference is ready.
+- `Fault ID`: argmax index of the most recent inference tensor; shows `No valid inference` when there is no inference data.
+- `Received`: frames per second, queue depth, dropped frames, cumulative received bytes.
 
-`协议日志` 标签页记录:
+The `Protocol log` tab records:
 
-- 连接, 断开和协议错误.
-- 发送的控制命令和收到的响应, 包括命令名, 请求 ID, 错误码和 `info`.
-- 录制开始/停止, 回放载入, CSV 导出结果.
-- 参数校验失败和文件错误.
+- Connections, disconnections and protocol errors.
+- Sent control commands and received responses, including command names, request IDs, error codes and `info`.
+- Recording start/stop, playback loading, and CSV export results.
+- Parameter validation failures and file errors.
 
-状态栏临时显示最近一次操作结果. 详细错误请查看协议日志.
+The status bar temporarily shows the result of the most recent operation. For detailed errors, see the protocol log.
 
-## 12. 无板卡联调
+## 12. Debugging without a Board
 
-先在 server 仓库构建并启动 mock:
+First build and start the mock in the server repository:
 
 ```bash
 cd ../vuprs-server
@@ -436,87 +442,90 @@ cmake --build build --target vuprs_mock_server -j
 ./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
-然后启动客户端:
+Then start the client:
 
-1. 点击 `本地 Mock`, 客户端自动填入 `127.0.0.1:18080` 并连接.
-2. 点击 `启动`.
-3. 在 `BF 波形` 页查看推送的波形.
-4. 点击 `开启扫描` 后切换到 `半球能量` 页.
+1. Click `Local Mock`; the client automatically fills in `127.0.0.1:18080` and connects.
+2. Click `Start`.
+3. View the pushed waveform on the `BF waveform` tab.
+4. After clicking `Enable scan`, switch to the `Hemisphere energy` tab.
 
-也可以直接用命令行连接:
+You can also connect directly from the command line:
 
 ```bash
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 ```
 
-## 13. 常见问题
+## 13. FAQ
 
-### 程序无法启动, 提示缺少 Qt 库
+### The program fails to start and reports missing Qt libraries
 
-双击运行时系统需要找到 Qt DLL. 执行:
+When run by double-clicking, the system needs to find the Qt DLLs. Run:
 
 ```bash
 D:/QT6.11/6.11.0/mingw_64/bin/windeployqt.exe build/vuprs_client.exe
 ```
 
-或把 `D:/QT6.11/6.11.0/mingw_64/bin` 加入系统 `PATH`.
+Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 
-### 点击连接后没有反应或连接失败
+### No response after clicking connect, or the connection fails
 
-- 确认板卡 `vuprs-server.service` 或 `run_server.sh` 已启动.
-- Windows 以太网适配器必须为自动 DHCP; 用 `ipconfig /all` 检查是否拿到 `192.168.50.100-200`, DHCP 服务器是否为 `192.168.50.10`.
-- 用 `Test-NetConnection 192.168.50.10 -Port 8080` 检查 TCP 8080.
-- 确认地址和端口正确; 如果板卡 IP 或端口改过, 客户端也要改.
-- 确认 Windows 防火墙允许该端口.
-- 无板卡时先启动 `vuprs_mock_server`, 再点击 `本地 Mock`.
+- Confirm that the board's `vuprs-server.service` or `run_server.sh` is running.
+- The Windows Ethernet adapter must use automatic DHCP; use `ipconfig /all` to check whether it obtained `192.168.50.100-200` and whether the DHCP server is `192.168.50.10`.
+- Use `Test-NetConnection 192.168.50.10 -Port 8080` to check TCP port 8080.
+- Confirm that the address and port are correct; if the board IP or port has changed, the client must change too.
+- Confirm that the Windows firewall allows the port.
+- Without a board, start `vuprs_mock_server` first, then click `Local Mock`.
 
-### 连接成功但没有波形
+### Connected successfully but there is no waveform
 
-- 点击 `启动` 启动波束形成器.
-- 查看 `状态` 分组中的运行和推理状态.
-- 查看协议日志中的错误响应.
+- Click `Start` to start the beamformer.
+- Check the running and inference states in the `Status` group.
+- Check the protocol log for error responses.
 
-### 半球能量页没有数据
+### No data on the hemisphere energy page
 
-- 点击 `开启扫描`.
-- 确认服务端支持扫描并已返回扫描帧.
-- 查看协议日志是否有 `enable_scan` 失败信息.
+- Click `Enable scan`.
+- Confirm that the server supports scanning and has returned scan frames.
+- Check the protocol log for `enable_scan` failure messages.
 
-### 推理柱状图没有数据
+### No data in the inference bar chart
 
-- 确认左侧 `推理` 显示可用; 模型未加载或未就绪时服务端不会推送推理帧.
-- 点击 `启动`, 推理依赖波束形成器运行.
-- 查看协议日志中的 `inference_tensor_length` 和长度不一致提示.
-- 推理柱状图与扫描开关无关, 未开启扫描也可能收到推理数据.
+- Confirm that `Inference` on the left shows available; the server does not push inference frames when the model is not loaded or not ready.
+- Click `Start`; inference depends on the beamformer running.
+- Check the protocol log for `inference_tensor_length` and length mismatch hints.
+- The inference bar chart is independent of the scan switch; inference data may be received even when scanning is not enabled.
 
-### 无法开始录制
+### Unable to start recording
 
-- 必须先连接服务器.
-- 检查录制目录是否存在写权限.
-- 检查磁盘空间.
-- 如果目标文件已存在, 更换目录或删除同名文件.
+- The server must be connected first.
+- Check that the recording directory has write permission.
+- Check the disk space.
+- If the target file already exists, change the directory or delete the file with the same name.
 
-### 回放打不开
+### Playback cannot be opened
 
-- 文件必须是本客户端的 `.vbf` 或未完成的 `.vbf.part`.
-- 文件头损坏, 版本不支持, 元数据无效或没有 BF 数据时会提示错误.
-- 超大文件需要较多内存, 载入前会弹窗确认.
+- The file must be a `.vbf` from this client or an incomplete `.vbf.part`.
+- Errors are shown when the header is corrupted, the version is unsupported, the metadata is invalid or there is no BF data.
+- Very large files require a lot of memory; a confirmation dialog appears before loading.
 
-### CSV 文件过大
+### The CSV file is too large
 
-CSV 每个采样一行. 长录制会生成很大的 CSV. 如需节省空间, 保留 `.vbf` 原文件, 只对需要的片段另行处理.
+- CSV has one row per sample. Long recordings produce very large CSV files. To save space, keep the original `.vbf` file and process only the needed segments separately.
 
-## 附录: 数据单位
+## Appendix: Data Units
 
-- BF 采样为 `int32` Q16.16: `amplitude = raw / 65536`.
-- 推理 tensor 为 `int32` Q31: `value = raw / 2^31`; 柱状图按每帧 tensor 做 min-max 归一化到 `0..100%`.
-- 采样率字段 `sample_rate_millihz` 的单位为 `Hz * 1000`.
-- 扫描功率字段 `min_power_mdb` 和 `max_power_mdb` 的单位为 `dB * 1000`.
-- 扫描俯仰角字段 `alt_min_mdeg` 的单位为 `deg * 1000`.
-- 扫描归一化值还原 dB:
+- BF samples are `int32` Q16.16: `amplitude = raw / 65536`.
+- Inference tensors are `int32` Q31: `value = raw / 2^31`; the bar chart min-max normalizes each frame's tensor to `0..100%`.
+- The sample rate field `sample_rate_millihz` is in units of `Hz * 1000`.
+- The scan power fields `min_power_mdb` and `max_power_mdb` are in units of `dB * 1000`.
+- The scan elevation field `alt_min_mdeg` is in units of `deg * 1000`.
+- Restore dB from the normalized scan value:
 
   ```text
   power_dB = min_power_mdb / 1000 + (raw / 65535.0) * (max_power_mdb - min_power_mdb) / 1000
   ```
 
-- 时间戳: `timestamp_ns` 为 Unix 纳秒, `arrival_ms` 为 Unix 毫秒.
+- Timestamps: `timestamp_ns` is Unix nanoseconds and `arrival_ms` is Unix milliseconds.
+
+---
+shixuanliu2025

@@ -28,9 +28,9 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 | 文档 | 内容 |
 | :--- | :--- |
-| [使用说明](./usage.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
-| [`.vbf` 格式](./vbf_format.md) | 逐字节文件结构, 数据类型与读取规则 |
-| [网络协议](./protocol_cmd.md) | 控制命令, 错误码与数据帧格式 |
+| [使用说明](./usage_cn.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
+| [`.vbf` 格式](./vbf_format_cn.md) | 逐字节文件结构, 数据类型与读取规则 |
+| [网络协议](./protocol_cmd_cn.md) | 控制命令, 错误码与数据帧格式 |
 | [配置模板](./client_config.json) | 客户端默认配置 |
 
 ## 环境依赖
@@ -66,7 +66,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 ./build/vuprs_client.exe --playback recordings/xxx.vbf
 ```
 
-详见 [使用说明](./usage.md).
+详见 [使用说明](./usage_cn.md).
 
 ## 仓库结构
 
@@ -82,4 +82,4 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | `CMakeLists.txt` | 构建定义 |
 
 ---
-_Shixuan Liu 2025_
+shixuanliu2025

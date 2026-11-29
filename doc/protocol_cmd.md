@@ -1,120 +1,126 @@
-# VUPRS 网络通信协议
+# VUPRS Network Communication Protocol
 
-- 协议版本: 1
-- 传输: TCP, 单端口, little-endian
-- 实现: 服务端 `server/net/` (Asio), 客户端 `net/control_client`
-- 说明: 旧版 `[HEADER]/[TAILER]` 轮询协议已移除, 本文是唯一协议.
+[← Back to home](../README.md)
 
-## 1. 传输模型
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
+</p>
 
-- TCP 单端口, 默认 `8080`.
-- 同时只维护一个客户端; 新连接替换旧连接.
-- 每帧 = 40 字节固定头 + `payload_bytes` 字节 payload.
-- 客户端发送控制请求; 服务端返回控制响应并主动推送 BF/扫描/推理数据.
-- 不再有 `get_bf/get_scan` 轮询.
-- 控制响应优先于数据帧发送; 同一时刻只有一个写者, 帧不会穿插.
+- Protocol version: 1
+- Transport: TCP, single port, little-endian
+- Implementation: server `server/net/` (Asio), client `net/control_client`
+- Note: The old `[HEADER]/[TAILER]` polling protocol has been removed; this document is the only protocol.
 
-## 2. 帧格式
+## 1. Transport Model
 
-| 偏移 | 大小 | 字段 | 说明 |
+- TCP single port, default `8080`.
+- Only one client is maintained at a time; a new connection replaces the old one.
+- Each frame = 40-byte fixed header + `payload_bytes` bytes of payload.
+- The client sends control requests; the server returns control responses and actively pushes BF/scan/inference data.
+- There is no longer `get_bf/get_scan` polling.
+- Control responses are sent before data frames; there is only one writer at a time, so frames are not interleaved.
+
+## 2. Frame Format
+
+| Offset | Size | Field | Description |
 | ---: | ---: | :--- | :--- |
-| 0 | 4 | `magic` | 字节 `"VUPR"` |
+| 0 | 4 | `magic` | Bytes `"VUPR"` |
 | 4 | 2 | `version` | `1` |
-| 6 | 2 | `type` | 消息类型 |
-| 8 | 4 | `flags` | 保留, 当前 0 |
-| 12 | 4 | `payload_bytes` | payload 长度, 最大 8 MB, 可配置 |
-| 16 | 4 | `request_id` | 控制请求/响应配对; 数据帧为 0 |
+| 6 | 2 | `type` | Message type |
+| 8 | 4 | `flags` | Reserved, currently 0 |
+| 12 | 4 | `payload_bytes` | Payload length, maximum 8 MB, configurable |
+| 16 | 4 | `request_id` | Control request/response pairing; 0 for data frames |
 | 20 | 4 | `reserved` | 0 |
-| 24 | 8 | `sequence` | 数据帧序号; 控制帧为 0 |
-| 32 | 8 | `timestamp_ns` | 服务器发送时间, UTC 纳秒 |
+| 24 | 8 | `sequence` | Data frame sequence number; 0 for control frames |
+| 32 | 8 | `timestamp_ns` | Server send time, UTC nanoseconds |
 
-服务端和客户端都先读满 40 字节, 再按 `payload_bytes` 读取 payload; 不搜索尾标记.
+Both the server and client read a full 40 bytes first, then read the payload according to `payload_bytes`; they do not search for a tail marker.
 
-## 3. 消息类型
+## 3. Message Types
 
-| 值 | 类型 | 方向 | payload |
+| Value | Type | Direction | Payload |
 | ---: | :--- | :--- | :--- |
-| `0x0001` | `CONTROL_REQUEST` | 客户端 -> 服务端 | JSON |
-| `0x0002` | `CONTROL_RESPONSE` | 服务端 -> 客户端 | JSON |
-| `0x0003` | `BF_DATA` | 服务端 -> 客户端 | 二进制 |
-| `0x0004` | `SCAN_DATA` | 服务端 -> 客户端 | 二进制 |
-| `0x0005` | `INFERENCE_DATA` | 服务端 -> 客户端 | 二进制 |
+| `0x0001` | `CONTROL_REQUEST` | Client -> Server | JSON |
+| `0x0002` | `CONTROL_RESPONSE` | Server -> Client | JSON |
+| `0x0003` | `BF_DATA` | Server -> Client | Binary |
+| `0x0004` | `SCAN_DATA` | Server -> Client | Binary |
+| `0x0005` | `INFERENCE_DATA` | Server -> Client | Binary |
 
-magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连接.
+The connection is closed on magic/version errors, unknown types, wrong direction or payload overrun.
 
-## 4. 控制协议
+## 4. Control Protocol
 
-请求:
+Request:
 
 ```json
 {"cmd":"start","params":{}}
 ```
 
-响应:
+Response:
 
 ```json
 {"ok":true,"cmd":"start","error":0,"info":"","params":{}}
 ```
 
-错误码:
+Error codes:
 
-| code | 含义 |
+| code | Meaning |
 | ---: | :--- |
-| 0 | 成功 |
-| 1 | JSON 格式错误 |
-| 2 | 未知命令 |
-| 3 | 参数非法 |
-| 4 | 设备/算法未就绪 |
-| 5 | 忙, 控制队列满 |
-| 6 | 内部错误 |
+| 0 | Success |
+| 1 | JSON format error |
+| 2 | Unknown command |
+| 3 | Invalid parameters |
+| 4 | Device/algorithm not ready |
+| 5 | Busy, control queue full |
+| 6 | Internal error |
 
-命令:
+Commands:
 
-| 命令 | params | 说明 |
+| Command | params | Description |
 | :--- | :--- | :--- |
-| `ack` | `{}` | 协议版本, 服务器版本, 能力, 服务端限制, 推理 tensor 长度 |
-| `start` | `{}` | 启动波束形成器 |
-| `stop` | `{}` | 停止波束形成器 |
-| `reset` | `{}` | 停止后按当前配置重启 |
-| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr`, `cbf` 或 `dcrcb` |
-| `redirect` | `{"alt":"44.32","az":"-121.34"}` | 修改指向 |
-| `validate_config` | 部分字段 | 只检查参数, 不重启波束形成器 |
-| `change_algorithm_parameters` | 部分字段 | 修改并重启 |
-| `read_algorithm_parameters` | `{}` | 读取参数 |
-| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | 开启扫描并推送扫描帧 |
-| `disable_scan` | `{}` | 关闭扫描 |
-| `get_status` | `{}` | 运行/连接/推理/扫描状态, 推理 tensor 长度 |
+| `ack` | `{}` | Protocol version, server version, capabilities, server limits, inference tensor length |
+| `start` | `{}` | Start the beamformer |
+| `stop` | `{}` | Stop the beamformer |
+| `reset` | `{}` | Stop and then restart with the current configuration |
+| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr`, `cbf` or `dcrcb` |
+| `redirect` | `{"alt":"44.32","az":"-121.34"}` | Modify the pointing direction |
+| `validate_config` | Partial fields | Validate parameters only; do not restart the beamformer |
+| `change_algorithm_parameters` | Partial fields | Modify and restart |
+| `read_algorithm_parameters` | `{}` | Read parameters |
+| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | Enable scanning and push scan frames |
+| `disable_scan` | `{}` | Disable scanning |
+| `get_status` | `{}` | Running/connection/inference/scan status, inference tensor length |
 
-所有数值参数仍使用 JSON 字符串.
+All numeric parameters still use JSON strings.
 
-`ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
+The `params` of `ack` and `get_status` return `inference_tensor_length` (number of elements, `0` when not ready) and `inference_format` (`"q31"`). The client should query this length before receiving inference data.
 
-`enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法.
+The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned.
 
-### 4.1 服务端限制
+### 4.1 Server Limits
 
-`ack` 的 `params.limits` 返回服务端能力, 客户端用它设置参数范围并计算派生指标:
+The `params.limits` of `ack` returns the server capabilities; the client uses it to set parameter ranges and compute derived metrics:
 
-| 键 | 说明 |
+| Key | Description |
 | :--- | :--- |
-| `min_fs` | 最小采样率, Hz |
-| `max_fs` | 最大采样率, Hz |
-| `min_frequency` | 通带下限/上限的最小值, Hz |
-| `max_frequency` | 通带频率的绝对上限, Hz |
-| `fft_points` | 波束形成使用的 FFT 点数 |
-| `dma_buffer_points` | 每个 DMA 数据块的采样数 |
-| `dma_buffer_count` | DMA 描述符数量 |
-| `fir_length` | FIR 滤波器抽头数 |
-| `inference_frame_time_ms` | 推理帧时长, 毫秒 |
-| `inference_enabled` | `1` 表示推理模型可用 |
-| `max_scan_points` | 扫描 `points (half)` 上限 |
-| `max_wave_velocity` | 声速上限, m/s |
+| `min_fs` | Minimum sample rate, Hz |
+| `max_fs` | Maximum sample rate, Hz |
+| `min_frequency` | Minimum value for the passband lower/upper limit, Hz |
+| `max_frequency` | Absolute upper limit for passband frequencies, Hz |
+| `fft_points` | Number of FFT points used for beamforming |
+| `dma_buffer_points` | Number of samples per DMA data block |
+| `dma_buffer_count` | Number of DMA descriptors |
+| `fir_length` | Number of FIR filter taps |
+| `inference_frame_time_ms` | Inference frame duration, milliseconds |
+| `inference_enabled` | `1` means the inference model is available |
+| `max_scan_points` | Upper limit of scan `points (half)` |
+| `max_wave_velocity` | Upper limit of the speed of sound, m/s |
 
-所有值均为 JSON 字符串. 未提供 `limits` 时, 客户端使用内置默认值.
+All values are JSON strings. When `limits` is not provided, the client uses built-in defaults.
 
 ### 4.2 validate_config
 
-`validate_config` 接收与 `change_algorithm_parameters` 相同的部分字段, 只做检查, 不停止或重启波束形成器. 成功响应示例:
+`validate_config` accepts the same partial fields as `change_algorithm_parameters` and only performs checks; it does not stop or restart the beamformer. Example successful response:
 
 ```json
 {"ok":true,"cmd":"validate_config","error":0,"info":"","params":{
@@ -129,105 +135,108 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 }}
 ```
 
-`warnings` 为空表示没有发现明显问题. 参数本身非法时返回 `ok = false`. 当前检查包括:
+An empty `warnings` means no obvious problems were found. If the parameters themselves are invalid, `ok = false` is returned. Current checks include:
 
-- 基本范围: fs, 通带, 声速, 快照窗口, 协方差系数.
-- fs 是否被 ADC 控制器的 SCI 映射支持.
-- 通带内 FFT 频点数; 少于 16 个时给出警告.
-- DMA 缓冲是否至少能容纳一个推理帧.
+- Basic ranges: fs, passband, speed of sound, snapshot window, covariance coefficient.
+- Whether fs is supported by the ADC controller's SCI mapping.
+- Number of FFT bins in the passband; a warning is given when fewer than 16.
+- Whether the DMA buffer can hold at least one inference frame.
 
 ## 5. BF_DATA
 
-payload 前 32 字节为数据头, 随后是 `sample_count` 个 little-endian `int32` Q16.16 采样:
+The first 32 bytes of the payload are the data header, followed by `sample_count` little-endian `int32` Q16.16 samples:
 
-| 偏移 | 大小 | 字段 |
+| Offset | Size | Field |
 | ---: | ---: | :--- |
-| 0 | 4 | `sample_rate_millihz`, 即 Hz * 1000 |
+| 0 | 4 | `sample_rate_millihz`, i.e. Hz * 1000 |
 | 4 | 4 | `sample_count` |
 | 8 | 4 | `sample_format`, `1 = int32 Q16.16` |
 | 12 | 20 | reserved |
 
-- `sequence` 每个 BF 帧递增, 客户端据此检测丢帧.
-- 推理结果不再放在 BF 头中, 由 `INFERENCE_DATA` 独立推送.
-- 服务端在波束形成器运行且数据客户端存在时推送.
+- `sequence` increments for each BF frame; the client uses it to detect dropped frames.
+- Inference results are no longer placed in the BF header; they are pushed separately via `INFERENCE_DATA`.
+- The server pushes while the beamformer is running and a data client is present.
 
 ## 6. SCAN_DATA
 
-payload 前 32 字节为数据头, 随后是 `data_points` 个 little-endian `uint16` 能量值:
+The first 32 bytes of the payload are the data header, followed by `data_points` little-endian `uint16` energy values:
 
-| 偏移 | 大小 | 字段 |
+| Offset | Size | Field |
 | ---: | ---: | :--- |
-| 0 | 4 | `points_half`, 斐波那契点半数量 |
-| 4 | 4 | `data_points`, 实际点数 |
+| 0 | 4 | `points_half`, half-count of Fibonacci points |
+| 4 | 4 | `data_points`, actual number of points |
 | 8 | 4 | `sample_rate_millihz` |
-| 12 | 4 | `alt_min_mdeg`, 即 deg * 1000 |
-| 16 | 4 | `min_power_mdb`, 即 dB * 1000 |
-| 20 | 4 | `max_power_mdb`, 即 dB * 1000 |
+| 12 | 4 | `alt_min_mdeg`, i.e. deg * 1000 |
+| 16 | 4 | `min_power_mdb`, i.e. dB * 1000 |
+| 20 | 4 | `max_power_mdb`, i.e. dB * 1000 |
 | 24 | 4 | `scan_format`, `1 = uint16 min-max normalized` |
 | 28 | 4 | reserved |
 
-客户端用 `points_half/alt_min_mdeg` 生成同一套斐波那契网格, 用 `data_points` 校验长度, 用 `min/max_power_mdb` 还原 dB:
+The client generates the same Fibonacci grid using `points_half/alt_min_mdeg`, validates the length with `data_points`, and restores dB using `min/max_power_mdb`:
 
 ```text
 power_dB = min_power_mdb/1000 + (raw / 65535.0) * (max_power_mdb - min_power_mdb)/1000
 ```
 
-扫描帧只在 `enable_scan` 后推送; `disable_scan` 后停止.
+Scan frames are pushed only after `enable_scan` and stop after `disable_scan`.
 
 ## 7. INFERENCE_DATA
 
-payload 前 32 字节为数据头, 随后是 `tensor_length` 个 little-endian `int32` Q31 元素:
+The first 32 bytes of the payload are the data header, followed by `tensor_length` little-endian `int32` Q31 elements:
 
-| 偏移 | 大小 | 字段 |
+| Offset | Size | Field |
 | ---: | ---: | :--- |
-| 0 | 4 | `tensor_length`, 元素个数 |
+| 0 | 4 | `tensor_length`, number of elements |
 | 4 | 4 | `data_format`, `1 = int32 Q31` |
 | 8 | 24 | reserved |
 
-- 推理 tensor 的 Q31 原始值按 `int32 / 2^31` 解码, 范围约 `[-1.0, 1.0)`.
-- 服务端先将模型输出按 `max(abs(tensor))` 归一化再转 Q31; 客户端柱状图再按当前 tensor 做 min-max 归一化到 `0..100%`.
-- 每个推理帧的 `tensor_length` 应等于 `ack` / `get_status` 返回的 `inference_tensor_length`.
-- `sequence` 每个推理帧递增, 客户端据此检测丢帧.
-- 服务端在推理可用, 波束形成器运行且数据客户端存在时推送, 频率不超过 `INFERENCE_MAX_RATE_HZ` (当前 10 Hz).
-- 推理数据独立于空间扫描; 即使未开启扫描, 推理帧仍可能推送.
+- The raw Q31 inference tensor values are decoded as `int32 / 2^31`, with a range of approximately `[-1.0, 1.0)`.
+- The server first normalizes the model output by `max(abs(tensor))` and then converts it to Q31; the client bar chart then min-max normalizes the current tensor to `0..100%`.
+- The `tensor_length` of each inference frame should equal the `inference_tensor_length` returned by `ack` / `get_status`.
+- `sequence` increments for each inference frame; the client uses it to detect dropped frames.
+- The server pushes when inference is available, the beamformer is running and a data client is present, at a rate not exceeding `INFERENCE_MAX_RATE_HZ` (currently 10 Hz).
+- Inference data is independent of the spatial scan; inference frames may still be pushed even when scanning is not enabled.
 
-## 8. 发送与背压
+## 8. Sending and Backpressure
 
-- 单连接单写者; 控制响应优先, 数据帧其次.
-- 数据队列默认 64 帧; 满时丢最旧帧, 客户端通过 `sequence` 缺口检测.
-- 控制响应队列默认 16; 满时关闭连接.
-- 新客户端连接替换旧客户端.
-- `get_status` 返回运行状态, 连接状态, 推理是否可用等; 队列深度/丢帧统计可按需扩展.
-- 控制命令在独立 worker 线程串行执行, `start/stop` 不会阻塞网络读写.
+- Single connection, single writer; control responses have priority, followed by data frames.
+- The data queue defaults to 64 frames; when full, the oldest frame is dropped, and the client detects it through `sequence` gaps.
+- The control response queue defaults to 16; when full, the connection is closed.
+- A new client connection replaces the old client.
+- `get_status` returns the running state, connection state, inference availability, etc.; queue depth/dropped-frame statistics can be extended as needed.
+- Control commands are executed serially on a separate worker thread, so `start/stop` do not block network reads and writes.
 
-## 9. 客户端实现位置
+## 9. Client Implementation Locations
 
 ```text
-core/frame_protocol.h/.cpp     固定帧头, 控制响应, BF/扫描/推理帧解析
-core/inference_utils.h/.cpp    推理 tensor 归一化与 argmax
-core/fibonacci.h/.cpp          与服务器一致的半球斐波那契网格
-core/waveform_buffer.h/.cpp    波形环形缓冲
-net/control_client.h/.cpp      QTcpSocket, 命令队列, 数据接收
-core/app_config.h/.cpp         AppData 配置读取/保存
-record/vbf_format.h/.cpp       .vbf 文件头/记录/文件尾
-record/vbf_reader.h/.cpp       .vbf 顺序读取, 回放和 CSV 导出
-record/vbf_csv.h/.cpp          .vbf 到 CSV
-record/recording_naming.h/.cpp 任务 ID 与录制文件命名
-record/recording_writer.h/.cpp 录制线程
-ui/settings_dialog.h/.cpp      设置对话框
-ui/waveform_widget.h/.cpp      波形控件
-ui/hemisphere_widget.h/.cpp    半球热力图控件
-ui/inference_bar_widget.h/.cpp 推理结果柱状图
-main.cpp                       程序入口
-tests/client_tests.cpp         单元测试
+core/frame_protocol.h/.cpp     Fixed frame header, control response, BF/scan/inference frame parsing
+core/inference_utils.h/.cpp    Inference tensor normalization and argmax
+core/fibonacci.h/.cpp          Hemisphere Fibonacci grid consistent with the server
+core/waveform_buffer.h/.cpp    Waveform ring buffer
+net/control_client.h/.cpp      QTcpSocket, command queue, data reception
+core/app_config.h/.cpp         AppData configuration read/save
+record/vbf_format.h/.cpp       .vbf file header/record/footer
+record/vbf_reader.h/.cpp       .vbf sequential reading, playback and CSV export
+record/vbf_csv.h/.cpp          .vbf to CSV
+record/recording_naming.h/.cpp Task ID and recording file naming
+record/recording_writer.h/.cpp Recording thread
+ui/settings_dialog.h/.cpp      Settings dialog
+ui/waveform_widget.h/.cpp      Waveform widget
+ui/hemisphere_widget.h/.cpp    Hemisphere heat map widget
+ui/inference_bar_widget.h/.cpp Inference result bar chart
+main.cpp                       Program entry point
+tests/client_tests.cpp         Unit tests
 ```
 
-## 10. 构建与联调
+## 10. Build and Debugging
 
 ```bash
 ./build.sh
 ```
 
-环境依赖与脚本参数见仓库根目录 [README.md](../README.md); 使用说明见 [usage.md](usage.md).
+See [README.md](../README.md) in the repository root for environment dependencies and script arguments; see [usage.md](usage.md) for usage.
 
-无板卡时使用 server 仓库的 `vuprs_mock_server` (默认 `18080`) 联调; 客户端点击 `本地 Mock` 自动连接.
+Without a board, use `vuprs_mock_server` from the server repository (default `18080`) for debugging; click `Local Mock` in the client to connect automatically.
+
+---
+shixuanliu2025
