@@ -2,9 +2,7 @@
 
 [← Back to home](../README.md)
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
 
 - Protocol version: 1
 - Transport: TCP, single port, little-endian
@@ -239,4 +237,5 @@ See [README.md](../README.md) in the repository root for environment dependencie
 Without a board, use `vuprs_mock_server` from the server repository (default `18080`) for debugging; click `Local Mock` in the client to connect automatically.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

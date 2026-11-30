@@ -2,9 +2,7 @@
 
 [← Back to home](../README.md)
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./vbf_format_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./vbf_format_cn.md">简体中文</a>
 
 This document describes the structure, data types, field meanings and read rules of `.vbf` files byte by byte. The client implementation is located in `record/vbf_format.h`, `record/vbf_format.cpp`, `record/vbf_reader.h`, `record/vbf_reader.cpp` and `record/vbf_csv.cpp`. For usage, see [usage.md](usage.md).
 
@@ -403,4 +401,5 @@ for (;;)
 - All multi-byte integers are fixed to little-endian, regardless of host byte order.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

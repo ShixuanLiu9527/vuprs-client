@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./vbf_format.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./vbf_format.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 本文逐字节说明 `.vbf` 文件的结构, 数据类型, 字段含义和读取规则. 客户端实现位于 `record/vbf_format.h`, `record/vbf_format.cpp`, `record/vbf_reader.h`, `record/vbf_reader.cpp` 和 `record/vbf_csv.cpp`. 使用说明见 [usage_cn.md](usage_cn.md).
 
@@ -403,4 +401,5 @@ for (;;)
 - 所有多字节整数固定为 little-endian, 与主机字节序无关.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

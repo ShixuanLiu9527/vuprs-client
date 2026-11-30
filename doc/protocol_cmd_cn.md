@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./protocol_cmd.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./protocol_cmd.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 - 协议版本: 1
 - 传输: TCP, 单端口, little-endian
@@ -239,4 +237,5 @@ tests/client_tests.cpp         单元测试
 无板卡时使用 server 仓库的 `vuprs_mock_server` (默认 `18080`) 联调; 客户端点击 `本地 Mock` 自动连接.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

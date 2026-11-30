@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 本文面向客户端使用者, 说明连接, 控制, 显示, 录制, 回放和设置操作. 编译方法, 环境依赖和构建脚本见仓库根目录 [README_cn.md](./README_cn.md). `.vbf` 文件格式见 [vbf_format_cn.md](vbf_format_cn.md). 网络协议见 [protocol_cmd_cn.md](protocol_cmd_cn.md).
 
@@ -528,4 +526,5 @@ CSV 每个采样一行. 长录制会生成很大的 CSV. 如需节省空间, 保
 - 时间戳: `timestamp_ns` 为 Unix 纳秒, `arrival_ms` 为 Unix 毫秒.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

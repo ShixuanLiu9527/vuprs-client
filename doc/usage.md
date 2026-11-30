@@ -2,9 +2,7 @@
 
 [← Back to home](../README.md)
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./usage_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./usage_cn.md">简体中文</a>
 
 This document is intended for client users and explains connection, control, display, recording, playback and settings. For compilation, environment dependencies and the build script, see [README.md](../README.md) in the repository root. For the `.vbf` file format, see [vbf_format.md](vbf_format.md). For the network protocol, see [protocol_cmd.md](protocol_cmd.md).
 
@@ -528,4 +526,5 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 - Timestamps: `timestamp_ns` is Unix nanoseconds and `arrival_ms` is Unix milliseconds.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

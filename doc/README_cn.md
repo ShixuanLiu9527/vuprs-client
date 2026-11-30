@@ -2,15 +2,11 @@
 
 **Vehicle Underbody Positioning and Recognition System · Client**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
-  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
-</p>
+<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+<img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+<img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
-<p align="center">
-  <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf` 录制/回放与 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs) 项目.
 
@@ -82,4 +78,5 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | `CMakeLists.txt` | 构建定义 |
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

@@ -2,15 +2,11 @@
 
 **Vehicle Underbody Positioning and Recognition System · Client**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
-  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
-</p>
+<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+<img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+<img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
 
 VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf` recording/playback and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
 
@@ -82,4 +78,5 @@ See [Usage](./doc/usage.md) for details.
 | `CMakeLists.txt` | Build definition |
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_
