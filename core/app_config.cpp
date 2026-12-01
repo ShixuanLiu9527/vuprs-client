@@ -4,9 +4,11 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStringList>
@@ -33,6 +35,14 @@ namespace
         return value.isString() ? value.toString() : fallback;
     }
 
+    quint16 ReadPort(const QJsonObject &object, const QString &key, quint16 fallback)
+    {
+        const int value = ReadInt(object, key, -1);
+        if (value < 1 || value > 65535)
+            return fallback;
+        return static_cast<quint16>(value);
+    }
+
     QString FindSeedConfig()
     {
         const QString app_dir = QCoreApplication::applicationDirPath();
@@ -53,7 +63,7 @@ namespace
     {
         const QJsonObject server = root.value(QStringLiteral("server")).toObject();
         config.host = ReadString(server, QStringLiteral("host"), config.host);
-        config.port = static_cast<quint16>(ReadInt(server, QStringLiteral("port"), config.port));
+        config.port = ReadPort(server, QStringLiteral("port"), config.port);
         config.connectTimeoutMs = ReadInt(server, QStringLiteral("connect_timeout_ms"), config.connectTimeoutMs);
         config.commandTimeoutMs = ReadInt(server, QStringLiteral("command_timeout_ms"), config.commandTimeoutMs);
 
@@ -73,7 +83,7 @@ namespace
     void Normalize(vuprs::client::AppConfig &config)
     {
         config.host = config.host.trimmed();
-        if (config.host.isEmpty())
+        if (!vuprs::client::isValidHost(config.host))
             config.host = vuprs::client::defaultServerHost();
         if (config.port == 0)
             config.port = vuprs::client::defaultServerPort();
@@ -117,6 +127,35 @@ namespace
         root["heatmap"] = heatmap;
         return root;
     }
+}
+
+bool vuprs::client::isValidHost(const QString &host)
+{
+    const QString value = host.trimmed();
+    if (value.isEmpty() || value.size() > 253)
+        return false;
+    for (const QChar ch : value)
+    {
+        if (ch.isSpace() || ch.category() == QChar::Other_Control)
+            return false;
+    }
+
+    QHostAddress address;
+    if (address.setAddress(value))
+        return true;
+
+    static const QRegularExpression hostname_pattern(QStringLiteral("^[A-Za-z0-9.-]+$"));
+    if (!hostname_pattern.match(value).hasMatch())
+        return false;
+    const QStringList labels = value.split(QLatin1Char('.'));
+    for (const QString &label : labels)
+    {
+        if (label.isEmpty() || label.size() > 63 ||
+            !label.front().isLetterOrNumber() ||
+            !label.back().isLetterOrNumber())
+            return false;
+    }
+    return true;
 }
 
 QString vuprs::client::appConfigFilePath()

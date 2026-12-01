@@ -11,20 +11,21 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 ## 功能
 
 - **单 TCP 连接** - JSON 控制命令, 服务端主动推送 BF / 扫描 / 推理二进制帧.
-- **直连与联调** - 板卡固定 `192.168.50.10:8080` 并提供 DHCP; 无板卡时可用 `vuprs_mock_server` 联调.
+- **直连与联调** - 直连板卡地址/端口可在 `设置` 中修改并保存到 `client_config.json` (默认 `192.168.50.10:8080`); 无板卡时可用 `vuprs_mock_server` 联调.
 - **波束控制** - 参数读取与修改, 波束算法切换, 指向调整, 启动, 停止与复位.
 - **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样.
 - **空间扫描** - 半球热力图, 斐波那契网格, 反距离加权插值, 最大能量点与波束指向标记; 支持功率(dB)与线性(a.u.)两种显示模式.
 - **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
 - **录制回放** - 自描述 `.vbf` BF 录制与时间段回放; `.vscn` 扫描功率录制/回放; 三列 `alt,az,power_db` CSV 导出.
 
-## 界面截图
+## 软件界面
 
-截图使用 mock 数据，不需要连接板卡。
-
-|  |  |
-| :---: | :---: |
-| <img src="./images/client_heat.png" width="100%" alt="空间扫描热力图" /><br>**空间扫描 — 功率 (dB)** | <img src="./images/bf_time_range.png" width="100%" alt="BF 波形时间段选择" /><br>**BF 波形 — 时间段选择** |
+<div align="center">
+  <img src="./images/scan_example.png" alt="VUPRS 上位机空间扫描热力图" style="width:44%; height:auto;" />
+  <img src="./images/bf_time_range.png" alt="VUPRS 上位机 BF 波形时间段选择" style="width:44%; height:auto;" />
+  <br/>
+  <em>VUPRS 上位机: 左侧为空间扫描热力图, 右侧为 BF 波形时间段选择</em>
+</div>
 
 
 ## 文档

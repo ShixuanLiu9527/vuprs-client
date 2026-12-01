@@ -26,6 +26,9 @@ namespace vuprs
             int heatmapResolution = 256;
         };
 
+        /** Basic host validation for user-supplied addresses. */
+        bool isValidHost(const QString &host);
+
         /** Per-user config path, e.g. %LOCALAPPDATA%/VUPRS/VUPRS Client/client_config.json. */
         QString appConfigFilePath();
         QString defaultRecordingDirectory();

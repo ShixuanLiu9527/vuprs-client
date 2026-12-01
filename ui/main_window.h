@@ -51,7 +51,7 @@ namespace vuprs
             void closeEvent(QCloseEvent *event) override;
 
         private slots:
-            void onConnectClicked();
+            void onDisconnectClicked();
             void onMockClicked();
             void onBoardConnectClicked();
             void onConnectionChanged(bool connected, const QString &detail);
@@ -106,6 +106,8 @@ namespace vuprs
             void shutdownNetwork();
             void logMessage(const QString &message);
             void setConnectedUi(bool connected);
+            void setConnectingUi(bool connecting);
+            bool startConnection(const QString &host, quint16 port, const QString &source);
             void clearData();
             void updateConnectionStatus(const QString &detail);
             void updateRecordingUi();
@@ -178,7 +180,10 @@ namespace vuprs
             bool scanPlaybackActive_ = false;
             bool scanPlaybackPlaying_ = false;
             QString scanPlaybackPath_;
+            QString currentHost_;
+            quint16 currentPort_ = 0;
             bool connected_ = false;
+            bool connecting_ = false;
             bool recordingUi_ = false;
             bool deviceRunning_ = false;
             bool inferenceReady_ = false;
@@ -215,9 +220,7 @@ namespace vuprs
             QTimer *playbackTimer_ = nullptr;
             QTimer *scanPlaybackTimer_ = nullptr;
 
-            QLineEdit *hostEdit_ = nullptr;
-            QSpinBox *portSpin_ = nullptr;
-            QPushButton *connectButton_ = nullptr;
+            QPushButton *disconnectButton_ = nullptr;
             QPushButton *mockButton_ = nullptr;
             QPushButton *boardButton_ = nullptr;
             QLabel *connectionLabel_ = nullptr;

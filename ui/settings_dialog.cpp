@@ -50,15 +50,14 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config, QWidget *
     this->connectTimeoutSpin_->setSingleStep(500);
     this->commandTimeoutSpin_ = MakeSpin(500, 30000, this->config_.commandTimeoutMs, QStringLiteral(" ms"));
     this->commandTimeoutSpin_->setSingleStep(500);
-    server_form->addRow(QStringLiteral("默认地址"), this->hostEdit_);
-    server_form->addRow(QStringLiteral("默认端口"), this->portSpin_);
+    server_form->addRow(QStringLiteral("直连板卡地址"), this->hostEdit_);
+    server_form->addRow(QStringLiteral("直连板卡端口"), this->portSpin_);
     server_form->addRow(QStringLiteral("连接超时"), this->connectTimeoutSpin_);
     server_form->addRow(QStringLiteral("命令超时"), this->commandTimeoutSpin_);
     SetFieldToolTip(server_form, this->hostEdit_,
-                    QStringLiteral("客户端默认连接的服务器 IP 或主机名。"
-                                   "DHCP 直连默认 192.168.50.10。"));
+                    QStringLiteral("直连板卡按钮使用的板卡 IP 或主机名; 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->portSpin_,
-                    QStringLiteral("服务器 TCP 端口，默认 8080。"));
+                    QStringLiteral("直连板卡按钮使用的板卡 TCP 端口; 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->connectTimeoutSpin_,
                     QStringLiteral("TCP 连接超时时间，下次连接时生效。"));
     SetFieldToolTip(server_form, this->commandTimeoutSpin_,
@@ -135,9 +134,10 @@ void vuprs::client::SettingsDialog::accept()
 {
     const QString host = this->hostEdit_->text().trimmed();
     const QString directory = QDir::cleanPath(this->recordingDirectoryEdit_->text().trimmed());
-    if (host.isEmpty())
+    if (!isValidHost(host))
     {
-        QMessageBox::warning(this, QStringLiteral("软件设置"), QStringLiteral("服务器地址不能为空"));
+        QMessageBox::warning(this, QStringLiteral("软件设置"),
+                             QStringLiteral("直连板卡地址格式无效"));
         return;
     }
     if (directory.isEmpty() || directory == QStringLiteral("."))

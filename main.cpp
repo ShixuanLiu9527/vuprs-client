@@ -43,10 +43,11 @@ int main(int argc, char *argv[])
         const QString host = parser.value(host_option);
         bool port_ok = false;
         const int port = parser.value(port_option).toInt(&port_ok);
-        QTimer::singleShot(0, &window, [&window, host, port, port_ok]()
+        const bool valid_port = port_ok && port >= 1 && port <= 65535;
+        QTimer::singleShot(0, &window, [&window, host, port, valid_port]()
                            {
                                window.connectToServer(host.isEmpty() ? QStringLiteral("127.0.0.1") : host,
-                                                      port_ok ? static_cast<quint16>(port) : 18080);
+                                                      valid_port ? static_cast<quint16>(port) : 18080);
                            });
     }
     if (parser.isSet(playback_option))

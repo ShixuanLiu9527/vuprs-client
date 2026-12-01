@@ -47,13 +47,13 @@ Example:
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
 ```
 
-Note: when `--connect` is passed on the command line without `--host`, the mock address `127.0.0.1:18080` is used. The UI connects to the board `192.168.50.10:8080` by default.
+Note: when `--connect` is passed on the command line without `--host`, the mock address `127.0.0.1:18080` is used. The `Direct board connection` button uses the board host/port saved in Settings (default `192.168.50.10:8080`).
 
 ## 2. Interface Layout
 
 The left side is the operation area. From top to bottom:
 
-- `Connect`: server address, port, connect/disconnect, Local Mock, direct board connection, and connection status.
+- `Connect`: direct board, Local Mock, disconnect, and connection status.
 - `Algorithm parameters`: sample rate, speed of sound, passband, snapshot window, covariance averaging, Read/Check/Apply buttons, and constraint hints.
 - `Beam control`: beamforming algorithm, start/stop/reset, and pointing angles.
 - `Spatial scan`: scan point count, minimum elevation angle, and enable/disable scan.
@@ -75,22 +75,22 @@ The default connection mode is a direct DHCP connection:
 - The board `eth0` is fixed at `192.168.50.10/24` and runs a dnsmasq DHCP service.
 - Keep the Windows Ethernet adapter set to `Obtain an IP address automatically`; after plugging in the cable it should receive `192.168.50.100-200`.
 - The board does not issue a default gateway or DNS server to the PC, so Wi-Fi is unaffected.
-- The client connects to `192.168.50.10:8080` by default.
+- The direct-board default is `192.168.50.10:8080`; it can be changed in Settings.
 
 Operations:
 
 1. Confirm that the Windows Ethernet adapter uses automatic DHCP. You can use `ipconfig /all` to check whether the DHCP server is `192.168.50.10`.
-2. Start the client. `Server address` and `Port` default to the values in `client_config.json`; for a new installation they are `192.168.50.10:8080`.
-3. Click `Connect`, or click `Direct board connection` to automatically fill in the default board address and connect.
-4. After a successful connection, the button changes to `Disconnect`, and the address and port input fields are locked. The client automatically sends:
+2. Start the client. The direct-board address and port are stored in `client_config.json` and edited through Settings; the default is `192.168.50.10:8080`.
+3. Click `Direct board connection` or `Local Mock` to connect.
+4. After a successful connection, `Direct board connection` and `Local Mock` are disabled and `Disconnect` is enabled. The client automatically sends:
    - `ack`: read the protocol version, server version and capabilities.
    - `read_algorithm_parameters`: read the current algorithm parameters and fill them into the UI.
    - `get_status`: read the running, inference and scan states and the current beamforming algorithm.
-5. Click `Disconnect` again to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
+5. Click `Disconnect` to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
-If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, change the client address and port accordingly. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
+If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, update the direct-board address/port in Settings. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
 
-The `Local Mock` button fills the address with `127.0.0.1` and the port with `18080`, then connects immediately. This is suitable for debugging without a board.
+The `Local Mock` button connects to `127.0.0.1:18080` immediately. This is suitable for debugging without a board.
 
 The server maintains only one client connection at a time. A new connection replaces the old one.
 
@@ -381,8 +381,8 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 
 | Group | Field | Default | Range | Takes effect |
 | :--- | :--- | ---: | ---: | :--- |
-| Server | Default address | `192.168.50.10` | Non-empty | Next connection |
-| Server | Default port | 8080 | 1 to 65535 | Next connection |
+| Server | Direct board address | `192.168.50.10` | Valid host/IP | After saving, used by `Direct board connection` |
+| Server | Direct board port | 8080 | 1 to 65535 | After saving, used by `Direct board connection` |
 | Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
 | Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
 | Waveform | History length | 60 s | 5 to 300 s | After saving |
@@ -404,8 +404,8 @@ Configuration file fields:
 | Key | Type | Description |
 | :--- | :--- | :--- |
 | `config_version` | number | Currently 1 |
-| `server.host` | string | Default server address |
-| `server.port` | number | Default port |
+| `server.host` | string | Direct-board address used by the Direct board connection button |
+| `server.port` | number | Direct-board port used by the Direct board connection button |
 | `server.connect_timeout_ms` | number | Connection timeout, milliseconds |
 | `server.command_timeout_ms` | number | Command timeout, milliseconds |
 | `waveform.history_seconds` | number | Waveform history length, seconds |
@@ -480,7 +480,7 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 - Confirm that the board's `vuprs-server.service` or `run_server.sh` is running.
 - The Windows Ethernet adapter must use automatic DHCP; use `ipconfig /all` to check whether it obtained `192.168.50.100-200` and whether the DHCP server is `192.168.50.10`.
 - Use `Test-NetConnection 192.168.50.10 -Port 8080` to check TCP port 8080.
-- Confirm that the address and port are correct; if the board IP or port has changed, the client must change too.
+- Confirm the direct-board address and port in Settings; update them if the board IP or port has changed.
 - Confirm that the Windows firewall allows the port.
 - Without a board, start `vuprs_mock_server` first, then click `Local Mock`.
 

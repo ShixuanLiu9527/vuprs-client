@@ -346,6 +346,21 @@ private slots:
                  vuprs::client::VBF_RECORD_END);
     }
 
+    void hostValidation()
+    {
+        QVERIFY(vuprs::client::isValidHost(QStringLiteral("192.168.50.10")));
+        QVERIFY(vuprs::client::isValidHost(QStringLiteral("localhost")));
+        QVERIFY(vuprs::client::isValidHost(QStringLiteral("board.local")));
+        QVERIFY(vuprs::client::isValidHost(QStringLiteral("::1")));
+        QVERIFY(!vuprs::client::isValidHost(QString()));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("http://x")));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("bad host")));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("bad_host")));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("-bad.example")));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("bad-.example")));
+        QVERIFY(!vuprs::client::isValidHost(QStringLiteral("192.168.50.10:8080")));
+    }
+
     void recordingNaming()
     {
         QCOMPARE(vuprs::client::makeTaskId(1700001234), QStringLiteral("1234"));
@@ -399,6 +414,16 @@ private slots:
         QString error;
         QVERIFY2(vuprs::client::saveAppConfigTo(config, path, &error), qPrintable(error));
         QVERIFY(QFile::exists(path));
+
+        QFile first_config(path);
+        QVERIFY(first_config.open(QIODevice::ReadOnly));
+        const QByteArray first_json = first_config.readAll();
+        first_config.close();
+        QVERIFY2(vuprs::client::saveAppConfigTo(config, path, &error), qPrintable(error));
+        QFile second_config(path);
+        QVERIFY(second_config.open(QIODevice::ReadOnly));
+        QCOMPARE(second_config.readAll(), first_json);
+        second_config.close();
 
         bool created = true;
         const vuprs::client::AppConfig loaded = vuprs::client::loadAppConfigFrom(path, &created, &error);

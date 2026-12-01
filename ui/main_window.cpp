@@ -200,34 +200,25 @@ void vuprs::client::MainWindow::buildUi()
     /* Connection */
     auto *connection_group = new QGroupBox(QStringLiteral("连接"));
     auto *connection_form = new QFormLayout(connection_group);
-    this->hostEdit_ = new QLineEdit(this->config_.host);
-    this->portSpin_ = new QSpinBox;
-    this->portSpin_->setRange(1, 65535);
-    this->portSpin_->setValue(this->config_.port);
-    connection_form->addRow(QStringLiteral("服务器地址"), this->hostEdit_);
-    connection_form->addRow(QStringLiteral("端口"), this->portSpin_);
     auto *connection_buttons = new QHBoxLayout;
-    this->connectButton_ = MakeButton(QStringLiteral("连接"));
-    this->mockButton_ = MakeButton(QStringLiteral("本地 Mock"));
     this->boardButton_ = MakeButton(QStringLiteral("直连板卡"));
-    connection_buttons->addWidget(this->connectButton_);
-    connection_buttons->addWidget(this->mockButton_);
+    this->mockButton_ = MakeButton(QStringLiteral("本地 Mock"));
+    this->disconnectButton_ = MakeButton(QStringLiteral("断开"));
     connection_buttons->addWidget(this->boardButton_);
+    connection_buttons->addWidget(this->mockButton_);
+    connection_buttons->addWidget(this->disconnectButton_);
     connection_form->addRow(connection_buttons);
     this->connectionLabel_ = new QLabel(QStringLiteral("未连接"));
     this->serverInfoLabel_ = new QLabel(QStringLiteral("协议版本 1"));
     this->serverInfoLabel_->setWordWrap(true);
     connection_form->addRow(this->connectionLabel_);
     connection_form->addRow(this->serverInfoLabel_);
-    SetFieldToolTip(connection_form, this->hostEdit_,
-                    QStringLiteral("服务器 IP 地址或主机名。DHCP 直连默认 192.168.50.10; 修改后点击“连接”生效。"));
-    SetFieldToolTip(connection_form, this->portSpin_,
-                    QStringLiteral("服务器 TCP 控制/数据端口，默认 8080。"));
+    this->disconnectButton_->setEnabled(false);
     this->boardButton_->setToolTip(
-        QStringLiteral("填入 DHCP 直连默认地址 192.168.50.10:8080 并立即连接。"
-                       "Windows 以太网适配器需保持自动获得 IP。"));
-    this->mockButton_->setToolTip(
-        QStringLiteral("填入本地 mock 地址 127.0.0.1:18080 并立即连接。"));
+        QStringLiteral("使用设置中保存的直连板卡地址/端口连接; "
+                       "地址和端口保存在 client_config.json."));
+    this->mockButton_->setToolTip(QStringLiteral("连接本地 mock 127.0.0.1:18080."));
+    this->disconnectButton_->setToolTip(QStringLiteral("断开当前服务器连接."));
     left_layout->addWidget(connection_group);
 
     /* Algorithm parameters */
@@ -536,9 +527,9 @@ void vuprs::client::MainWindow::buildUi()
     central_layout->addWidget(splitter);
     this->setCentralWidget(central);
 
-    connect(this->connectButton_, &QPushButton::clicked, this, &MainWindow::onConnectClicked);
     connect(this->mockButton_, &QPushButton::clicked, this, &MainWindow::onMockClicked);
     connect(this->boardButton_, &QPushButton::clicked, this, &MainWindow::onBoardConnectClicked);
+    connect(this->disconnectButton_, &QPushButton::clicked, this, &MainWindow::onDisconnectClicked);
     connect(this->readParametersButton_, &QPushButton::clicked, this, &MainWindow::onReadParameters);
     connect(this->validateParametersButton_, &QPushButton::clicked, this, &MainWindow::onValidateParameters);
     connect(this->applyParametersButton_, &QPushButton::clicked, this, &MainWindow::onApplyParameters);
@@ -662,8 +653,6 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
     if (this->scanRecordingUi_ || (this->scanRecorder_ && this->scanRecorder_->isActive()))
         this->stopScanRecording(QStringLiteral("程序关闭"), false);
 
-    this->config_.host = this->hostEdit_->text().trimmed();
-    this->config_.port = static_cast<quint16>(this->portSpin_->value());
     this->config_.recordingDirectory = this->recordingDirectoryPath();
     QString config_error;
     if (!saveAppConfig(this->config_, &config_error))
@@ -696,10 +685,7 @@ void vuprs::client::MainWindow::sendCommand(const QString &cmd, const QJsonObjec
 
 void vuprs::client::MainWindow::connectToServer(const QString &host, quint16 port)
 {
-    this->hostEdit_->setText(host);
-    this->portSpin_->setValue(port);
-    if (!this->connected_)
-        this->onConnectClicked();
+    this->startConnection(host, port, QStringLiteral("连接"));
 }
 
 void vuprs::client::MainWindow::openPlayback(const QString &path)
@@ -720,44 +706,65 @@ void vuprs::client::MainWindow::setTabIndex(int index)
         this->tabs_->setCurrentIndex(index);
 }
 
-void vuprs::client::MainWindow::onConnectClicked()
+void vuprs::client::MainWindow::onDisconnectClicked()
+{
+    if (this->client_ == nullptr || !this->connected_)
+        return;
+    this->logMessage(QStringLiteral("断开服务器连接"));
+    this->client_->disconnectFromServer();
+}
+
+bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 port, const QString &source)
 {
     if (this->connected_)
     {
-        this->client_->disconnectFromServer();
-        return;
+        this->logMessage(QStringLiteral("已连接,忽略重复连接请求"));
+        return false;
     }
-    const QString host = this->hostEdit_->text().trimmed();
-    if (host.isEmpty())
+    if (this->connecting_)
     {
-        this->logMessage(QStringLiteral("服务器地址不能为空"));
-        return;
+        this->logMessage(QStringLiteral("正在连接,忽略重复连接请求"));
+        return false;
     }
-    this->logMessage(QStringLiteral("连接 %1:%2 ...").arg(host).arg(this->portSpin_->value()));
-    this->client_->connectToServer(host, static_cast<quint16>(this->portSpin_->value()),
-                                   this->config_.connectTimeoutMs);
+    const QString clean_host = host.trimmed();
+    if (!isValidHost(clean_host) || port == 0)
+    {
+        this->logMessage(QStringLiteral("地址或端口无效"));
+        QMessageBox::warning(this, QStringLiteral("连接"),
+                             QStringLiteral("地址或端口无效,请在设置中检查直连板卡配置"));
+        return false;
+    }
+
+    this->currentHost_ = clean_host;
+    this->currentPort_ = port;
+    this->connecting_ = true;
+    this->setConnectingUi(true);
+    this->logMessage(QStringLiteral("%1 %2:%3 ...").arg(source, clean_host).arg(port));
+    this->client_->connectToServer(clean_host, port, this->config_.connectTimeoutMs);
+    return true;
 }
 
 void vuprs::client::MainWindow::onMockClicked()
 {
-    this->hostEdit_->setText(QStringLiteral("127.0.0.1"));
-    this->portSpin_->setValue(18080);
-    this->logMessage(QStringLiteral("已填入本地 mock 地址 127.0.0.1:18080"));
-    this->onConnectClicked();
+    this->startConnection(QStringLiteral("127.0.0.1"), 18080, QStringLiteral("本地 Mock"));
 }
 
 void vuprs::client::MainWindow::onBoardConnectClicked()
 {
-    this->hostEdit_->setText(defaultServerHost());
-    this->portSpin_->setValue(defaultServerPort());
-    this->logMessage(QStringLiteral("已填入 DHCP 直连板卡地址 %1:%2")
-                         .arg(defaultServerHost())
-                         .arg(defaultServerPort()));
-    this->onConnectClicked();
+    this->startConnection(this->config_.host, this->config_.port, QStringLiteral("直连板卡"));
 }
 
 void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QString &detail)
 {
+    if (detail == QStringLiteral("连接中..."))
+    {
+        this->connecting_ = true;
+        this->setConnectingUi(true);
+        this->updateConnectionStatus(detail);
+        this->logMessage(QStringLiteral("连接状态: ") + detail);
+        return;
+    }
+    this->connecting_ = false;
     this->connected_ = connected;
     this->setConnectedUi(connected);
     this->updateConnectionStatus(detail);
@@ -1830,8 +1837,10 @@ void vuprs::client::MainWindow::applyConfig(const AppConfig &config)
     const AppConfig previous = this->config_;
     this->config_ = config;
 
-    this->hostEdit_->setText(this->config_.host);
-    this->portSpin_->setValue(this->config_.port);
+    this->boardButton_->setToolTip(
+        QStringLiteral("直连板卡 %1:%2 (可在设置中修改)")
+            .arg(this->config_.host)
+            .arg(this->config_.port));
     this->recordDirectoryEdit_->setText(this->config_.recordingDirectory);
     this->config_.recordingDirectory = this->recordingDirectoryPath();
     this->recordDirectoryEdit_->setText(this->config_.recordingDirectory);
@@ -2201,13 +2210,21 @@ void vuprs::client::MainWindow::onWindowSecondsChanged(double seconds)
     }
 }
 
+void vuprs::client::MainWindow::setConnectingUi(bool connecting)
+{
+    if (!connecting)
+        return;
+    this->mockButton_->setEnabled(false);
+    this->boardButton_->setEnabled(false);
+    this->disconnectButton_->setEnabled(false);
+    this->connectionLabel_->setText(QStringLiteral("连接中..."));
+}
+
 void vuprs::client::MainWindow::setConnectedUi(bool connected)
 {
-    this->connectButton_->setText(connected ? QStringLiteral("断开") : QStringLiteral("连接"));
-    this->hostEdit_->setEnabled(!connected);
-    this->portSpin_->setEnabled(!connected);
     this->mockButton_->setEnabled(!connected);
     this->boardButton_->setEnabled(!connected);
+    this->disconnectButton_->setEnabled(connected);
     const bool controls = connected;
     this->readParametersButton_->setEnabled(controls);
     this->validateParametersButton_->setEnabled(controls);
@@ -2461,7 +2478,10 @@ QJsonObject vuprs::client::MainWindow::scanRecordingMetadata(int index) const
     metadata["client_version"] = QStringLiteral("0.1.0");
     metadata["sample_format"] = QStringLiteral("int32_millidb");
     metadata["data_mode"] = QStringLiteral("power_db");
-    metadata["server"] = QStringLiteral("%1:%2").arg(this->hostEdit_->text().trimmed()).arg(this->portSpin_->value());
+    const QString server = QStringLiteral("%1:%2")
+                               .arg(this->currentHost_.isEmpty() ? this->config_.host : this->currentHost_)
+                               .arg(this->currentPort_ == 0 ? this->config_.port : this->currentPort_);
+    metadata["server"] = server;
     metadata["start_utc"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     metadata["task_id"] = this->taskId_;
     metadata["recording_index"] = index;
@@ -2586,7 +2606,10 @@ QJsonObject vuprs::client::MainWindow::recordingMetadata(int index) const
     metadata["client_version"] = QStringLiteral("0.1.0");
     metadata["sample_rate_millihz"] = static_cast<qint64>(std::llround(this->currentSampleRateHz() * 1000.0));
     metadata["sample_format"] = QStringLiteral("int32_q16.16");
-    metadata["server"] = QStringLiteral("%1:%2").arg(this->hostEdit_->text().trimmed()).arg(this->portSpin_->value());
+    const QString server = QStringLiteral("%1:%2")
+                               .arg(this->currentHost_.isEmpty() ? this->config_.host : this->currentHost_)
+                               .arg(this->currentPort_ == 0 ? this->config_.port : this->currentPort_);
+    metadata["server"] = server;
     metadata["start_utc"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     metadata["task_id"] = this->taskId_;
     metadata["recording_index"] = index;
