@@ -18,6 +18,15 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 - **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
 - **Recording & playback** - self-describing `.vbf` BF recording with time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
 
+## Screenshots
+
+Screenshots use mock data; no board is required.
+
+|  |  |
+| :---: | :---: |
+| <img src="doc/images/client_heat.png" width="100%" alt="Spatial scan heat map" /><br>**Spatial scan — power (dB)** | <img src="doc/images/bf_time_range.png" width="100%" alt="BF waveform time-range selection" /><br>**BF waveform — time-range selection** |
+
+
 ## Documentation
 
 | Document | Content |

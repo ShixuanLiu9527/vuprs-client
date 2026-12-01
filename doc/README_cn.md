@@ -18,6 +18,15 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 - **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
 - **录制回放** - 自描述 `.vbf` BF 录制与时间段回放; `.vscn` 扫描功率录制/回放; 三列 `alt,az,power_db` CSV 导出.
 
+## 界面截图
+
+截图使用 mock 数据，不需要连接板卡。
+
+|  |  |
+| :---: | :---: |
+| <img src="./images/client_heat.png" width="100%" alt="空间扫描热力图" /><br>**空间扫描 — 功率 (dB)** | <img src="./images/bf_time_range.png" width="100%" alt="BF 波形时间段选择" /><br>**BF 波形 — 时间段选择** |
+
+
 ## 文档
 
 | 文档 | 内容 |
