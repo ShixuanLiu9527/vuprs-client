@@ -306,12 +306,6 @@ void vuprs::client::MainWindow::buildUi()
     /* Scan */
     auto *scan_group = new QGroupBox(QStringLiteral("空间扫描"));
     auto *scan_form = new QFormLayout(scan_group);
-    this->scanPointsSpin_ = new QSpinBox;
-    this->scanPointsSpin_->setRange(1, 10000);
-    this->scanPointsSpin_->setValue(100);
-    this->scanAltMinSpin_ = MakeDoubleSpin(10.01, 90.0, 15.0, 2, QStringLiteral(" °"));
-    scan_form->addRow(QStringLiteral("points (half)"), this->scanPointsSpin_);
-    scan_form->addRow(QStringLiteral("alt_min"), this->scanAltMinSpin_);
     auto *scan_buttons = new QHBoxLayout;
     this->enableScanButton_ = MakeButton(QStringLiteral("开启扫描"));
     this->disableScanButton_ = MakeButton(QStringLiteral("关闭扫描"));
@@ -337,10 +331,6 @@ void vuprs::client::MainWindow::buildUi()
     this->scanRecordStatusLabel_ = new QLabel(QStringLiteral("扫描录制: 未录制"));
     this->scanRecordStatusLabel_->setWordWrap(true);
     scan_form->addRow(this->scanRecordStatusLabel_);
-    SetFieldToolTip(scan_form, this->scanPointsSpin_,
-                    QStringLiteral("斐波那契半球网格的 points(half) 参数，决定扫描点总数。"));
-    SetFieldToolTip(scan_form, this->scanAltMinSpin_,
-                    QStringLiteral("扫描半球最低俯仰角，必须大于 10°；低于该角度的网格点不生成。"));
     left_layout->addWidget(scan_group);
 
     /* Recording */
@@ -880,14 +870,6 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         this->scanEnabled_ = scan == QStringLiteral("1");
         this->applyInferenceMetadata(params);
         this->beamformerName_ = params.value(QStringLiteral("beamformer")).toString();
-        bool scan_points_ok = false;
-        const int scan_points = params.value(QStringLiteral("scan_points")).toString().toInt(&scan_points_ok);
-        if (scan_points_ok && scan_points > 0)
-            this->scanPointsSpin_->setValue(scan_points);
-        bool scan_alt_ok = false;
-        const double scan_alt = params.value(QStringLiteral("scan_alt_min")).toString().toDouble(&scan_alt_ok);
-        if (scan_alt_ok)
-            this->setSpinValueExpanding(this->scanAltMinSpin_, scan_alt, QStringLiteral("alt_min"));
         if (!this->beamformerName_.isEmpty())
         {
             const int index = this->beamformerCombo_->findText(this->beamformerName_);
@@ -1129,13 +1111,11 @@ void vuprs::client::MainWindow::onApplyRedirect()
 
 void vuprs::client::MainWindow::onEnableScan()
 {
-    const int points = this->scanPointsSpin_->value();
-    const double alt_min = this->scanAltMinSpin_->value();
-    if (points <= 0 || points > 10000 || alt_min <= 10.0 || alt_min > 90.0)
-    {
-        this->logMessage(QStringLiteral("扫描参数校验失败: points 需在 1..10000, alt_min 必须大于 10°"));
-        return;
-    }
+    const int max_points = std::max(1, this->serverLimits_.maxScanPoints);
+    const int points = std::max(1, std::min(this->config_.scanPointsHalf, max_points));
+    const double alt_min = std::max(10.01, std::min(this->config_.scanAltMinDeg, 90.0));
+    if (points != this->config_.scanPointsHalf)
+        this->logMessage(QStringLiteral("扫描点数已按服务端上限调整为 %1").arg(points));
     QJsonObject params;
     params["points"] = QString::number(points);
     params["alt_min"] = this->numberString(alt_min);
@@ -2485,8 +2465,8 @@ QJsonObject vuprs::client::MainWindow::scanRecordingMetadata(int index) const
     metadata["start_utc"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     metadata["task_id"] = this->taskId_;
     metadata["recording_index"] = index;
-    metadata["points_half"] = this->scanPointsSpin_->value();
-    metadata["alt_min_deg"] = this->scanAltMinSpin_->value();
+    metadata["points_half"] = this->config_.scanPointsHalf;
+    metadata["alt_min_deg"] = this->config_.scanAltMinDeg;
     return metadata;
 }
 
@@ -2767,8 +2747,6 @@ void vuprs::client::MainWindow::applyServerLimits()
 
     this->waveVelocitySpin_->setRange(
         1.0, std::max(limits.maxWaveVelocity, this->waveVelocitySpin_->value()));
-    this->scanPointsSpin_->setRange(
-        1, std::max(limits.maxScanPoints, this->scanPointsSpin_->value()));
 
     const QString limits_text =
         QStringLiteral("服务端限制: fs %1..%2 Hz, 频率 >= %3 Hz, FFT %4 点, FIR %5, "

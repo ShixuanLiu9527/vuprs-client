@@ -24,6 +24,8 @@ namespace vuprs
             QString recordingDirectory = QStringLiteral("recordings");
             int recordingQueueFrames = 512;
             int heatmapResolution = 256;
+            int scanPointsHalf = 100;
+            double scanAltMinDeg = 15.0;
         };
 
         /** Basic host validation for user-supplied addresses. */

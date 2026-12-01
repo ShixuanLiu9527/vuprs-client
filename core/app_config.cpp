@@ -35,6 +35,20 @@ namespace
         return value.isString() ? value.toString() : fallback;
     }
 
+    double ReadDouble(const QJsonObject &object, const QString &key, double fallback)
+    {
+        const QJsonValue value = object.value(key);
+        if (value.isDouble())
+            return value.toDouble(fallback);
+        if (value.isString())
+        {
+            bool ok = false;
+            const double parsed = value.toString().toDouble(&ok);
+            return ok ? parsed : fallback;
+        }
+        return fallback;
+    }
+
     quint16 ReadPort(const QJsonObject &object, const QString &key, quint16 fallback)
     {
         const int value = ReadInt(object, key, -1);
@@ -78,6 +92,10 @@ namespace
 
         const QJsonObject heatmap = root.value(QStringLiteral("heatmap")).toObject();
         config.heatmapResolution = ReadInt(heatmap, QStringLiteral("resolution"), config.heatmapResolution);
+
+        const QJsonObject scan = root.value(QStringLiteral("scan")).toObject();
+        config.scanPointsHalf = ReadInt(scan, QStringLiteral("points_half"), config.scanPointsHalf);
+        config.scanAltMinDeg = ReadDouble(scan, QStringLiteral("alt_min_deg"), config.scanAltMinDeg);
     }
 
     void Normalize(vuprs::client::AppConfig &config)
@@ -94,6 +112,8 @@ namespace
         config.beamQueueFrames = qBound(32, config.beamQueueFrames, 4096);
         config.recordingQueueFrames = qBound(32, config.recordingQueueFrames, 8192);
         config.heatmapResolution = qBound(64, config.heatmapResolution, 1024);
+        config.scanPointsHalf = qBound(1, config.scanPointsHalf, 10000);
+        config.scanAltMinDeg = qBound(10.01, config.scanAltMinDeg, 90.0);
         config.recordingDirectory = config.recordingDirectory.trimmed();
         if (config.recordingDirectory.isEmpty())
             config.recordingDirectory = vuprs::client::defaultRecordingDirectory();
@@ -119,12 +139,17 @@ namespace
         QJsonObject heatmap;
         heatmap["resolution"] = config.heatmapResolution;
 
+        QJsonObject scan;
+        scan["points_half"] = config.scanPointsHalf;
+        scan["alt_min_deg"] = config.scanAltMinDeg;
+
         QJsonObject root;
         root["config_version"] = 1;
         root["server"] = server;
         root["waveform"] = waveform;
         root["recording"] = recording;
         root["heatmap"] = heatmap;
+        root["scan"] = scan;
         return root;
     }
 }

@@ -246,8 +246,6 @@ namespace vuprs
             QDoubleSpinBox *azSpin_ = nullptr;
             QPushButton *applyRedirectButton_ = nullptr;
 
-            QSpinBox *scanPointsSpin_ = nullptr;
-            QDoubleSpinBox *scanAltMinSpin_ = nullptr;
             QPushButton *enableScanButton_ = nullptr;
             QPushButton *disableScanButton_ = nullptr;
             QLabel *scanStatusLabel_ = nullptr;

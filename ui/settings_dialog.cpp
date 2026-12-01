@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -83,6 +84,25 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config, QWidget *
     waveform_form->addRow(waveform_note);
     layout->addWidget(waveform_group);
 
+    auto *scan_group = new QGroupBox(QStringLiteral("空间扫描"));
+    auto *scan_form = new QFormLayout(scan_group);
+    this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
+    this->scanAltMinSpin_ = new QDoubleSpinBox;
+    this->scanAltMinSpin_->setRange(10.01, 90.0);
+    this->scanAltMinSpin_->setDecimals(2);
+    this->scanAltMinSpin_->setSuffix(QStringLiteral(" °"));
+    this->scanAltMinSpin_->setValue(this->config_.scanAltMinDeg);
+    scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
+    scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
+    SetFieldToolTip(scan_form, this->scanPointsSpin_,
+                    QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
+    SetFieldToolTip(scan_form, this->scanAltMinSpin_,
+                    QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
+    auto *scan_note = new QLabel(QStringLiteral("默认 100 / 15 度. 普通使用无需修改."));
+    scan_note->setWordWrap(true);
+    scan_form->addRow(scan_note);
+    layout->addWidget(scan_group);
+
     auto *recording_group = new QGroupBox(QStringLiteral("录制"));
     auto *recording_form = new QFormLayout(recording_group);
     auto *directory_layout = new QHBoxLayout;
@@ -153,6 +173,8 @@ void vuprs::client::SettingsDialog::accept()
     this->config_.historySeconds = this->historySpin_->value();
     this->config_.defaultWindowSeconds = this->defaultWindowSpin_->value();
     this->config_.beamQueueFrames = this->beamQueueSpin_->value();
+    this->config_.scanPointsHalf = this->scanPointsSpin_->value();
+    this->config_.scanAltMinDeg = this->scanAltMinSpin_->value();
     this->config_.recordingDirectory = directory;
     this->config_.recordingQueueFrames = this->recordingQueueSpin_->value();
     QDialog::accept();

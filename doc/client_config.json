@@ -17,5 +17,9 @@
     },
     "heatmap": {
         "resolution": 256
+    },
+    "scan": {
+        "points_half": 100,
+        "alt_min_deg": 15.0
     }
 }

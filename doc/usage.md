@@ -56,7 +56,7 @@ The left side is the operation area. From top to bottom:
 - `Connect`: direct board, Local Mock, disconnect, and connection status.
 - `Algorithm parameters`: sample rate, speed of sound, passband, snapshot window, covariance averaging, Read/Check/Apply buttons, and constraint hints.
 - `Beam control`: beamforming algorithm, start/stop/reset, and pointing angles.
-- `Spatial scan`: scan point count, minimum elevation angle, and enable/disable scan.
+- `Spatial scan`: enable/disable scan, scan recording, playback and CSV export.
 - `Recording`: recording directory, start/stop recording, and playback entry.
 - `Status`: running, inference, fault ID, receive rate, queue and dropped frames.
 
@@ -173,13 +173,6 @@ Modifying these two values immediately updates the beam-pointing marker on the h
 
 ## 6. Spatial Scan
 
-Parameters:
-
-| Field | Default | Range | Description |
-| :--- | ---: | ---: | :--- |
-| `points (half)` | 100 | 1 to 10000 | Half-count of the Fibonacci hemisphere grid; determines the total number of scan points |
-| `alt_min` | 15 | greater than 10 and at most 90 | Minimum elevation angle of the scan hemisphere; must be greater than 10 degrees. Grid points below this angle are not generated |
-
 Operations:
 
 - `Enable scan`: sends `enable_scan` with `points` and `alt_min`.
@@ -189,6 +182,7 @@ Operations:
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are advanced settings and are not shown on the main screen; defaults are 100 and 15 degrees.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -388,6 +382,8 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 | Waveform | History length | 60 s | 5 to 300 s | After saving |
 | Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After saving |
 | Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
+| Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
+| Scan | Minimum elevation | 15 degrees | greater than 10 and at most 90 | Next `Enable scan` |
 | Recording | Recording directory | `recordings` | Non-empty | After saving |
 | Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
 
@@ -411,6 +407,8 @@ Configuration file fields:
 | `waveform.history_seconds` | number | Waveform history length, seconds |
 | `waveform.default_window_seconds` | number | Default display window, seconds |
 | `waveform.queue_frames` | number | BF receive queue capacity |
+| `scan.points_half` | number | Hidden Fibonacci scan grid half-count, default 100 |
+| `scan.alt_min_deg` | number | Hidden scan minimum elevation, default 15 |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
 | `recording.queue_frames` | number | Recording queue capacity |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |

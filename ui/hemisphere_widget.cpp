@@ -217,13 +217,22 @@ void vuprs::client::HemisphereWidget::rebuildImage()
     this->image_ = QImage(resolution, resolution, QImage::Format_ARGB32_Premultiplied);
     this->image_.fill(Qt::transparent);
 
-    QVector<QPointF> unit_points;
-    unit_points.reserve(this->grid_.size());
+    struct Point3
+    {
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+    };
+
+    QVector<Point3> point_vectors;
+    point_vectors.reserve(this->grid_.size());
     for (const GridPoint &point : this->grid_)
     {
-        const double r = 1.0 - point.alt / 90.0;
+        const double alt = point.alt * PI / 180.0;
         const double az = point.az * PI / 180.0;
-        unit_points.push_back(QPointF(r * std::sin(az), -r * std::cos(az)));
+        point_vectors.push_back(Point3{std::cos(alt) * std::sin(az),
+                                       std::cos(alt) * std::cos(az),
+                                       std::sin(alt)});
     }
 
     const double scale_min = this->scaleMinValue();
@@ -251,6 +260,62 @@ void vuprs::client::HemisphereWidget::rebuildImage()
         color_values.push_back(std::max(0.0, std::min(1.0, color_t)));
     }
 
+    /* Interpolate the sparse Fibonacci samples onto a regular 1 degree grid. */
+    constexpr int kGridRows = 91;
+    constexpr int kGridCols = 360;
+    constexpr int kGridStride = kGridCols + 1;
+    constexpr int kNeighbors = 6;
+    QVector<double> color_grid(kGridRows * kGridStride, 0.0);
+    for (int row = 0; row < kGridRows; ++row)
+    {
+        const double alt_rad = static_cast<double>(row) * PI / 180.0;
+        const double sin_alt = std::sin(alt_rad);
+        const double cos_alt = std::cos(alt_rad);
+        for (int col = 0; col < kGridCols; ++col)
+        {
+            const double az_rad = static_cast<double>(col) * PI / 180.0;
+            const double x = cos_alt * std::sin(az_rad);
+            const double y = cos_alt * std::cos(az_rad);
+            const double z = sin_alt;
+
+            std::array<double, kNeighbors> best_dot;
+            std::array<int, kNeighbors> best_index;
+            best_dot.fill(-2.0);
+            best_index.fill(-1);
+            for (int i = 0; i < point_vectors.size(); ++i)
+            {
+                const Point3 &point = point_vectors[i];
+                const double dot = x * point.x + y * point.y + z * point.z;
+                if (dot <= best_dot[kNeighbors - 1])
+                    continue;
+                int position = kNeighbors - 1;
+                while (position > 0 && dot > best_dot[position - 1])
+                {
+                    best_dot[position] = best_dot[position - 1];
+                    best_index[position] = best_index[position - 1];
+                    --position;
+                }
+                best_dot[position] = dot;
+                best_index[position] = i;
+            }
+
+            double weight_sum = 0.0;
+            double color_t = 0.0;
+            for (int i = 0; i < kNeighbors; ++i)
+            {
+                if (best_index[i] < 0)
+                    continue;
+                const double angle = std::acos(std::max(-1.0, std::min(1.0, best_dot[i])));
+                const double weight = 1.0 / (angle * angle + 1e-6);
+                weight_sum += weight;
+                color_t += weight * color_values[best_index[i]];
+            }
+            if (weight_sum > 0.0)
+                color_grid[row * kGridStride + col] = color_t / weight_sum;
+        }
+        color_grid[row * kGridStride + kGridCols] = color_grid[row * kGridStride];
+    }
+
     for (int py = 0; py < resolution; py++)
     {
         QRgb *line = reinterpret_cast<QRgb *>(this->image_.scanLine(py));
@@ -265,51 +330,26 @@ void vuprs::client::HemisphereWidget::rebuildImage()
             if (alt < this->frame_.altMinDeg)
                 continue;
 
-            std::array<double, 3> best_distance = {1e100, 1e100, 1e100};
-            std::array<int, 3> best_index = {-1, -1, -1};
-            for (int i = 0; i < unit_points.size(); i++)
-            {
-                const double ddx = dx - unit_points[i].x();
-                const double ddy = dy - unit_points[i].y();
-                const double d2 = ddx * ddx + ddy * ddy;
-                if (d2 < best_distance[0])
-                {
-                    best_distance[2] = best_distance[1];
-                    best_index[2] = best_index[1];
-                    best_distance[1] = best_distance[0];
-                    best_index[1] = best_index[0];
-                    best_distance[0] = d2;
-                    best_index[0] = i;
-                }
-                else if (d2 < best_distance[1])
-                {
-                    best_distance[2] = best_distance[1];
-                    best_index[2] = best_index[1];
-                    best_distance[1] = d2;
-                    best_index[1] = i;
-                }
-                else if (d2 < best_distance[2])
-                {
-                    best_distance[2] = d2;
-                    best_index[2] = i;
-                }
-            }
+            const double row_f = std::max(0.0, std::min(90.0, alt));
+            const int row0 = static_cast<int>(std::floor(row_f));
+            const int row1 = std::min(kGridRows - 1, row0 + 1);
+            const double fy = row_f - row0;
 
-            double weight_sum = 0.0;
-            double color_t = 0.0;
-            for (int i = 0; i < 3; i++)
-            {
-                if (best_index[i] < 0)
-                    continue;
-                const double weight = 1.0 / (best_distance[i] + 1e-7);
-                weight_sum += weight;
-                color_t += weight * color_values[best_index[i]];
-            }
-            if (weight_sum <= 0.0)
-                continue;
-            color_t /= weight_sum;
-            const QColor color = this->colorFor(std::max(0.0, std::min(1.0, color_t)));
-            line[px] = color.rgba();
+            double az_deg = std::atan2(dx, -dy) * 180.0 / PI;
+            if (az_deg < 0.0)
+                az_deg += 360.0;
+            const int col0 = static_cast<int>(std::floor(az_deg)) % kGridCols;
+            const int col1 = (col0 + 1) % kGridCols;
+            const double fx = az_deg - std::floor(az_deg);
+
+            const double v00 = color_grid[row0 * kGridStride + col0];
+            const double v01 = color_grid[row0 * kGridStride + col1];
+            const double v10 = color_grid[row1 * kGridStride + col0];
+            const double v11 = color_grid[row1 * kGridStride + col1];
+            const double top = v00 * (1.0 - fx) + v01 * fx;
+            const double bottom = v10 * (1.0 - fx) + v11 * fx;
+            const double color_t = std::max(0.0, std::min(1.0, top * (1.0 - fy) + bottom * fy));
+            line[px] = this->colorFor(color_t).rgba();
         }
     }
     this->imageDirty_ = false;
@@ -493,9 +533,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
 
     painter.setPen(kAxis);
     painter.setFont(this->font());
-    const QString title = QStringLiteral("空间扫描能量   points=%1  data=%2  %3")
-                              .arg(this->frame_.pointsHalf)
-                              .arg(this->frame_.dataPoints)
+    const QString title = QStringLiteral("空间扫描能量   1° 插值  %1")
                               .arg(this->unitLabel());
     painter.drawText(QRect(circle.left(), 14, this->width() - 40, 20), Qt::AlignLeft | Qt::AlignVCenter, title);
     const QString min_text = this->formatValue(this->scaleMinValue()) + QLatin1Char(' ') + this->unitLabel();

@@ -4,6 +4,7 @@
 #include <QDialog>
 #include "core/app_config.h"
 
+class QDoubleSpinBox;
 class QLineEdit;
 class QSpinBox;
 
@@ -35,6 +36,8 @@ namespace vuprs
             QSpinBox *historySpin_ = nullptr;
             QSpinBox *defaultWindowSpin_ = nullptr;
             QSpinBox *beamQueueSpin_ = nullptr;
+            QSpinBox *scanPointsSpin_ = nullptr;
+            QDoubleSpinBox *scanAltMinSpin_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QSpinBox *recordingQueueSpin_ = nullptr;
         };

@@ -410,6 +410,8 @@ private slots:
         config.beamQueueFrames = 128;
         config.recordingDirectory = dir.filePath(QStringLiteral("recordings"));
         config.recordingQueueFrames = 256;
+        config.scanPointsHalf = 123;
+        config.scanAltMinDeg = 20.5;
 
         QString error;
         QVERIFY2(vuprs::client::saveAppConfigTo(config, path, &error), qPrintable(error));
@@ -438,6 +440,8 @@ private slots:
         QCOMPARE(loaded.beamQueueFrames, 128);
         QCOMPARE(loaded.recordingDirectory, config.recordingDirectory);
         QCOMPARE(loaded.recordingQueueFrames, 256);
+        QCOMPARE(loaded.scanPointsHalf, 123);
+        QCOMPARE(loaded.scanAltMinDeg, 20.5);
 
         const QString new_path = dir.filePath(QStringLiteral("new/sub/client_config.json"));
         bool created_new = false;
