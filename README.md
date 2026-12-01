@@ -6,7 +6,7 @@
 
 <b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
 
-VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf` recording/playback and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
+VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf`/`.vscn` recording and playback, and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
 
 ## Features
 
@@ -14,9 +14,9 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 - **Direct link & mock** - the board is fixed at `192.168.50.10:8080` and serves DHCP; use `vuprs_mock_server` when no board is available.
 - **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout and per-pixel min/max downsampling.
-- **Spatial scan** - hemisphere heat map with a Fibonacci grid, inverse-distance weighting, color scale, peak marker and beam-pointing marker.
+- **Spatial scan** - hemisphere heat map with a Fibonacci grid, inverse-distance weighting, peak marker and beam-pointing marker; switch between power (dB) and linear (a.u.) display.
 - **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
-- **Recording & playback** - self-describing `.vbf` recording, time-range selection, pause/seek and CSV export.
+- **Recording & playback** - self-describing `.vbf` BF recording with time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
 
 ## Documentation
 
@@ -24,6 +24,7 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 | :--- | :--- |
 | [Usage](./doc/usage.md) | Connection, control, display, recording, playback, settings and FAQ |
 | [`.vbf` format](./doc/vbf_format.md) | Byte-level file layout, data types and read rules |
+| [`.vscn` format](./doc/scan_format.md) | Scan power recording layout and CSV columns |
 | [Network protocol](./doc/protocol_cmd.md) | Control commands, error codes and frame layouts |
 | [Config template](./doc/client_config.json) | Default client configuration |
 
@@ -56,8 +57,11 @@ Release build by default; tests run after the build and the output is `build/vup
 # Local mock
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 
-# Playback
+# BF playback
 ./build/vuprs_client.exe --playback recordings/xxx.vbf
+
+# Scan playback
+./build/vuprs_client.exe --scan-playback recordings/xxx.vscn
 ```
 
 See [Usage](./doc/usage.md) for details.
@@ -68,7 +72,7 @@ See [Usage](./doc/usage.md) for details.
 | :--- | :--- |
 | `core/` | Frame codec, Fibonacci grid, waveform ring buffer, configuration |
 | `net/` | TCP control/data client and command queue |
-| `record/` | `.vbf` read/write, CSV export and recording thread |
+| `record/` | `.vbf`/`.vscn` read/write, CSV export and recording threads |
 | `ui/` | Main window, settings dialog, waveform and hemisphere widgets |
 | `tests/` | Protocol, grid, buffer, configuration, recording and playback tests |
 | `doc/` | Usage, protocol and file-format documents |

@@ -20,6 +20,10 @@ add_library(vuprs_client_core STATIC
     record/vbf_format.cpp
     record/vbf_reader.cpp
     record/vbf_csv.cpp
+    record/scan_format.cpp
+    record/scan_reader.cpp
+    record/scan_csv.cpp
+    record/scan_recording_writer.cpp
     record/recording_naming.cpp
     record/recording_writer.cpp
 )

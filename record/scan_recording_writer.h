@@ -1,0 +1,68 @@
+#ifndef VUPRS_CLIENT_SCAN_RECORDING_WRITER_H
+#define VUPRS_CLIENT_SCAN_RECORDING_WRITER_H
+
+#include <condition_variable>
+#include <functional>
+#include <mutex>
+#include <thread>
+#include <QJsonObject>
+#include <QQueue>
+#include <QString>
+#include "core/beam_frame.h"
+
+namespace vuprs
+{
+    namespace client
+    {
+        /**
+         * @brief Writes spatial-scan power frames to a self-describing .vscn file.
+         *
+         * Only power is stored, as int32 milli-dB. Linear values are derived on display.
+         */
+        class ScanRecordingWriter
+        {
+        public:
+            using ErrorCallback = std::function<void(const QString &)>;
+
+            ScanRecordingWriter();
+            ~ScanRecordingWriter();
+
+            ScanRecordingWriter(const ScanRecordingWriter &) = delete;
+            ScanRecordingWriter &operator=(const ScanRecordingWriter &) = delete;
+
+            void setErrorCallback(ErrorCallback callback);
+
+            bool start(const QString &path, const QJsonObject &metadata, int queueFrames = 64);
+            void enqueue(const ScanFrame &frame);
+            void stop();
+
+            bool isActive() const;
+            QString lastError() const;
+            quint64 framesWritten() const;
+            quint64 payloadBytes() const;
+            quint64 droppedFrames() const;
+            qint64 startedMs() const;
+
+        private:
+            void loop(const QString &partPath, const QString &finalPath, QJsonObject metadata);
+            void setError(const QString &error);
+
+            mutable std::mutex mutex_;
+            std::condition_variable condition_;
+            std::thread thread_;
+            QQueue<ScanFrame> queue_;
+            int queueCapacity_ = 64;
+            bool active_ = false;
+            bool stopRequested_ = false;
+            bool running_ = false;
+            QString lastError_;
+            quint64 framesWritten_ = 0;
+            quint64 payloadBytes_ = 0;
+            quint64 droppedFrames_ = 0;
+            qint64 startedMs_ = 0;
+            ErrorCallback errorCallback_;
+        };
+    }
+}
+
+#endif

@@ -1,6 +1,7 @@
 #ifndef VUPRS_CLIENT_BEAM_FRAME_H
 #define VUPRS_CLIENT_BEAM_FRAME_H
 
+#include <cmath>
 #include <QtGlobal>
 #include <QJsonObject>
 #include <QString>
@@ -49,6 +50,21 @@ namespace vuprs
             qint64 arrivalMs = 0;
 
             double sampleRateHz() const { return static_cast<double>(this->sampleRateMilliHz) / 1000.0; }
+
+            /** Server scan values are min/max-normalized; map one value to dB. */
+            double powerDbAt(int index) const
+            {
+                if (index < 0 || index >= this->values.size())
+                    return 0.0;
+                const double normalized = static_cast<double>(this->values[index]) / 65535.0;
+                return this->minPowerDb + normalized * (this->maxPowerDb - this->minPowerDb);
+            }
+
+            /** Server sends 10*log10(power); this returns the un-logged power (a.u.). */
+            double linearPowerAt(int index) const
+            {
+                return std::pow(10.0, this->powerDbAt(index) / 10.0);
+            }
         };
 
         struct ControlResponse

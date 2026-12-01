@@ -13,6 +13,7 @@
 #include "core/frame_protocol.h"
 #include "core/frame_queue.h"
 #include "record/recording_writer.h"
+#include "record/scan_recording_writer.h"
 
 class QTimer;
 
@@ -39,6 +40,7 @@ namespace vuprs
             void disconnectFromServer();
             void sendCommand(const QString &cmd, const QJsonObject &params = QJsonObject());
             void setRecorder(const std::shared_ptr<RecordingWriter> &recorder);
+            void setScanRecorder(const std::shared_ptr<ScanRecordingWriter> &recorder);
 
             std::shared_ptr<FrameQueue<BeamFrame>> beamQueue() const { return this->beamQueue_; }
             std::shared_ptr<FrameQueue<ScanFrame>> scanQueue() const { return this->scanQueue_; }
@@ -101,6 +103,7 @@ namespace vuprs
 
             std::mutex recorderMutex_;
             std::shared_ptr<RecordingWriter> recorder_;
+            std::shared_ptr<ScanRecordingWriter> scanRecorder_;
 
             std::atomic<quint64> receivedBytes_{0};
             std::atomic<quint64> sentBytes_{0};

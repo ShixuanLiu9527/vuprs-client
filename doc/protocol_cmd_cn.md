@@ -216,6 +216,10 @@ core/app_config.h/.cpp         AppData 配置读取/保存
 record/vbf_format.h/.cpp       .vbf 文件头/记录/文件尾
 record/vbf_reader.h/.cpp       .vbf 顺序读取, 回放和 CSV 导出
 record/vbf_csv.h/.cpp          .vbf 到 CSV
+record/scan_format.h/.cpp      .vscn 扫描功率文件头/记录/文件尾
+record/scan_reader.h/.cpp      .vscn 顺序读取
+record/scan_csv.h/.cpp         扫描帧到 alt/az/power CSV
+record/scan_recording_writer.h/.cpp 扫描录制线程
 record/recording_naming.h/.cpp 任务 ID 与录制文件命名
 record/recording_writer.h/.cpp 录制线程
 ui/settings_dialog.h/.cpp      设置对话框

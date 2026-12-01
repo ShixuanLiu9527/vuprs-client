@@ -19,9 +19,17 @@ namespace vuprs
             Q_OBJECT
 
         public:
+            enum class DisplayMode
+            {
+                PowerDb,
+                Linear
+            };
+
             explicit HemisphereWidget(QWidget *parent = nullptr);
 
             void setScanFrame(const ScanFrame &frame);
+            void setDisplayMode(DisplayMode mode);
+            DisplayMode displayMode() const { return this->mode_; }
             void clear();
             void setBeamDirection(double altDeg, double azDeg);
             void setColorScaleLocked(bool locked, double minDb = 0.0, double maxDb = 0.0);
@@ -47,6 +55,10 @@ namespace vuprs
             QString hoverText() const;
             void drawOverlay(QPainter &painter) const;
             double displayValue(int index) const;
+            double scaleMinValue() const;
+            double scaleMaxValue() const;
+            QString formatValue(double value) const;
+            QString unitLabel() const;
             void updateColorScale();
 
             ScanFrame frame_;
@@ -56,6 +68,7 @@ namespace vuprs
             bool mismatch_ = false;
             int resolution_ = 256;
             bool imageDirty_ = true;
+            DisplayMode mode_ = DisplayMode::PowerDb;
 
             bool hasBeam_ = true;
             double beamAltDeg_ = 90.0;

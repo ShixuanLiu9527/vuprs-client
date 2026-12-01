@@ -216,6 +216,10 @@ core/app_config.h/.cpp         AppData configuration read/save
 record/vbf_format.h/.cpp       .vbf file header/record/footer
 record/vbf_reader.h/.cpp       .vbf sequential reading, playback and CSV export
 record/vbf_csv.h/.cpp          .vbf to CSV
+record/scan_format.h/.cpp      .vscn scan power header/record/footer
+record/scan_reader.h/.cpp      .vscn sequential reading
+record/scan_csv.h/.cpp         scan frame to alt/az/power CSV
+record/scan_recording_writer.h/.cpp Scan recording thread
 record/recording_naming.h/.cpp Task ID and recording file naming
 record/recording_writer.h/.cpp Recording thread
 ui/settings_dialog.h/.cpp      Settings dialog

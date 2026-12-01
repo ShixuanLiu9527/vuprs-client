@@ -3,4 +3,6 @@ build-*/
 recordings/
 *.vbf
 *.vbf.part
+*.vscn
+*.vscn.part
 *.user

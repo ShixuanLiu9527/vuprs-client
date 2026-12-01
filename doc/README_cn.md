@@ -6,7 +6,7 @@
 
 <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf` 录制/回放与 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs) 项目.
+VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf`/`.vscn` 录制与回放以及 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs) 项目.
 
 ## 功能
 
@@ -14,9 +14,9 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 - **直连与联调** - 板卡固定 `192.168.50.10:8080` 并提供 DHCP; 无板卡时可用 `vuprs_mock_server` 联调.
 - **波束控制** - 参数读取与修改, 波束算法切换, 指向调整, 启动, 停止与复位.
 - **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样.
-- **空间扫描** - 半球热力图, 斐波那契网格, 反距离加权插值, 色标, 最大能量点与波束指向标记.
+- **空间扫描** - 半球热力图, 斐波那契网格, 反距离加权插值, 最大能量点与波束指向标记; 支持功率(dB)与线性(a.u.)两种显示模式.
 - **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
-- **录制回放** - 自描述 `.vbf` 录制, 时间段选择, 暂停/拖动定位与 CSV 导出.
+- **录制回放** - 自描述 `.vbf` BF 录制与时间段回放; `.vscn` 扫描功率录制/回放; 三列 `alt,az,power_db` CSV 导出.
 
 ## 文档
 
@@ -24,6 +24,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | :--- | :--- |
 | [使用说明](./usage_cn.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
 | [`.vbf` 格式](./vbf_format_cn.md) | 逐字节文件结构, 数据类型与读取规则 |
+| [`.vscn` 格式](./scan_format_cn.md) | 扫描功率录制结构与 CSV 列定义 |
 | [网络协议](./protocol_cmd_cn.md) | 控制命令, 错误码与数据帧格式 |
 | [配置模板](./client_config.json) | 客户端默认配置 |
 
@@ -56,8 +57,11 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 # 本地 mock
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 
-# 回放
+# BF 回放
 ./build/vuprs_client.exe --playback recordings/xxx.vbf
+
+# 扫描回放
+./build/vuprs_client.exe --scan-playback recordings/xxx.vscn
 ```
 
 详见 [使用说明](./usage_cn.md).
@@ -68,7 +72,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | :--- | :--- |
 | `core/` | 帧编解码, 斐波那契网格, 波形环形缓冲, 配置读写 |
 | `net/` | TCP 控制/数据客户端与命令队列 |
-| `record/` | `.vbf` 读写, CSV 导出与录制线程 |
+| `record/` | `.vbf`/`.vscn` 读写, CSV 导出与录制线程 |
 | `ui/` | 主窗口, 设置对话框, 波形与半球热力图控件 |
 | `tests/` | 协议, 网格, 缓冲, 配置, 录制与回放测试 |
 | `doc/` | 使用说明, 协议与文件格式文档 |

@@ -49,6 +49,9 @@
 #include "net/control_client.h"
 #include "record/recording_naming.h"
 #include "record/recording_writer.h"
+#include "record/scan_csv.h"
+#include "record/scan_reader.h"
+#include "record/scan_recording_writer.h"
 #include "record/vbf_csv.h"
 #include "record/vbf_reader.h"
 #include "ui/hemisphere_widget.h"
@@ -109,10 +112,19 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                                                         this->logMessage(QStringLiteral("录制错误: ") + error);
                                                                     }, Qt::QueuedConnection);
                                       });
+    this->scanRecorder_ = std::make_shared<ScanRecordingWriter>();
+    this->scanRecorder_->setErrorCallback([this](const QString &error)
+                                          {
+                                              QMetaObject::invokeMethod(this, [this, error]()
+                                                                        {
+                                                                            this->logMessage(QStringLiteral("扫描录制错误: ") + error);
+                                                                        }, Qt::QueuedConnection);
+                                          });
 
     this->buildUi();
     this->recordDirectoryEdit_->setText(this->recordingDirectoryPath());
     this->updateRecordingUi();
+    this->updateScanRecordingUi();
     this->updateParameterMetrics();
 
     this->waveformBuffer_.configure(10000.0, this->config_.historySeconds);
@@ -135,6 +147,9 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     this->playbackTimer_ = new QTimer(this);
     this->playbackTimer_->setInterval(30);
     connect(this->playbackTimer_, &QTimer::timeout, this, &MainWindow::onPlaybackTimer);
+
+    this->scanPlaybackTimer_ = new QTimer(this);
+    connect(this->scanPlaybackTimer_, &QTimer::timeout, this, &MainWindow::onScanPlaybackTimer);
 
     this->setupNetwork();
     this->setConnectedUi(false);
@@ -161,6 +176,11 @@ vuprs::client::MainWindow::~MainWindow()
     {
         this->recorder_->stop();
         this->recorder_->setErrorCallback(nullptr);
+    }
+    if (this->scanRecorder_)
+    {
+        this->scanRecorder_->stop();
+        this->scanRecorder_->setErrorCallback(nullptr);
     }
     this->shutdownNetwork();
 }
@@ -307,9 +327,25 @@ void vuprs::client::MainWindow::buildUi()
     scan_buttons->addWidget(this->enableScanButton_);
     scan_buttons->addWidget(this->disableScanButton_);
     scan_form->addRow(scan_buttons);
+    auto *scan_file_buttons = new QHBoxLayout;
+    this->scanRecordButton_ = MakeButton(QStringLiteral("录制扫描"));
+    this->scanRecordButton_->setToolTip(
+        QStringLiteral("录制服务器扫描功率（dB），文件名为 task<任务ID>_scan<序号>.vscn。"));
+    this->scanOpenPlaybackButton_ = MakeButton(QStringLiteral("回放..."));
+    this->scanOpenPlaybackButton_->setToolTip(QStringLiteral("打开 .vscn 扫描录制并在半球图上回放。"));
+    this->scanExportCsvButton_ = MakeButton(QStringLiteral("导出 CSV..."));
+    this->scanExportCsvButton_->setToolTip(
+        QStringLiteral("导出当前显示帧的 alt、az、功率(dB) 三列 CSV。"));
+    scan_file_buttons->addWidget(this->scanRecordButton_);
+    scan_file_buttons->addWidget(this->scanOpenPlaybackButton_);
+    scan_file_buttons->addWidget(this->scanExportCsvButton_);
+    scan_form->addRow(scan_file_buttons);
     this->scanStatusLabel_ = new QLabel(QStringLiteral("扫描: 未开启"));
     this->scanStatusLabel_->setWordWrap(true);
     scan_form->addRow(this->scanStatusLabel_);
+    this->scanRecordStatusLabel_ = new QLabel(QStringLiteral("扫描录制: 未录制"));
+    this->scanRecordStatusLabel_->setWordWrap(true);
+    scan_form->addRow(this->scanRecordStatusLabel_);
     SetFieldToolTip(scan_form, this->scanPointsSpin_,
                     QStringLiteral("斐波那契半球网格的 points(half) 参数，决定扫描点总数。"));
     SetFieldToolTip(scan_form, this->scanAltMinSpin_,
@@ -429,6 +465,42 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *heat_page = new QWidget;
     auto *heat_layout = new QVBoxLayout(heat_page);
+    auto *heat_toolbar = new QHBoxLayout;
+    auto *mode_label = new QLabel(QStringLiteral("显示模式"));
+    this->scanModeCombo_ = new QComboBox;
+    this->scanModeCombo_->addItems({QStringLiteral("功率 (dB)"), QStringLiteral("线性")});
+    this->scanModeCombo_->setToolTip(
+        QStringLiteral("服务器发送的是 10log10(功率) 的 dB 值；线性模式显示原始功率（a.u.）。"));
+    mode_label->setToolTip(this->scanModeCombo_->toolTip());
+    heat_toolbar->addWidget(mode_label);
+    heat_toolbar->addWidget(this->scanModeCombo_);
+    heat_toolbar->addStretch(1);
+    heat_layout->addLayout(heat_toolbar);
+
+    this->scanPlaybackBar_ = new QWidget;
+    auto *scan_playback_layout = new QHBoxLayout(this->scanPlaybackBar_);
+    scan_playback_layout->setContentsMargins(0, 0, 0, 0);
+    this->scanPlaybackToggleButton_ = MakeButton(QStringLiteral("播放"));
+    this->scanPlaybackToggleButton_->setToolTip(QStringLiteral("播放/暂停扫描录制。"));
+    this->scanPlaybackCloseButton_ = MakeButton(QStringLiteral("退出回放"));
+    this->scanPlaybackCloseButton_->setToolTip(QStringLiteral("退出扫描回放，返回实时扫描。"));
+    this->scanPlaybackFileLabel_ = new QLabel;
+    this->scanPlaybackFileLabel_->setMinimumWidth(0);
+    this->scanPlaybackFileLabel_->setMaximumWidth(240);
+    this->scanPlaybackFileLabel_->setToolTip(QStringLiteral("当前打开的 .vscn 扫描录制文件。"));
+    this->scanPlaybackSlider_ = new QSlider(Qt::Horizontal);
+    this->scanPlaybackSlider_->setRange(0, 0);
+    this->scanPlaybackSlider_->setToolTip(QStringLiteral("拖动定位扫描录制帧。"));
+    this->scanPlaybackTimeLabel_ = new QLabel(QStringLiteral("帧 0/0"));
+    this->scanPlaybackTimeLabel_->setToolTip(QStringLiteral("当前扫描帧 / 总帧数及相对录制时间。"));
+    scan_playback_layout->addWidget(this->scanPlaybackFileLabel_);
+    scan_playback_layout->addWidget(this->scanPlaybackToggleButton_);
+    scan_playback_layout->addWidget(this->scanPlaybackCloseButton_);
+    scan_playback_layout->addWidget(this->scanPlaybackSlider_, 1);
+    scan_playback_layout->addWidget(this->scanPlaybackTimeLabel_);
+    this->scanPlaybackBar_->setVisible(false);
+    heat_layout->addWidget(this->scanPlaybackBar_);
+
     this->hemisphereWidget_ = new HemisphereWidget;
     heat_layout->addWidget(this->hemisphereWidget_, 3);
     this->inferenceBarWidget_ = new InferenceBarWidget;
@@ -439,7 +511,9 @@ void vuprs::client::MainWindow::buildUi()
     inference_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     inference_scroll->setWidget(this->inferenceBarWidget_);
     heat_layout->addWidget(inference_scroll, 1);
-    auto *heat_hint = new QLabel(QStringLiteral("鼠标悬停查看 alt/az/dB；双击热力图可将位置填入波束指向。下方为推理 tensor 的 0-100% 柱状图。"));
+    auto *heat_hint = new QLabel(QStringLiteral(
+        "鼠标悬停查看 alt/az/功率；双击可将位置填入波束指向。显示模式可切换功率(dB)与线性(a.u.)，"
+        "录制只保存功率数据。下方为推理 tensor 的 0-100% 柱状图。"));
     heat_hint->setWordWrap(true);
     heat_layout->addWidget(heat_hint);
     this->tabs_->addTab(heat_page, QStringLiteral("半球能量"));
@@ -483,6 +557,16 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->applyRedirectButton_, &QPushButton::clicked, this, &MainWindow::onApplyRedirect);
     connect(this->enableScanButton_, &QPushButton::clicked, this, &MainWindow::onEnableScan);
     connect(this->disableScanButton_, &QPushButton::clicked, this, &MainWindow::onDisableScan);
+    connect(this->scanRecordButton_, &QPushButton::clicked, this, &MainWindow::onScanRecordClicked);
+    connect(this->scanOpenPlaybackButton_, &QPushButton::clicked, this, &MainWindow::onOpenScanPlayback);
+    connect(this->scanExportCsvButton_, &QPushButton::clicked, this, &MainWindow::onExportScanCsv);
+    connect(this->scanPlaybackToggleButton_, &QPushButton::clicked, this, &MainWindow::onScanPlaybackToggle);
+    connect(this->scanPlaybackCloseButton_, &QPushButton::clicked, this, &MainWindow::onScanPlaybackClose);
+    connect(this->scanPlaybackSlider_, &QSlider::valueChanged, this, &MainWindow::onScanPlaybackSliderMoved);
+    connect(this->scanModeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::onScanModeChanged);
+    connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
+            { this->pauseScanPlayback(); });
     connect(this->browseRecordButton_, &QPushButton::clicked, this, &MainWindow::onBrowseRecordingDirectory);
     connect(this->recordButton_, &QPushButton::clicked, this, &MainWindow::onRecordClicked);
     connect(this->openPlaybackButton_, &QPushButton::clicked, this, &MainWindow::onOpenPlayback);
@@ -540,6 +624,7 @@ void vuprs::client::MainWindow::setupNetwork()
     this->client_ = new ControlClient(this->beamQueue_, this->scanQueue_, this->inferenceQueue_,
                                       this->config_.commandTimeoutMs);
     this->client_->setRecorder(this->recorder_);
+    this->client_->setScanRecorder(this->scanRecorder_);
     this->client_->moveToThread(this->networkThread_);
 
     connect(this->networkThread_, &QThread::started, this->client_, &ControlClient::initialize);
@@ -570,8 +655,12 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
 {
     if (this->playbackTimer_ != nullptr)
         this->playbackTimer_->stop();
+    if (this->scanPlaybackTimer_ != nullptr)
+        this->scanPlaybackTimer_->stop();
     if (this->recordingUi_ || (this->recorder_ && this->recorder_->isActive()))
         this->stopRecording(QStringLiteral("程序关闭"), false);
+    if (this->scanRecordingUi_ || (this->scanRecorder_ && this->scanRecorder_->isActive()))
+        this->stopScanRecording(QStringLiteral("程序关闭"), false);
 
     this->config_.host = this->hostEdit_->text().trimmed();
     this->config_.port = static_cast<quint16>(this->portSpin_->value());
@@ -617,6 +706,12 @@ void vuprs::client::MainWindow::openPlayback(const QString &path)
 {
     if (this->loadPlaybackFile(path))
         this->onPlaybackToggle();
+}
+
+void vuprs::client::MainWindow::openScanPlayback(const QString &path)
+{
+    if (this->loadScanPlaybackFile(path))
+        this->onScanPlaybackToggle();
 }
 
 void vuprs::client::MainWindow::setTabIndex(int index)
@@ -695,6 +790,8 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
         }
         if (this->recordingUi_)
             this->stopRecording(QStringLiteral("连接断开"), false);
+        if (this->scanRecordingUi_)
+            this->stopScanRecording(QStringLiteral("连接断开"), false);
         this->updateStatusLabels();
     }
 }
@@ -879,7 +976,7 @@ void vuprs::client::MainWindow::onDataTimer()
         this->latestScan_ = scans.back();
         this->hasScan_ = true;
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        if (now - this->lastHeatmapUpdateMs_ >= 200)
+        if (!this->scanPlaybackActive_ && now - this->lastHeatmapUpdateMs_ >= 200)
         {
             this->hemisphereWidget_->setScanFrame(this->latestScan_);
             this->lastHeatmapUpdateMs_ = now;
@@ -945,6 +1042,8 @@ void vuprs::client::MainWindow::onStatusTimer()
             .arg(rx));
     this->maybeFinishRecording();
     this->updateRecordingUi();
+    this->maybeFinishScanRecording();
+    this->updateScanRecordingUi();
     this->updateStatusLabels();
 }
 
@@ -1758,6 +1857,300 @@ void vuprs::client::MainWindow::applyConfig(const AppConfig &config)
     this->updateParameterMetrics();
 }
 
+void vuprs::client::MainWindow::onScanModeChanged(int index)
+{
+    this->hemisphereWidget_->setDisplayMode(
+        index == 1 ? HemisphereWidget::DisplayMode::Linear
+                   : HemisphereWidget::DisplayMode::PowerDb);
+}
+
+void vuprs::client::MainWindow::onOpenScanPlayback()
+{
+    QString start_dir;
+    if (!this->scanPlaybackPath_.isEmpty())
+        start_dir = QFileInfo(this->scanPlaybackPath_).absolutePath();
+    else
+        start_dir = this->recordingDirectoryPath();
+    if (start_dir.isEmpty() || !QDir(start_dir).exists())
+        start_dir = QDir::homePath();
+
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("打开扫描回放"), start_dir,
+        QStringLiteral("VUPRS 扫描录制 (*.vscn *.part);;所有文件 (*)"));
+    if (!path.isEmpty())
+        this->loadScanPlaybackFile(path);
+}
+
+bool vuprs::client::MainWindow::loadScanPlaybackFile(const QString &path)
+{
+    ScanReader reader;
+    QString error;
+    if (!reader.open(path, &error))
+    {
+        this->logMessage(QStringLiteral("扫描回放失败: ") + error);
+        QMessageBox::warning(this, QStringLiteral("扫描回放"), error);
+        return false;
+    }
+
+    QVector<ScanFrame> frames;
+    QVector<qint64> raw_times;
+    ScanFrame frame;
+    ScanReader::Result result = ScanReader::Result::End;
+    while ((result = reader.next(&frame, &error)) == ScanReader::Result::Frame)
+    {
+        frames.push_back(frame);
+        raw_times.push_back(frame.arrivalMs > 0
+                                ? frame.arrivalMs
+                                : static_cast<qint64>(frame.timestampNs / 1000000ULL));
+    }
+    if (result == ScanReader::Result::Error)
+    {
+        this->logMessage(QStringLiteral("扫描回放失败: ") + error);
+        QMessageBox::warning(this, QStringLiteral("扫描回放"), error);
+        return false;
+    }
+    if (frames.isEmpty())
+    {
+        const QString message = QStringLiteral("扫描录制中没有数据");
+        this->logMessage(QStringLiteral("扫描回放失败: ") + message);
+        QMessageBox::warning(this, QStringLiteral("扫描回放"), message);
+        return false;
+    }
+
+    bool times_valid = true;
+    for (qint64 time : raw_times)
+    {
+        if (time <= 0)
+        {
+            times_valid = false;
+            break;
+        }
+    }
+    QVector<qint64> times;
+    times.reserve(frames.size());
+    int interval_ms = 500;
+    if (times_valid && raw_times.last() > raw_times.first())
+    {
+        const qint64 base = raw_times.first();
+        for (qint64 time : raw_times)
+            times.push_back(time - base);
+        const int gaps = std::max(1, static_cast<int>(frames.size()) - 1);
+        interval_ms = static_cast<int>((times.last() - times.first()) / gaps);
+        interval_ms = std::max(100, std::min(interval_ms, 5000));
+    }
+    else
+    {
+        for (int i = 0; i < frames.size(); ++i)
+            times.push_back(static_cast<qint64>(i) * 500);
+    }
+
+    this->pauseScanPlayback();
+    this->scanPlaybackFrames_ = std::move(frames);
+    this->scanPlaybackTimesMs_ = std::move(times);
+    this->scanPlaybackPath_ = path;
+    this->scanPlaybackIndex_ = 0;
+    this->scanPlaybackIntervalMs_ = interval_ms;
+    this->scanPlaybackActive_ = true;
+    this->scanPlaybackBar_->setVisible(true);
+    this->scanPlaybackFileLabel_->setText(QFileInfo(path).fileName());
+    this->scanPlaybackFileLabel_->setToolTip(path);
+    {
+        const QSignalBlocker blocker(this->scanPlaybackSlider_);
+        this->scanPlaybackSlider_->setRange(0, static_cast<int>(this->scanPlaybackFrames_.size() - 1));
+        this->scanPlaybackSlider_->setValue(0);
+    }
+    this->tabs_->setCurrentIndex(1);
+    this->showScanPlaybackFrame();
+
+    this->logMessage(QStringLiteral("载入扫描回放: %1 | %2 帧 | 间隔约 %3 ms")
+                         .arg(path)
+                         .arg(this->scanPlaybackFrames_.size())
+                         .arg(this->scanPlaybackIntervalMs_));
+    if (reader.statistics().truncated)
+        this->logMessage(QStringLiteral("扫描录制末尾不完整，已载入完整帧"));
+    if (!reader.statistics().hasFooter)
+        this->logMessage(QStringLiteral("扫描录制缺少文件尾，可能是未正常停止的录制"));
+    return true;
+}
+
+void vuprs::client::MainWindow::showScanPlaybackFrame()
+{
+    if (!this->scanPlaybackActive_ || this->scanPlaybackFrames_.isEmpty())
+        return;
+    this->scanPlaybackIndex_ = std::max(
+        0, std::min(this->scanPlaybackIndex_,
+                    static_cast<int>(this->scanPlaybackFrames_.size() - 1)));
+    this->hemisphereWidget_->setScanFrame(this->scanPlaybackFrames_[this->scanPlaybackIndex_]);
+    this->updateScanPlaybackUi();
+}
+
+void vuprs::client::MainWindow::updateScanPlaybackUi()
+{
+    if (!this->scanPlaybackActive_)
+        return;
+    if (!this->scanPlaybackSlider_->isSliderDown())
+    {
+        const QSignalBlocker blocker(this->scanPlaybackSlider_);
+        this->scanPlaybackSlider_->setValue(this->scanPlaybackIndex_);
+    }
+    QString text = QStringLiteral("帧 %1/%2")
+                       .arg(this->scanPlaybackIndex_ + 1)
+                       .arg(this->scanPlaybackFrames_.size());
+    if (this->scanPlaybackIndex_ < this->scanPlaybackTimesMs_.size() &&
+        !this->scanPlaybackTimesMs_.isEmpty())
+    {
+        text += QStringLiteral("  |  %1 / %2")
+                    .arg(this->formatPlaybackTime(this->scanPlaybackTimesMs_[this->scanPlaybackIndex_]))
+                    .arg(this->formatPlaybackTime(this->scanPlaybackTimesMs_.last()));
+    }
+    this->scanPlaybackTimeLabel_->setText(text);
+    this->scanPlaybackToggleButton_->setText(this->scanPlaybackPlaying_
+                                                 ? QStringLiteral("暂停")
+                                                 : QStringLiteral("播放"));
+}
+
+void vuprs::client::MainWindow::onScanPlaybackToggle()
+{
+    if (!this->scanPlaybackActive_ || this->scanPlaybackFrames_.isEmpty())
+        return;
+    if (this->scanPlaybackPlaying_)
+    {
+        this->pauseScanPlayback();
+        return;
+    }
+    if (this->scanPlaybackIndex_ >= static_cast<int>(this->scanPlaybackFrames_.size() - 1))
+    {
+        this->scanPlaybackIndex_ = 0;
+        this->showScanPlaybackFrame();
+    }
+    this->scanPlaybackPlaying_ = true;
+    this->scanPlaybackTimer_->start(this->scanPlaybackIntervalMs_);
+    this->updateScanPlaybackUi();
+}
+
+void vuprs::client::MainWindow::pauseScanPlayback()
+{
+    if (this->scanPlaybackTimer_ != nullptr)
+        this->scanPlaybackTimer_->stop();
+    if (!this->scanPlaybackPlaying_)
+        return;
+    this->scanPlaybackPlaying_ = false;
+    this->updateScanPlaybackUi();
+}
+
+void vuprs::client::MainWindow::onScanPlaybackTimer()
+{
+    if (!this->scanPlaybackActive_ || !this->scanPlaybackPlaying_)
+        return;
+    if (this->scanPlaybackIndex_ + 1 >= static_cast<int>(this->scanPlaybackFrames_.size()))
+    {
+        this->pauseScanPlayback();
+        return;
+    }
+    ++this->scanPlaybackIndex_;
+    this->showScanPlaybackFrame();
+}
+
+void vuprs::client::MainWindow::onScanPlaybackSliderMoved(int index)
+{
+    if (!this->scanPlaybackActive_)
+        return;
+    this->scanPlaybackIndex_ = index;
+    this->showScanPlaybackFrame();
+}
+
+void vuprs::client::MainWindow::onScanPlaybackClose()
+{
+    this->exitScanPlayback();
+}
+
+void vuprs::client::MainWindow::exitScanPlayback()
+{
+    if (!this->scanPlaybackActive_)
+        return;
+    this->pauseScanPlayback();
+    this->scanPlaybackActive_ = false;
+    this->scanPlaybackBar_->setVisible(false);
+    this->scanPlaybackFileLabel_->clear();
+    this->scanPlaybackFrames_.clear();
+    this->scanPlaybackTimesMs_.clear();
+    this->scanPlaybackPath_.clear();
+    this->scanPlaybackIndex_ = 0;
+    {
+        const QSignalBlocker blocker(this->scanPlaybackSlider_);
+        this->scanPlaybackSlider_->setRange(0, 0);
+        this->scanPlaybackSlider_->setValue(0);
+    }
+    this->scanPlaybackTimeLabel_->setText(QStringLiteral("帧 0/0"));
+
+    if (this->hasScan_)
+        this->hemisphereWidget_->setScanFrame(this->latestScan_);
+    else
+        this->hemisphereWidget_->clear();
+    this->lastHeatmapUpdateMs_ = QDateTime::currentMSecsSinceEpoch();
+    this->logMessage(QStringLiteral("已退出扫描回放"));
+}
+
+vuprs::client::ScanFrame vuprs::client::MainWindow::currentScanFrame() const
+{
+    if (this->scanPlaybackActive_ &&
+        this->scanPlaybackIndex_ >= 0 &&
+        this->scanPlaybackIndex_ < this->scanPlaybackFrames_.size())
+    {
+        return this->scanPlaybackFrames_[this->scanPlaybackIndex_];
+    }
+    if (this->hasScan_)
+        return this->latestScan_;
+    return ScanFrame();
+}
+
+void vuprs::client::MainWindow::onExportScanCsv()
+{
+    const ScanFrame frame = this->currentScanFrame();
+    if (frame.values.isEmpty())
+    {
+        this->logMessage(QStringLiteral("没有可导出的扫描数据"));
+        QMessageBox::warning(this, QStringLiteral("导出扫描 CSV"),
+                             QStringLiteral("当前没有扫描数据"));
+        return;
+    }
+
+    QString suggested;
+    if (this->scanPlaybackActive_ && !this->scanPlaybackPath_.isEmpty())
+    {
+        const QFileInfo info(this->scanPlaybackPath_);
+        suggested = info.absolutePath() + QLatin1Char('/') + info.completeBaseName() +
+                    QStringLiteral("_frame%1.csv").arg(this->scanPlaybackIndex_ + 1);
+    }
+    else
+    {
+        suggested = QDir(this->recordingDirectoryPath()).filePath(
+            QStringLiteral("scan_task%1_%2.csv")
+                .arg(this->taskId_,
+                     QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz"))));
+    }
+
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("导出扫描 CSV"), suggested,
+        QStringLiteral("CSV 文件 (*.csv);;所有文件 (*)"));
+    if (path.isEmpty())
+        return;
+
+    QString error;
+    if (!exportScanFrameToCsv(frame, path, &error))
+    {
+        this->logMessage(QStringLiteral("扫描 CSV 导出失败: ") + error);
+        QMessageBox::warning(this, QStringLiteral("导出扫描 CSV"), error);
+        return;
+    }
+    this->logMessage(QStringLiteral("扫描 CSV 导出完成: %1 | %2 个点")
+                         .arg(path)
+                         .arg(frame.values.size()));
+    this->statusBar()->showMessage(QStringLiteral("扫描 CSV 已保存: %1")
+                                       .arg(QFileInfo(path).fileName()),
+                                   5000);
+}
+
 void vuprs::client::MainWindow::onBeamDirectionPicked(double altDeg, double azDeg)
 {
     this->altSpin_->setValue(altDeg);
@@ -1827,8 +2220,9 @@ void vuprs::client::MainWindow::setConnectedUi(bool connected)
     this->enableScanButton_->setEnabled(controls);
     this->disableScanButton_->setEnabled(controls);
     this->recordButton_->setEnabled(controls && !this->recordingUi_);
-    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_);
-    this->browseRecordButton_->setEnabled(!this->recordingUi_);
+    this->scanRecordButton_->setEnabled(controls && !this->scanRecordingUi_);
+    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
 }
 
 void vuprs::client::MainWindow::updateConnectionStatus(const QString &detail)
@@ -1844,7 +2238,8 @@ void vuprs::client::MainWindow::clearData()
 {
     this->waveformBuffer_.clear();
     this->waveformWidget_->update();
-    this->hemisphereWidget_->clear();
+    if (!this->scanPlaybackActive_)
+        this->hemisphereWidget_->clear();
     this->latestScan_ = ScanFrame();
     this->hasScan_ = false;
     this->lastHeatmapUpdateMs_ = 0;
@@ -1921,8 +2316,8 @@ void vuprs::client::MainWindow::updateRecordingUi()
 {
     this->recordButton_->setText(this->recordingUi_ ? QStringLiteral("停止录制") : QStringLiteral("开始录制"));
     this->recordButton_->setEnabled(this->connected_);
-    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_);
-    this->browseRecordButton_->setEnabled(!this->recordingUi_);
+    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
     if (!this->recordingUi_)
     {
         if (!this->recorder_->lastError().isEmpty())
@@ -2002,6 +2397,166 @@ void vuprs::client::MainWindow::maybeFinishRecording()
         this->recordingUi_ = false;
         this->logMessage(QStringLiteral("录制线程已结束") + (error.isEmpty() ? QString() : QStringLiteral(": ") + error));
         this->updateRecordingUi();
+    }
+}
+
+void vuprs::client::MainWindow::onScanRecordClicked()
+{
+    if (this->scanRecordingUi_)
+    {
+        this->stopScanRecording(QStringLiteral("用户停止"), true);
+        return;
+    }
+    if (!this->connected_)
+    {
+        this->logMessage(QStringLiteral("未连接服务器，无法录制扫描"));
+        return;
+    }
+
+    const QString directory = this->recordingDirectoryPath();
+    if (!QDir().mkpath(directory))
+    {
+        const QString message = QStringLiteral("无法创建录制目录: ") + directory;
+        this->logMessage(message);
+        QMessageBox::warning(this, QStringLiteral("扫描录制"), message);
+        return;
+    }
+    this->recordDirectoryEdit_->setText(directory);
+    if (this->config_.recordingDirectory != directory)
+    {
+        this->config_.recordingDirectory = directory;
+        QString config_error;
+        if (!saveAppConfig(this->config_, &config_error))
+            this->logMessage(QStringLiteral("保存录制目录失败: ") + config_error);
+    }
+
+    const int index = nextScanRecordingIndex(directory, this->taskId_, this->nextScanRecordingIndex_);
+    const QString path = scanRecordingFilePath(directory, this->taskId_, index);
+    const QJsonObject metadata = this->scanRecordingMetadata(index);
+    if (!this->scanRecorder_->start(path, metadata, this->config_.recordingQueueFrames))
+    {
+        const QString message = QStringLiteral("扫描录制启动失败: ") + this->scanRecorder_->lastError();
+        this->logMessage(message);
+        QMessageBox::warning(this, QStringLiteral("扫描录制"), message);
+        return;
+    }
+
+    this->nextScanRecordingIndex_ = index + 1;
+    this->scanCurrentRecordingPath_ = path;
+    this->scanLastRecordingPath_.clear();
+    this->scanRecordingUi_ = true;
+    this->scanRecordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
+    this->logMessage(QStringLiteral("开始录制扫描功率: %1（task%2, scan%3）")
+                         .arg(path, this->taskId_)
+                         .arg(index));
+    if (!this->scanEnabled_)
+        this->logMessage(QStringLiteral("扫描尚未开启，录制将等待扫描数据"));
+    this->updateScanRecordingUi();
+}
+
+QJsonObject vuprs::client::MainWindow::scanRecordingMetadata(int index) const
+{
+    QJsonObject metadata;
+    metadata["protocol_version"] = 1;
+    metadata["client_version"] = QStringLiteral("0.1.0");
+    metadata["sample_format"] = QStringLiteral("int32_millidb");
+    metadata["data_mode"] = QStringLiteral("power_db");
+    metadata["server"] = QStringLiteral("%1:%2").arg(this->hostEdit_->text().trimmed()).arg(this->portSpin_->value());
+    metadata["start_utc"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    metadata["task_id"] = this->taskId_;
+    metadata["recording_index"] = index;
+    metadata["points_half"] = this->scanPointsSpin_->value();
+    metadata["alt_min_deg"] = this->scanAltMinSpin_->value();
+    return metadata;
+}
+
+void vuprs::client::MainWindow::updateScanRecordingUi()
+{
+    this->scanRecordButton_->setText(this->scanRecordingUi_ ? QStringLiteral("停止扫描录制")
+                                                            : QStringLiteral("录制扫描"));
+    this->scanRecordButton_->setEnabled(this->connected_);
+    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    if (!this->scanRecordingUi_)
+    {
+        if (!this->scanRecorder_->lastError().isEmpty())
+            this->scanRecordStatusLabel_->setText(QStringLiteral("扫描录制错误: ") +
+                                                  this->scanRecorder_->lastError());
+        else if (!this->scanLastRecordingPath_.isEmpty())
+            this->scanRecordStatusLabel_->setText(QStringLiteral("扫描已保存:\n") +
+                                                  this->scanLastRecordingPath_);
+        else
+            this->scanRecordStatusLabel_->setText(QStringLiteral("扫描录制: 未录制"));
+        return;
+    }
+
+    const qint64 elapsed = std::max<qint64>(0, QDateTime::currentMSecsSinceEpoch() -
+                                                  this->scanRecordingStartedMs_);
+    this->scanRecordStatusLabel_->setText(
+        QStringLiteral("扫描录制中 %1:%2  帧=%3  %4 KB  丢弃=%5\n%6")
+            .arg(elapsed / 60000)
+            .arg((elapsed / 1000) % 60, 2, 10, QLatin1Char('0'))
+            .arg(this->scanRecorder_->framesWritten())
+            .arg(this->scanRecorder_->payloadBytes() / 1024.0, 0, 'f', 1)
+            .arg(this->scanRecorder_->droppedFrames())
+            .arg(QFileInfo(this->scanCurrentRecordingPath_).fileName()));
+}
+
+void vuprs::client::MainWindow::stopScanRecording(const QString &reason, bool notify)
+{
+    if (!this->scanRecordingUi_ && !this->scanRecorder_->isActive())
+        return;
+    const QString path = this->scanCurrentRecordingPath_;
+    this->scanRecorder_->stop();
+    const QString error = this->scanRecorder_->lastError();
+    this->logMessage(QStringLiteral("停止扫描录制（%1）: 帧=%2, 数据=%3 KB, 丢弃=%4")
+                         .arg(reason)
+                         .arg(this->scanRecorder_->framesWritten())
+                         .arg(this->scanRecorder_->payloadBytes() / 1024.0, 0, 'f', 1)
+                         .arg(this->scanRecorder_->droppedFrames()));
+    if (error.isEmpty())
+    {
+        this->scanLastRecordingPath_ = path;
+        if (!path.isEmpty())
+            this->logMessage(QStringLiteral("扫描录制文件已保存: ") + path);
+    }
+    else
+    {
+        this->scanLastRecordingPath_.clear();
+        this->logMessage(QStringLiteral("扫描录制错误: ") + error);
+    }
+    this->scanCurrentRecordingPath_.clear();
+    this->scanRecordingUi_ = false;
+    this->updateScanRecordingUi();
+
+    if (!notify)
+        return;
+    if (!error.isEmpty())
+    {
+        QMessageBox::warning(this, QStringLiteral("扫描录制失败"), error);
+    }
+    else if (!path.isEmpty())
+    {
+        QMessageBox::information(
+            this, QStringLiteral("扫描录制完成"),
+            QStringLiteral("扫描录制文件已保存到：\n%1").arg(QDir::toNativeSeparators(path)));
+    }
+}
+
+void vuprs::client::MainWindow::maybeFinishScanRecording()
+{
+    if (this->scanRecordingUi_ && !this->scanRecorder_->isActive())
+    {
+        const QString error = this->scanRecorder_->lastError();
+        if (error.isEmpty())
+            this->scanLastRecordingPath_ = this->scanCurrentRecordingPath_;
+        else
+            this->scanLastRecordingPath_.clear();
+        this->scanCurrentRecordingPath_.clear();
+        this->scanRecordingUi_ = false;
+        this->logMessage(QStringLiteral("扫描录制线程已结束") +
+                         (error.isEmpty() ? QString() : QStringLiteral(": ") + error));
+        this->updateScanRecordingUi();
     }
 }
 

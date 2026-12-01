@@ -1,0 +1,59 @@
+#include "record/scan_csv.h"
+
+#include <QSaveFile>
+#include "core/fibonacci.h"
+
+bool vuprs::client::exportScanFrameToCsv(const ScanFrame &frame,
+                                         const QString &csvPath,
+                                         QString *error)
+{
+    if (error != nullptr)
+        error->clear();
+
+    const QVector<GridPoint> grid = fibonacciGrid(static_cast<int>(frame.pointsHalf), frame.altMinDeg);
+    if (grid.isEmpty() ||
+        grid.size() != frame.values.size() ||
+        frame.dataPoints != static_cast<quint32>(frame.values.size()))
+    {
+        if (error != nullptr)
+            *error = QStringLiteral("扫描网格与数据点数不一致，无法导出 CSV");
+        return false;
+    }
+
+    QSaveFile file(csvPath);
+    if (!file.open(QIODevice::WriteOnly))
+    {
+        if (error != nullptr)
+            *error = QStringLiteral("无法写入 %1: %2").arg(csvPath, file.errorString());
+        return false;
+    }
+
+    QByteArray block;
+    block.reserve(64 * 1024);
+    block += "alt,az,power_db\n";
+    for (int i = 0; i < grid.size(); ++i)
+    {
+        block += QByteArray::number(grid[i].alt, 'f', 6);
+        block += ',';
+        block += QByteArray::number(grid[i].az, 'f', 6);
+        block += ',';
+        block += QByteArray::number(frame.powerDbAt(i), 'f', 3);
+        block += '\n';
+    }
+
+    if (file.write(block) != block.size())
+    {
+        const QString message = file.errorString();
+        file.cancelWriting();
+        if (error != nullptr)
+            *error = QStringLiteral("写入 CSV 失败: %1").arg(message);
+        return false;
+    }
+    if (!file.commit())
+    {
+        if (error != nullptr)
+            *error = QStringLiteral("保存 CSV 失败: %1").arg(file.errorString());
+        return false;
+    }
+    return true;
+}

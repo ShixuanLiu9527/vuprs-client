@@ -19,6 +19,10 @@
 #include "core/waveform_buffer.h"
 #include "net/control_client.h"
 #include "record/recording_naming.h"
+#include "record/scan_csv.h"
+#include "record/scan_format.h"
+#include "record/scan_reader.h"
+#include "record/scan_recording_writer.h"
 #include "record/vbf_csv.h"
 #include "record/vbf_format.h"
 #include "record/vbf_reader.h"
@@ -365,6 +369,14 @@ private slots:
 
         QCOMPARE(vuprs::client::nextRecordingIndex(dir.path(), QStringLiteral("1234")), 4);
         QCOMPARE(vuprs::client::nextRecordingIndex(dir.path(), QStringLiteral("1234"), 10), 10);
+
+        QCOMPARE(vuprs::client::nextScanRecordingIndex(dir.path(), QStringLiteral("1234")), 1);
+        QCOMPARE(vuprs::client::scanRecordingFilePath(dir.path(), QStringLiteral("1234"), 1),
+                 QDir(dir.path()).filePath(QStringLiteral("task1234_scan1.vscn")));
+        QFile scan_second(dir.filePath(QStringLiteral("task1234_scan2.vscn.part")));
+        QVERIFY(scan_second.open(QIODevice::WriteOnly));
+        scan_second.close();
+        QCOMPARE(vuprs::client::nextScanRecordingIndex(dir.path(), QStringLiteral("1234")), 3);
     }
 
     void configRoundTrip()
@@ -413,6 +425,96 @@ private slots:
         QCOMPARE(created_config.port, vuprs::client::defaultServerPort());
         QVERIFY(created_config.historySeconds >= 5);
         QVERIFY(created_config.defaultWindowSeconds >= 1);
+    }
+
+    void scanRecordingPowerAndCsv()
+    {
+        const int points_half = 100;
+        const double alt_min = 15.0;
+        const QVector<vuprs::client::GridPoint> grid =
+            vuprs::client::fibonacciGrid(points_half, alt_min);
+        QCOMPARE(grid.size(), 75);
+
+        vuprs::client::ScanFrame frame;
+        frame.sequence = 7;
+        frame.timestampNs = 123456789;
+        frame.pointsHalf = static_cast<quint32>(points_half);
+        frame.dataPoints = static_cast<quint32>(grid.size());
+        frame.sampleRateMilliHz = 10000000;
+        frame.altMinDeg = alt_min;
+        frame.minPowerDb = -30.0;
+        frame.maxPowerDb = 12.0;
+        frame.values.resize(grid.size());
+        for (int i = 0; i < grid.size(); ++i)
+        {
+            frame.values[i] = static_cast<quint16>(
+                (static_cast<qint64>(i) * 65535) / (grid.size() - 1));
+        }
+        frame.values[0] = 0;
+        frame.values[grid.size() - 1] = 65535;
+        frame.arrivalMs = 1700000000000LL;
+
+        QCOMPARE(frame.powerDbAt(0), -30.0);
+        QVERIFY(std::abs(frame.powerDbAt(grid.size() - 1) - 12.0) < 1e-9);
+        QVERIFY(std::abs(frame.linearPowerAt(0) - std::pow(10.0, -3.0)) < 1e-12);
+        QVERIFY(std::abs(frame.linearPowerAt(grid.size() - 1) - std::pow(10.0, 1.2)) < 1e-9);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString base_path = dir.filePath(QStringLiteral("scan_test"));
+        const QString final_path = base_path + QStringLiteral(".vscn");
+
+        vuprs::client::ScanRecordingWriter writer;
+        QJsonObject metadata;
+        metadata["server"] = "127.0.0.1:18080";
+        QVERIFY2(writer.start(base_path, metadata, 8), qPrintable(writer.lastError()));
+        writer.enqueue(frame);
+        frame.sequence = 8;
+        frame.timestampNs = 223456789;
+        frame.arrivalMs += 1000;
+        writer.enqueue(frame);
+        writer.stop();
+        QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
+        QCOMPARE(writer.framesWritten(), quint64(2));
+        QVERIFY(QFile::exists(final_path));
+
+        vuprs::client::ScanReader reader;
+        QString error;
+        QVERIFY2(reader.open(final_path, &error), qPrintable(error));
+        vuprs::client::ScanFrame read_frame;
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::ScanReader::Result::Frame);
+        QCOMPARE(read_frame.pointsHalf, static_cast<quint32>(points_half));
+        QCOMPARE(read_frame.dataPoints, static_cast<quint32>(grid.size()));
+        QCOMPARE(read_frame.values.size(), grid.size());
+        QCOMPARE(read_frame.altMinDeg, alt_min);
+        QCOMPARE(read_frame.minPowerDb, -30.0);
+        QCOMPARE(read_frame.maxPowerDb, 12.0);
+        QVERIFY(std::abs(read_frame.powerDbAt(grid.size() - 1) - 12.0) < 0.002);
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::ScanReader::Result::Frame);
+        const vuprs::client::ScanFrame saved_frame = read_frame;
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::ScanReader::Result::End);
+        QVERIFY(reader.statistics().hasFooter);
+        QVERIFY(!reader.statistics().truncated);
+        QCOMPARE(reader.statistics().frameCount, quint64(2));
+
+        const QString csv_path = dir.filePath(QStringLiteral("scan_test.csv"));
+        QVERIFY2(vuprs::client::exportScanFrameToCsv(saved_frame, csv_path, &error),
+                 qPrintable(error));
+        QFile csv(csv_path);
+        QVERIFY(csv.open(QIODevice::ReadOnly));
+        const QByteArray csv_data = csv.readAll();
+        const QList<QByteArray> lines = csv_data.split('\n');
+        int data_rows = 0;
+        for (const QByteArray &line : lines)
+        {
+            if (line.isEmpty())
+                continue;
+            if (data_rows == 0)
+                QCOMPARE(line, QByteArray("alt,az,power_db"));
+            QCOMPARE(static_cast<int>(line.count(',')), 2);
+            ++data_rows;
+        }
+        QCOMPARE(data_rows, grid.size() + 1);
     }
 
     void vbfReaderAndCsvExport()

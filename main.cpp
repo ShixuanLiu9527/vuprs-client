@@ -22,6 +22,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption port_option(QStringLiteral("port"), QStringLiteral("服务器端口"), QStringLiteral("port"));
     const QCommandLineOption connect_option(QStringLiteral("connect"), QStringLiteral("启动后自动连接"));
     const QCommandLineOption playback_option(QStringLiteral("playback"), QStringLiteral("启动后打开 .vbf 回放"), QStringLiteral("file"));
+    const QCommandLineOption scan_playback_option(QStringLiteral("scan-playback"), QStringLiteral("启动后打开 .vscn 扫描回放"), QStringLiteral("file"));
     const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), QStringLiteral("截图到文件后退出"), QStringLiteral("file"));
     const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), QStringLiteral("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
     const QCommandLineOption tab_option(QStringLiteral("tab"), QStringLiteral("截图时标签页: 0=波形 1=半球 2=日志"), QStringLiteral("index"), QStringLiteral("0"));
@@ -29,6 +30,7 @@ int main(int argc, char *argv[])
     parser.addOption(port_option);
     parser.addOption(connect_option);
     parser.addOption(playback_option);
+    parser.addOption(scan_playback_option);
     parser.addOption(screenshot_option);
     parser.addOption(screenshot_delay_option);
     parser.addOption(tab_option);
@@ -52,6 +54,12 @@ int main(int argc, char *argv[])
         const QString path = parser.value(playback_option);
         QTimer::singleShot(0, &window, [&window, path]()
                            { window.openPlayback(path); });
+    }
+    if (parser.isSet(scan_playback_option))
+    {
+        const QString path = parser.value(scan_playback_option);
+        QTimer::singleShot(0, &window, [&window, path]()
+                           { window.openScanPlayback(path); });
     }
     if (parser.isSet(tab_option))
     {

@@ -99,6 +99,12 @@ void vuprs::client::ControlClient::setRecorder(const std::shared_ptr<RecordingWr
     this->recorder_ = recorder;
 }
 
+void vuprs::client::ControlClient::setScanRecorder(const std::shared_ptr<ScanRecordingWriter> &recorder)
+{
+    std::lock_guard<std::mutex> lock(this->recorderMutex_);
+    this->scanRecorder_ = recorder;
+}
+
 void vuprs::client::ControlClient::doShutdown()
 {
     this->doDisconnect();
@@ -284,6 +290,13 @@ void vuprs::client::ControlClient::onFrame(const FrameHeader &header, const QByt
             return;
         }
         this->scanQueue_->push(frame);
+        std::shared_ptr<ScanRecordingWriter> scan_recorder;
+        {
+            std::lock_guard<std::mutex> lock(this->recorderMutex_);
+            scan_recorder = this->scanRecorder_;
+        }
+        if (scan_recorder && scan_recorder->isActive())
+            scan_recorder->enqueue(frame);
     }
     else if (header.type == MessageType::InferenceData)
     {

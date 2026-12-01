@@ -29,6 +29,7 @@ namespace vuprs
     {
         class ControlClient;
         class RecordingWriter;
+        class ScanRecordingWriter;
         class WaveformWidget;
         class HemisphereWidget;
         class InferenceBarWidget;
@@ -43,6 +44,7 @@ namespace vuprs
 
             void connectToServer(const QString &host, quint16 port);
             void openPlayback(const QString &path);
+            void openScanPlayback(const QString &path);
             void setTabIndex(int index);
 
         protected:
@@ -73,6 +75,14 @@ namespace vuprs
             void onApplyRedirect();
             void onEnableScan();
             void onDisableScan();
+            void onScanRecordClicked();
+            void onOpenScanPlayback();
+            void onExportScanCsv();
+            void onScanPlaybackToggle();
+            void onScanPlaybackClose();
+            void onScanPlaybackTimer();
+            void onScanPlaybackSliderMoved(int index);
+            void onScanModeChanged(int index);
             void onRecordClicked();
             void onBrowseRecordingDirectory();
             void onOpenPlayback();
@@ -114,6 +124,17 @@ namespace vuprs
             void applyConfig(const AppConfig &config);
             void stopRecording(const QString &reason, bool notify);
             void maybeFinishRecording();
+            QJsonObject scanRecordingMetadata(int index) const;
+            void updateScanRecordingUi();
+            void stopScanRecording(const QString &reason, bool notify);
+            void maybeFinishScanRecording();
+            bool loadScanPlaybackFile(const QString &path);
+            void enterScanPlayback();
+            void exitScanPlayback();
+            void pauseScanPlayback();
+            void updateScanPlaybackUi();
+            void showScanPlaybackFrame();
+            ScanFrame currentScanFrame() const;
             bool loadPlaybackFile(const QString &path);
             void enterPlayback();
             void exitPlayback();
@@ -132,6 +153,7 @@ namespace vuprs
             ControlClient *client_ = nullptr;
             QThread *networkThread_ = nullptr;
             std::shared_ptr<RecordingWriter> recorder_;
+            std::shared_ptr<ScanRecordingWriter> scanRecorder_;
             std::shared_ptr<FrameQueue<BeamFrame>> beamQueue_;
             std::shared_ptr<FrameQueue<ScanFrame>> scanQueue_;
             std::shared_ptr<FrameQueue<InferenceFrame>> inferenceQueue_;
@@ -149,6 +171,13 @@ namespace vuprs
             qint64 playbackRangeStart_ = 0;
             qint64 playbackRangeEnd_ = 0;
             QString playbackPath_;
+            QVector<ScanFrame> scanPlaybackFrames_;
+            QVector<qint64> scanPlaybackTimesMs_;
+            int scanPlaybackIndex_ = 0;
+            int scanPlaybackIntervalMs_ = 500;
+            bool scanPlaybackActive_ = false;
+            bool scanPlaybackPlaying_ = false;
+            QString scanPlaybackPath_;
             bool connected_ = false;
             bool recordingUi_ = false;
             bool deviceRunning_ = false;
@@ -161,6 +190,11 @@ namespace vuprs
             int nextRecordingIndex_ = 1;
             QString currentRecordingPath_;
             QString lastRecordingPath_;
+            bool scanRecordingUi_ = false;
+            int nextScanRecordingIndex_ = 1;
+            QString scanCurrentRecordingPath_;
+            QString scanLastRecordingPath_;
+            qint64 scanRecordingStartedMs_ = 0;
             qint64 recordingStartedMs_ = 0;
             qint64 lastBeamSequence_ = -1;
             qint64 lastScanSequence_ = -1;
@@ -179,6 +213,7 @@ namespace vuprs
             QTimer *dataTimer_ = nullptr;
             QTimer *statusTimer_ = nullptr;
             QTimer *playbackTimer_ = nullptr;
+            QTimer *scanPlaybackTimer_ = nullptr;
 
             QLineEdit *hostEdit_ = nullptr;
             QSpinBox *portSpin_ = nullptr;
@@ -213,6 +248,10 @@ namespace vuprs
             QPushButton *enableScanButton_ = nullptr;
             QPushButton *disableScanButton_ = nullptr;
             QLabel *scanStatusLabel_ = nullptr;
+            QPushButton *scanRecordButton_ = nullptr;
+            QPushButton *scanOpenPlaybackButton_ = nullptr;
+            QPushButton *scanExportCsvButton_ = nullptr;
+            QLabel *scanRecordStatusLabel_ = nullptr;
 
             QLineEdit *recordDirectoryEdit_ = nullptr;
             QPushButton *browseRecordButton_ = nullptr;
@@ -236,6 +275,13 @@ namespace vuprs
             QLabel *playbackFileLabel_ = nullptr;
             QSlider *playbackSlider_ = nullptr;
             QLabel *playbackTimeLabel_ = nullptr;
+            QComboBox *scanModeCombo_ = nullptr;
+            QWidget *scanPlaybackBar_ = nullptr;
+            QPushButton *scanPlaybackToggleButton_ = nullptr;
+            QPushButton *scanPlaybackCloseButton_ = nullptr;
+            QLabel *scanPlaybackFileLabel_ = nullptr;
+            QSlider *scanPlaybackSlider_ = nullptr;
+            QLabel *scanPlaybackTimeLabel_ = nullptr;
             WaveformWidget *waveformWidget_ = nullptr;
             HemisphereWidget *hemisphereWidget_ = nullptr;
             InferenceBarWidget *inferenceBarWidget_ = nullptr;

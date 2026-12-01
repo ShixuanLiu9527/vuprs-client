@@ -78,6 +78,15 @@ void vuprs::client::HemisphereWidget::setScanFrame(const ScanFrame &frame)
     this->update();
 }
 
+void vuprs::client::HemisphereWidget::setDisplayMode(DisplayMode mode)
+{
+    if (this->mode_ == mode)
+        return;
+    this->mode_ = mode;
+    this->imageDirty_ = true;
+    this->update();
+}
+
 void vuprs::client::HemisphereWidget::clear()
 {
     this->frame_ = ScanFrame();
@@ -217,7 +226,31 @@ void vuprs::client::HemisphereWidget::rebuildImage()
         unit_points.push_back(QPointF(r * std::sin(az), -r * std::cos(az)));
     }
 
-    const double scale = std::max(1e-9, this->scaleMaxDb_ - this->scaleMinDb_);
+    const double scale_min = this->scaleMinValue();
+    const double scale_max = this->scaleMaxValue();
+    const double scale_span = std::max(1e-12, scale_max - scale_min);
+    const double frame_min_linear = std::pow(10.0, this->frame_.minPowerDb / 10.0);
+    const double frame_max_linear = std::pow(10.0, this->frame_.maxPowerDb / 10.0);
+    QVector<double> color_values;
+    color_values.reserve(this->grid_.size());
+    for (int i = 0; i < this->frame_.values.size(); ++i)
+    {
+        const double db = this->frame_.powerDbAt(i);
+        const double display = this->mode_ == DisplayMode::Linear
+                                   ? std::pow(10.0, db / 10.0)
+                                   : db;
+        double color_t = 0.0;
+        if (this->scaleLocked_)
+            color_t = (display - scale_min) / scale_span;
+        else if (this->mode_ == DisplayMode::Linear)
+            color_t = frame_max_linear > frame_min_linear
+                          ? (display - frame_min_linear) / (frame_max_linear - frame_min_linear)
+                          : 0.0;
+        else
+            color_t = static_cast<double>(this->frame_.values[i]) / 65535.0;
+        color_values.push_back(std::max(0.0, std::min(1.0, color_t)));
+    }
+
     for (int py = 0; py < resolution; py++)
     {
         QRgb *line = reinterpret_cast<QRgb *>(this->image_.scanLine(py));
@@ -263,24 +296,18 @@ void vuprs::client::HemisphereWidget::rebuildImage()
             }
 
             double weight_sum = 0.0;
-            double normalized = 0.0;
+            double color_t = 0.0;
             for (int i = 0; i < 3; i++)
             {
                 if (best_index[i] < 0)
                     continue;
                 const double weight = 1.0 / (best_distance[i] + 1e-7);
                 weight_sum += weight;
-                normalized += weight * static_cast<double>(this->frame_.values[best_index[i]]) / 65535.0;
+                color_t += weight * color_values[best_index[i]];
             }
             if (weight_sum <= 0.0)
                 continue;
-            normalized /= weight_sum;
-            double color_t = normalized;
-            if (this->scaleLocked_)
-            {
-                const double db = this->frame_.minPowerDb + normalized * (this->frame_.maxPowerDb - this->frame_.minPowerDb);
-                color_t = (db - this->scaleMinDb_) / scale;
-            }
+            color_t /= weight_sum;
             const QColor color = this->colorFor(std::max(0.0, std::min(1.0, color_t)));
             line[px] = color.rgba();
         }
@@ -292,8 +319,37 @@ double vuprs::client::HemisphereWidget::displayValue(int index) const
 {
     if (index < 0 || index >= this->frame_.values.size())
         return 0.0;
-    const double normalized = static_cast<double>(this->frame_.values[index]) / 65535.0;
-    return this->frame_.minPowerDb + normalized * (this->frame_.maxPowerDb - this->frame_.minPowerDb);
+    if (this->mode_ == DisplayMode::Linear)
+        return this->frame_.linearPowerAt(index);
+    return this->frame_.powerDbAt(index);
+}
+
+double vuprs::client::HemisphereWidget::scaleMinValue() const
+{
+    if (this->mode_ == DisplayMode::Linear)
+        return std::pow(10.0, this->scaleMinDb_ / 10.0);
+    return this->scaleMinDb_;
+}
+
+double vuprs::client::HemisphereWidget::scaleMaxValue() const
+{
+    if (this->mode_ == DisplayMode::Linear)
+        return std::pow(10.0, this->scaleMaxDb_ / 10.0);
+    return this->scaleMaxDb_;
+}
+
+QString vuprs::client::HemisphereWidget::formatValue(double value) const
+{
+    if (!std::isfinite(value))
+        return QStringLiteral("-");
+    if (this->mode_ == DisplayMode::PowerDb)
+        return QString::number(value, 'f', 2);
+    return QString::number(value, 'g', 4);
+}
+
+QString vuprs::client::HemisphereWidget::unitLabel() const
+{
+    return this->mode_ == DisplayMode::Linear ? QStringLiteral("a.u.") : QStringLiteral("dB");
 }
 
 QString vuprs::client::HemisphereWidget::hoverText() const
@@ -301,10 +357,11 @@ QString vuprs::client::HemisphereWidget::hoverText() const
     if (this->hoverIndex_ < 0 || this->hoverIndex_ >= this->grid_.size())
         return QString();
     const GridPoint &point = this->grid_[this->hoverIndex_];
-    return QStringLiteral("alt=%1°  az=%2°  %3 dB")
+    return QStringLiteral("alt=%1°  az=%2°  %3 %4")
         .arg(point.alt, 0, 'f', 1)
         .arg(point.az, 0, 'f', 1)
-        .arg(this->displayValue(this->hoverIndex_), 0, 'f', 2);
+        .arg(this->formatValue(this->displayValue(this->hoverIndex_)))
+        .arg(this->unitLabel());
 }
 
 void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
@@ -427,22 +484,25 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(bar);
     painter.setPen(kAxis);
-    painter.drawText(QRectF(bar.right() + 6, bar.top() - 18, 70, 18), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("dB"));
-    painter.drawText(QRectF(bar.right() + 6, bar.top() - 4, 70, 18), Qt::AlignLeft | Qt::AlignVCenter,
-                     QString::number(this->scaleMaxDb_, 'f', 2));
-    painter.drawText(QRectF(bar.right() + 6, bar.bottom() - 14, 70, 18), Qt::AlignLeft | Qt::AlignVCenter,
-                     QString::number(this->scaleMinDb_, 'f', 2));
+    painter.drawText(QRectF(bar.right() + 6, bar.top() - 18, 120, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->unitLabel());
+    painter.drawText(QRectF(bar.right() + 6, bar.top() - 4, 120, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMaxValue()));
+    painter.drawText(QRectF(bar.right() + 6, bar.bottom() - 14, 120, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMinValue()));
 
     painter.setPen(kAxis);
     painter.setFont(this->font());
-    const QString title = QStringLiteral("空间扫描能量   points=%1  data=%2")
+    const QString title = QStringLiteral("空间扫描能量   points=%1  data=%2  %3")
                               .arg(this->frame_.pointsHalf)
-                              .arg(this->frame_.dataPoints);
+                              .arg(this->frame_.dataPoints)
+                              .arg(this->unitLabel());
     painter.drawText(QRect(circle.left(), 14, this->width() - 40, 20), Qt::AlignLeft | Qt::AlignVCenter, title);
-    const QString subtitle = QStringLiteral("alt_min=%1°  min=%2 dB  max=%3 dB")
+    const QString min_text = this->formatValue(this->scaleMinValue()) + QLatin1Char(' ') + this->unitLabel();
+    const QString max_text = this->formatValue(this->scaleMaxValue()) + QLatin1Char(' ') + this->unitLabel();
+    const QString subtitle = QStringLiteral("alt_min=%1°  min=%2  max=%3")
                                  .arg(this->frame_.altMinDeg, 0, 'f', 1)
-                                 .arg(this->frame_.minPowerDb, 0, 'f', 2)
-                                 .arg(this->frame_.maxPowerDb, 0, 'f', 2);
+                                 .arg(min_text, max_text);
     painter.drawText(QRect(circle.left(), 36, this->width() - 40, 20), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
 
     this->drawOverlay(painter);

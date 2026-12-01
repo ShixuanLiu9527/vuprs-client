@@ -4,7 +4,7 @@
 
 <b>English</b> &nbsp;|&nbsp; <a href="./usage_cn.md">简体中文</a>
 
-This document is intended for client users and explains connection, control, display, recording, playback and settings. For compilation, environment dependencies and the build script, see [README.md](../README.md) in the repository root. For the `.vbf` file format, see [vbf_format.md](vbf_format.md). For the network protocol, see [protocol_cmd.md](protocol_cmd.md).
+This document is intended for client users and explains connection, control, display, recording, playback and settings. For compilation, environment dependencies and the build script, see [README.md](../README.md) in the repository root. For the `.vbf` file format, see [vbf_format.md](vbf_format.md); for scan recordings see [scan_format.md](scan_format.md). For the network protocol, see [protocol_cmd.md](protocol_cmd.md).
 
 ## 1. Launching the Program
 
@@ -23,7 +23,8 @@ When `vuprs_client.exe` is double-clicked directly in File Explorer, the system 
 | `--host <host>` | Used with `--connect`; specifies the server address |
 | `--port <port>` | Used with `--connect`; specifies the server port |
 | `--connect` | Connect automatically after startup. Uses `127.0.0.1` if `--host` is not given, and `18080` if `--port` is not given or invalid |
-| `--playback <file>` | Open the specified `.vbf` or `.part` file after startup and enter playback |
+| `--playback <file>` | Open the specified `.vbf` or `.part` file after startup and enter BF playback |
+| `--scan-playback <file>` | Open the specified `.vscn` scan recording after startup and enter scan playback |
 | `--tab <index>` | Switch to the specified tab after startup: `0` for BF waveform, `1` for hemisphere energy, `2` for protocol log |
 | `--screenshot <file>` | Wait for a period, save the main window as an image and exit; used for UI automation |
 | `--screenshot-delay <ms>` | Milliseconds to wait before the screenshot, default `1500`, minimum `100` |
@@ -192,9 +193,18 @@ Heat map notes:
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
 - Double-clicking the heat map fills that position's `alt` and `az` into the beam control on the left; `redirect` is only sent after clicking `Apply pointing`.
-- Scan data is not written to `.vbf` recording files.
+- Scan data is not written to `.vbf` recording files; use the separate `.vscn` scan recording instead.
 
-### 6.1 Inference Result Bar Chart
+<img src="images/client_heat.png" width="900" alt="Spatial scan heat map example" />
+
+### 6.1 Scan Recording, Playback and CSV
+
+- The display-mode selector above the heat map switches between `Power (dB)` and `Linear (a.u.)`. The server sends power in the form `10*log10(power)`; linear mode computes `10^(dB/10)` only for display.
+- `Record scan` in the `Spatial scan` group records the scan power stream as `task<task ID>_scan<index>.vscn`. Only power is stored, as int32 milli-dB; the linear values are derived for display. Stop with `Stop scan recording`; a dialog shows the saved path.
+- `Playback...` opens a `.vscn`/`.part` file. The heat map page then shows the scan playback bar with play/pause, frame index, relative time, a frame slider and `Exit playback`. Live scan data continues to be received and recorded but does not replace the playback frame.
+- `Export CSV...` exports the **currently displayed scan frame** as exactly three columns: `alt,az,power_db`. This is always power in dB; the display mode does not change the exported values.
+
+### 6.2 Inference Result Bar Chart
 
 Below the `Hemisphere energy` page, the inference result bar chart is displayed. The data comes from separate `INFERENCE_DATA` frames:
 
@@ -267,7 +277,7 @@ Recording stops automatically when the connection is disconnected. A normal prog
 
 If the program crashes or is forcibly terminated, an incomplete `.vbf.part` file remains in the directory. This file has no footer, but its complete records can still be played back or exported to CSV. During playback, the client logs "file end incomplete" or "missing footer" hints.
 
-Only BF waveforms are recorded. Spatial scan data and inference tensors are not written to `.vbf`. The legacy inference fields in the BF record header are retained for compatibility; newly recorded real-time frames write `flags=0` and `inference_identity=-1`; old recording files can still be played back and exported.
+Only BF waveforms are recorded in `.vbf`. Spatial scan power is stored separately in `.vscn` files; inference tensors are not written to either format. The legacy inference fields in the BF record header are retained for compatibility; newly recorded real-time frames write `flags=0` and `inference_identity=-1`; old recording files can still be played back and exported.
 
 ## 9. Playback
 

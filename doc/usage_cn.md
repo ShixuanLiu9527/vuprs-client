@@ -4,7 +4,7 @@
 
 <a href="./usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-本文面向客户端使用者, 说明连接, 控制, 显示, 录制, 回放和设置操作. 编译方法, 环境依赖和构建脚本见仓库根目录 [README_cn.md](./README_cn.md). `.vbf` 文件格式见 [vbf_format_cn.md](vbf_format_cn.md). 网络协议见 [protocol_cmd_cn.md](protocol_cmd_cn.md).
+本文面向客户端使用者, 说明连接, 控制, 显示, 录制, 回放和设置操作. 编译方法, 环境依赖和构建脚本见仓库根目录 [README_cn.md](./README_cn.md). `.vbf` 文件格式见 [vbf_format_cn.md](vbf_format_cn.md), 扫描录制格式见 [scan_format_cn.md](scan_format_cn.md). 网络协议见 [protocol_cmd_cn.md](protocol_cmd_cn.md).
 
 ## 1. 启动程序
 
@@ -23,7 +23,8 @@
 | `--host <host>` | 配合 `--connect` 使用, 指定服务器地址 |
 | `--port <port>` | 配合 `--connect` 使用, 指定服务器端口 |
 | `--connect` | 启动后自动连接. 未给 `--host` 时使用 `127.0.0.1`, 未给 `--port` 或端口无效时使用 `18080` |
-| `--playback <file>` | 启动后打开指定 `.vbf` 或 `.part` 文件并进入回放 |
+| `--playback <file>` | 启动后打开指定 `.vbf` 或 `.part` 文件并进入 BF 回放 |
+| `--scan-playback <file>` | 启动后打开指定 `.vscn` 扫描录制并进入扫描回放 |
 | `--tab <index>` | 启动后切换到指定标签页: `0` 为 BF 波形, `1` 为半球能量, `2` 为协议日志 |
 | `--screenshot <file>` | 等待一段时间后把主窗口保存为图片并退出, 用于界面自动化 |
 | `--screenshot-delay <ms>` | 截图前等待的毫秒数, 默认 `1500`, 最小 `100` |
@@ -39,8 +40,11 @@
 # 连接本机 mock
 ./build/vuprs_client.exe --connect --host 127.0.0.1 --port 18080
 
-# 打开录制文件回放
+# 打开 BF 录制文件回放
 ./build/vuprs_client.exe --playback recordings/task1234_id1.vbf
+
+# 打开扫描录制回放
+./build/vuprs_client.exe --scan-playback recordings/task1234_scan1.vscn
 
 # 截取半球能量页
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
@@ -192,9 +196,18 @@ df = 195.3125 Hz
 - 鼠标悬停显示最近的 `alt`, `az` 和 dB 值.
 - 图中标记最大能量点和当前波束指向.
 - 双击热力图会把该位置的 `alt` 和 `az` 填入左侧波束控制, 再点击 `应用指向` 才会下发.
-- 扫描数据不写入 `.vbf` 录制文件.
+- 扫描数据不写入 `.vbf` 录制文件, 使用独立的 `.vscn` 扫描录制.
 
-### 6.1 推理结果柱状图
+<img src="images/client_heat.png" width="900" alt="空间扫描热力图示例" />
+
+### 6.1 扫描录制, 回放与 CSV
+
+- 热力图上方的显示模式可选择 `功率 (dB)` 或 `线性 (a.u.)`. 服务端发送的是 `10*log10(功率)` 的 dB 值; 线性模式仅显示时按 `10^(dB/10)` 换算.
+- `空间扫描` 分组中的 `录制扫描` 把扫描功率录成 `task<任务ID>_scan<序号>.vscn`. 文件只保存功率 (int32 毫 dB), 线性值由显示时换算. 点击 `停止扫描录制` 停止并弹窗显示保存路径.
+- `回放...` 打开 `.vscn`/`.part` 文件. `半球能量` 页显示扫描回放条, 包含播放/暂停, 帧序号, 相对时间, 帧滑块和退出回放. 回放期间实时扫描仍会接收和录制, 但不会覆盖回放画面.
+- `导出 CSV...` 把**当前显示的扫描帧**导出为固定三列: `alt,az,power_db`. 始终导出 dB 功率, 显示模式不影响导出值.
+
+### 6.2 推理结果柱状图
 
 `半球能量` 页下方显示推理结果柱状图, 数据来自独立的 `INFERENCE_DATA` 帧:
 
@@ -267,7 +280,7 @@ df = 195.3125 Hz
 
 如果程序崩溃或被强制结束, 目录中会保留未完成的 `.vbf.part` 文件. 该文件没有文件尾, 但其中完整的记录仍可回放或导出 CSV. 客户端在回放时会记录 "文件末尾不完整" 或 "缺少文件尾" 提示.
 
-只录制 BF 波形. 空间扫描数据和推理 tensor 不会写入 `.vbf`. BF 记录头中旧的推理字段为兼容保留, 新录制的实时帧写 `flags=0`, `inference_identity=-1`; 旧录制文件仍可回放和导出.
+`.vbf` 只录制 BF 波形; 空间扫描功率单独写入 `.vscn` 文件, 推理 tensor 不写入这两种格式. BF 记录头中旧的推理字段为兼容保留, 新录制的实时帧写 `flags=0`, `inference_identity=-1`; 旧录制文件仍可回放和导出.
 
 ## 9. 回放
 
