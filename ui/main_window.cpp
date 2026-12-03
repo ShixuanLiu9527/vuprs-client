@@ -2868,7 +2868,7 @@ void vuprs::client::MainWindow::setAlgorithmDirty(bool dirty)
     this->applyParametersButton_->setText(dirty ? QStringLiteral("应用 (未下发)")
                                                 : QStringLiteral("应用"));
     this->applyParametersButton_->setStyleSheet(
-        dirty ? QStringLiteral("QPushButton { background-color: #c47f17; color: white; "
+        dirty ? QStringLiteral("QPushButton { background-color: #1b5e20; color: white; "
                                "font-weight: bold; padding: 3px 10px; }")
               : QString());
 }
