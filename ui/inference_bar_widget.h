@@ -12,10 +12,10 @@ namespace vuprs
     namespace client
     {
         /**
-         * @brief Bar chart for the Q31 inference tensor received as INFERENCE_DATA.
+         * @brief Horizontal bar chart for the Q31 inference tensor.
          *
-         * Bars are normalized per frame to [0, 100]%. The widget draws one bar per
-         * tensor element and shows the argmax index in the title.
+         * Bars are normalized per frame to [0, 100]%. One horizontal row is drawn
+         * per tensor element and the argmax index is shown in the title.
          */
         class InferenceBarWidget : public QWidget
         {
@@ -36,7 +36,7 @@ namespace vuprs
 
         private:
             QRect plotRect() const;
-            int barIndexAt(int x) const;
+            int barIndexAt(int y) const;
 
             InferenceFrame frame_;
             QVector<double> percentages_;

@@ -94,16 +94,18 @@ void vuprs::client::RecordingWriter::enqueue(const BeamFrame &frame)
     this->condition_.notify_one();
 }
 
-void vuprs::client::RecordingWriter::stop()
+void vuprs::client::RecordingWriter::requestStop()
 {
-    {
-        std::lock_guard<std::mutex> lock(this->mutex_);
-        if (!this->running_ && !this->thread_.joinable())
-            return;
-        this->active_ = false;
-        this->stopRequested_ = true;
-        this->condition_.notify_all();
-    }
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (!this->running_ && !this->active_)
+        return;
+    this->active_ = false;
+    this->stopRequested_ = true;
+    this->condition_.notify_all();
+}
+
+void vuprs::client::RecordingWriter::wait()
+{
     if (this->thread_.joinable())
         this->thread_.join();
     std::lock_guard<std::mutex> lock(this->mutex_);
@@ -111,10 +113,22 @@ void vuprs::client::RecordingWriter::stop()
     this->running_ = false;
 }
 
+void vuprs::client::RecordingWriter::stop()
+{
+    this->requestStop();
+    this->wait();
+}
+
 bool vuprs::client::RecordingWriter::isActive() const
 {
     std::lock_guard<std::mutex> lock(this->mutex_);
     return this->active_;
+}
+
+bool vuprs::client::RecordingWriter::isRunning() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->running_;
 }
 
 QString vuprs::client::RecordingWriter::lastError() const

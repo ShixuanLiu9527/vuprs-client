@@ -111,7 +111,7 @@ Operations:
 
 - `Read`: sends `read_algorithm_parameters` and refreshes the UI with the values returned by the server. If a server value is outside the current UI range, the client expands the display range and logs it rather than silently clamping.
 - `Check`: sends `validate_config`, asking the server only to validate the parameters without restarting the beamformer.
-- `Apply`: sends `change_algorithm_parameters`; the server restarts the beamformer.
+- `Apply`: sends `change_algorithm_parameters`; the server restarts the beamformer. The button is highlighted when the UI values differ from the last applied parameters, and the hint below the fields explains that changes require this action.
 
 `Check` returns the frequency resolution, the number of FFT bins in the passband, the inference frame length and warnings. For example, at 100 kHz with a 512-point FFT:
 
@@ -200,12 +200,12 @@ Heat map notes:
 
 ### 6.2 Inference Result Bar Chart
 
-Below the `Hemisphere energy` page, the inference result bar chart is displayed. The data comes from separate `INFERENCE_DATA` frames:
+The `Hemisphere energy` page is split into two columns: scan data on the left and inference data on the right. The inference chart is a horizontal bar chart:
 
-- One bar per tensor element; the horizontal axis shows element indices `#0`, `#1`, ...
+- One row per tensor element; rows are labeled `#0`, `#1`, ... and bars extend from 0 to 100%.
 - Each frame is min-max normalized by the current tensor and displayed as `0` to `100%`.
-- The bar corresponding to the maximum value is marked in orange, and the title shows `argmax=#N`.
-- Hovering the mouse shows the raw Q31 value, decoded value and percentage of that element.
+- The row with the maximum value is marked in orange, and the title shows `argmax=#N`.
+- Hovering the mouse shows the raw Q31 value, decoded value and percentage of that element. Long tensors scroll vertically.
 - Inference data is independent of the spatial scan. Even if the scan is not enabled, inference frames are still received as long as the beamformer is running and inference is available.
 - The inference frame rate does not exceed 10 Hz.
 - The `Fault ID` status is updated to the argmax index of the most recent inference tensor.
@@ -234,7 +234,14 @@ Real-time mode:
 
 Mouse operations in playback mode are different; see Section 9.
 
-The upper-left corner of the waveform shows the current sample rate, display window length and buffered sample count. The vertical axis scales to the currently visible data range in automatic mode; after using `Ctrl + wheel`, it switches to a manual range.
+The upper-left corner of the waveform shows the current sample rate, display window length and buffered sample count. The Y-axis selector provides:
+
+- `Adaptive`: follows the visible data range.
+- `Fixed range`: uses a fixed minimum and maximum entered next to the selector.
+- `Zero-center fixed`: keeps the zero line centered with a fixed `+/-a` range.
+- `Zero-center adaptive`: keeps the zero line centered while following the largest absolute amplitude.
+
+Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
 
 The `Received` entry in the status group on the left shows frames per second, current queue depth, dropped-frame count and cumulative received bytes.
 
@@ -261,9 +268,9 @@ A server connection is required before recording. When not connected, clicking `
 1. Confirm that `Recording directory` is correct.
 2. Click `Start recording`. The button changes to `Stop recording`, and the directory input and selection button are disabled.
 3. During recording, the left side shows the task ID, number of written frames, data volume and dropped frames.
-4. After clicking `Stop recording`, the client writes the file footer, closes the file, renames `.vbf.part` to `.vbf`, and shows the full saved path in a dialog.
+4. After clicking `Stop recording`, the client finalizes the file in the background, shows a non-modal progress indicator and keeps the live display responsive. When finished, it shows the full saved path.
 
-Recording runs in a separate thread. There is another queue between the network receive queue and the recording thread; when the queue is full, the oldest frames are dropped and counted, and the recording status shows the number dropped. Dropping frames causes `sequence` gaps in the recording file, but the written records remain valid.
+Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background and is polled by the UI, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
 
 Recording stops automatically when the connection is disconnected. A normal program exit also attempts to stop recording and write the file footer.
 
