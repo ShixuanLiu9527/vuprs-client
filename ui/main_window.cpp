@@ -543,13 +543,6 @@ void vuprs::client::MainWindow::buildUi()
     this->hemisphereWidget_ = new HemisphereWidget;
     this->inferenceBarWidget_ = new InferenceBarWidget;
 
-    auto *scan_panel = new QWidget;
-    auto *scan_panel_layout = new QVBoxLayout(scan_panel);
-    scan_panel_layout->setContentsMargins(0, 0, 0, 0);
-    scan_panel_layout->addLayout(heat_toolbar);
-    scan_panel_layout->addWidget(this->scanPlaybackBar_);
-    scan_panel_layout->addWidget(this->hemisphereWidget_, 1);
-
     auto *inference_scroll = new QScrollArea;
     inference_scroll->setWidgetResizable(true);
     inference_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -559,8 +552,11 @@ void vuprs::client::MainWindow::buildUi()
     inference_panel_layout->setContentsMargins(0, 0, 0, 0);
     inference_panel_layout->addWidget(inference_scroll, 1);
 
+    /* Keep both data panels starting at the same vertical position. */
+    heat_layout->addLayout(heat_toolbar);
+    heat_layout->addWidget(this->scanPlaybackBar_);
     auto *content_splitter = new QSplitter(Qt::Horizontal);
-    content_splitter->addWidget(scan_panel);
+    content_splitter->addWidget(this->hemisphereWidget_);
     content_splitter->addWidget(inference_panel);
     content_splitter->setStretchFactor(0, 3);
     content_splitter->setStretchFactor(1, 2);
