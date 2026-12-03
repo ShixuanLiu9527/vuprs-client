@@ -4,6 +4,7 @@
 #include <memory>
 #include <QJsonObject>
 #include <QMainWindow>
+#include "core/algorithm_values.h"
 #include "core/app_config.h"
 #include "core/beam_frame.h"
 #include "core/frame_queue.h"
@@ -125,7 +126,6 @@ namespace vuprs
             void applyAlgorithmParameters(const QJsonObject &params);
             void applyInferenceMetadata(const QJsonObject &params);
             void applyServerLimits();
-            void updateParameterMetrics();
             void markAlgorithmDirty();
             void setAlgorithmDirty(bool dirty);
             void setSpinValueExpanding(QDoubleSpinBox *spin, double value, const QString &name);
@@ -157,7 +157,7 @@ namespace vuprs
 
             AppConfig config_;
             ServerLimits serverLimits_;
-            ParameterMetrics parameterMetrics_;
+            AlgorithmValues algorithmValues_;
             ControlClient *client_ = nullptr;
             QThread *networkThread_ = nullptr;
             std::shared_ptr<RecordingWriter> recorder_;
@@ -237,15 +237,9 @@ namespace vuprs
             QLabel *serverInfoLabel_ = nullptr;
 
             QDoubleSpinBox *fsSpin_ = nullptr;
-            QDoubleSpinBox *waveVelocitySpin_ = nullptr;
-            QDoubleSpinBox *lowerFrequencySpin_ = nullptr;
-            QDoubleSpinBox *upperFrequencySpin_ = nullptr;
-            QDoubleSpinBox *snapshotWindowSpin_ = nullptr;
-            QDoubleSpinBox *covarianceIndexSpin_ = nullptr;
             QPushButton *readParametersButton_ = nullptr;
             QPushButton *validateParametersButton_ = nullptr;
             QPushButton *applyParametersButton_ = nullptr;
-            QLabel *constraintsLabel_ = nullptr;
 
             QComboBox *beamformerCombo_ = nullptr;
             QPushButton *applyBeamformerButton_ = nullptr;

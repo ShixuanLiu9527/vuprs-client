@@ -16,7 +16,7 @@ bool vuprs::client::exportScanFrameToCsv(const ScanFrame &frame,
         frame.dataPoints != static_cast<quint32>(frame.values.size()))
     {
         if (error != nullptr)
-            *error = QStringLiteral("扫描网格与数据点数不一致，无法导出 CSV");
+            *error = QStringLiteral("扫描网格与数据点数不一致,无法导出 CSV");
         return false;
     }
 

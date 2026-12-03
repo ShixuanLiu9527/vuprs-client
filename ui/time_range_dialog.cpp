@@ -28,14 +28,14 @@ vuprs::client::TimeRangeDialog::TimeRangeDialog(double durationSeconds,
     this->startSpin_->setDecimals(3);
     this->startSpin_->setSuffix(QStringLiteral(" s"));
     this->startSpin_->setValue(std::clamp(startSeconds, 0.0, this->durationSeconds_));
-    this->startSpin_->setToolTip(QStringLiteral("回放时间段起点（秒），必须小于结束时刻。"));
+    this->startSpin_->setToolTip(QStringLiteral("回放时间段起点(秒),必须小于结束时刻."));
 
     this->endSpin_ = new QDoubleSpinBox;
     this->endSpin_->setRange(0.0, this->durationSeconds_);
     this->endSpin_->setDecimals(3);
     this->endSpin_->setSuffix(QStringLiteral(" s"));
     this->endSpin_->setValue(std::clamp(endSeconds, 0.0, this->durationSeconds_));
-    this->endSpin_->setToolTip(QStringLiteral("回放时间段终点（秒），不能超过录制总时长。"));
+    this->endSpin_->setToolTip(QStringLiteral("回放时间段终点(秒),不能超过录制总时长."));
     this->endSpin_->setMinimum(this->startSpin_->value());
     if (this->endSpin_->value() < this->startSpin_->value())
         this->endSpin_->setValue(this->startSpin_->value());
@@ -45,7 +45,7 @@ vuprs::client::TimeRangeDialog::TimeRangeDialog(double durationSeconds,
     layout->addLayout(form);
 
     auto *hint = new QLabel(QStringLiteral(
-        "也可以直接在波形上按住鼠标左键拖动选择时间段；回放时按住右键可平移视图。"));
+        "也可以直接在波形上按住鼠标左键拖动选择时间段;回放时按住右键可平移视图."));
     hint->setWordWrap(true);
     layout->addWidget(hint);
 

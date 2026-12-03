@@ -450,14 +450,14 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     {
         painter.setPen(kCursor);
         painter.drawText(QRect(plot.left(), 4, plot.width(), 20), Qt::AlignRight | Qt::AlignVCenter,
-                         QStringLiteral("已冻结（后台仍在接收）"));
+                         QStringLiteral("已冻结(后台仍在接收)"));
     }
 }
 
 void vuprs::client::WaveformWidget::drawNoData(QPainter &painter)
 {
     painter.setPen(kAxis);
-    painter.drawText(this->plotRect(), Qt::AlignCenter, QStringLiteral("等待波束形成数据…"));
+    painter.drawText(this->plotRect(), Qt::AlignCenter, QStringLiteral("等待波束形成数据..."));
 }
 
 void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
@@ -483,7 +483,7 @@ void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
     const double fs = this->buffer_->sampleRateHz();
     if (fs <= 0.0)
         return;
-    const QString text = QStringLiteral("段 %1 – %2 s")
+    const QString text = QStringLiteral("段 %1 - %2 s")
                              .arg(static_cast<double>(start) / fs, 0, 'f', 3)
                              .arg(static_cast<double>(end) / fs, 0, 'f', 3);
     const QFontMetrics metrics(this->font());

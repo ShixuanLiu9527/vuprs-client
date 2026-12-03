@@ -54,7 +54,7 @@ Note: when `--connect` is passed on the command line without `--host`, the mock 
 The left side is the operation area. From top to bottom:
 
 - `Connect`: direct board, Local Mock, disconnect, and connection status.
-- `Algorithm parameters`: sample rate, speed of sound, passband, snapshot window, covariance averaging, Read/Check/Apply buttons, and constraint hints.
+- `Algorithm parameters`: sampling rate `fs` and Read/Check/Apply buttons. The other algorithm parameters are in Settings.
 - `Beam control`: beamforming algorithm, start/stop/reset, and pointing angles.
 - `Spatial scan`: enable/disable scan, scan recording, playback and CSV export.
 - `Recording`: recording directory, start/stop recording, and playback entry.
@@ -84,7 +84,7 @@ Operations:
 3. Click `Direct board connection` or `Local Mock` to connect.
 4. After a successful connection, `Direct board connection` and `Local Mock` are disabled and `Disconnect` is enabled. The client automatically sends:
    - `ack`: read the protocol version, server version and capabilities.
-   - `read_algorithm_parameters`: read the current algorithm parameters and fill them into the UI.
+   - `read_algorithm_parameters`: read the current algorithm parameters and fill `fs` into the main screen and the other values into Settings.
    - `get_status`: read the running, inference and scan states and the current beamforming algorithm.
 5. Click `Disconnect` to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
@@ -96,22 +96,26 @@ The server maintains only one client connection at a time. A new connection repl
 
 ## 4. Algorithm Parameters
 
-| UI field | Unit | Default | Range | Description |
-| :--- | :--- | ---: | ---: | :--- |
-| `Sampling rate fs` | Hz | 10000 | Server-limited, default 10 to 120000 | Beamformer sample rate |
-| `Speed of sound` | m/s | 346 | 1 to server upper limit, default 100000 | Used for beamforming and spatial scanning |
-| `Passband lower limit` | Hz | 500 | Server-limited, default 10 to 60000 | Band-pass filter lower limit |
-| `Passband upper limit` | Hz | 3000 | Server-limited, default 10 to 60000 | Band-pass filter upper limit |
-| `Snapshot window` | Equivalent snapshots | 200 | 1 to 1000000 | Covariance estimation window |
-| `Covariance averaging` | None | 0.8 | 0 to 0.999 | Covariance matrix averaging coefficient |
+The main screen shows only the sampling rate `fs`. The remaining algorithm parameters are on the `Algorithm & scan` tab of the Settings dialog (`Ctrl+,`), together with the scan parameters.
 
-After a successful connection, the client reads the server capabilities from `limits` in `ack` and automatically adjusts the `fs`, frequency and speed-of-sound ranges. If `ack` does not provide limits, the built-in defaults are used.
+| Location | Field | Unit | Default | Range | Description |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| Main screen | `Sampling rate fs` | Hz | 10000 | Server-limited, default 10 to 120000 | Beamformer sample rate |
+| Settings: `Algorithm & scan` | `Speed of sound` | m/s | 346 | 1 to 100000 | Used for beamforming and spatial scanning |
+| Settings: `Algorithm & scan` | `Passband lower limit` | Hz | 500 | 0.1 to 60000 | Band-pass filter lower limit |
+| Settings: `Algorithm & scan` | `Passband upper limit` | Hz | 3000 | 0.1 to 60000 | Band-pass filter upper limit |
+| Settings: `Algorithm & scan` | `Snapshot window` | Equivalent snapshots | 200 | 1 to 1000000 | Covariance estimation window |
+| Settings: `Algorithm & scan` | `Covariance averaging` | None | 0.8 | 0 to 0.999 | Covariance matrix averaging coefficient |
+
+Click `OK` in Settings to save the algorithm values on the client, then click `Apply` on the main screen to send the complete parameter set to the server. The server restarts the beamformer after a successful apply. The `Apply` button is highlighted while the current values differ from the last applied set. Scan points and minimum elevation are on the same tab; see Section 10.
+
+After a successful connection, the client reads the server capabilities from `limits` in `ack` and adjusts the `fs` range. If `ack` does not provide limits, the built-in defaults are used.
 
 Operations:
 
-- `Read`: sends `read_algorithm_parameters` and refreshes the UI with the values returned by the server. If a server value is outside the current UI range, the client expands the display range and logs it rather than silently clamping.
-- `Check`: sends `validate_config`, asking the server only to validate the parameters without restarting the beamformer.
-- `Apply`: sends `change_algorithm_parameters`; the server restarts the beamformer. The button is highlighted when the UI values differ from the last applied parameters, and the hint below the fields explains that changes require this action.
+- `Read`: sends `read_algorithm_parameters` and refreshes `fs` on the main screen and the algorithm values used by Settings. If a server value is outside the current range, the client expands the display range and logs it rather than silently clamping.
+- `Check`: sends `validate_config` with `fs` and the other algorithm values currently held by the client, asking the server only to validate the parameters without restarting the beamformer.
+- `Apply`: sends `change_algorithm_parameters` with `fs` and all other algorithm values; the server restarts the beamformer.
 
 `Check` returns the frequency resolution, the number of FFT bins in the passband, the inference frame length and warnings. For example, at 100 kHz with a 512-point FFT:
 
@@ -127,20 +131,7 @@ The client performs basic validation before sending:
 - The speed of sound is greater than 0, and the snapshot window is at least 1.
 - The covariance averaging coefficient must be in `[0, 1)`.
 
-If validation fails or the server rejects the request, the client logs an error; after a failed parameter application, it automatically re-reads the server parameters to avoid a persistent mismatch between the UI and the server state.
-
-### 4.1 Parameter Constraints and Derived Metrics
-
-Below the algorithm parameters, the derived values corresponding to the current parameters are displayed:
-
-- `df`: frequency resolution, equal to `fs / fft_points`.
-- `Passband about N bins`: number of FFT bins covered by the passband. Fewer than 16 is shown as "low"; fewer than 8 is shown as "too low" and highlighted in red.
-- `Snapshot about N s`: approximate time of the snapshot window converted at the current fs and FFT size.
-- `Data block N ms`: duration of each BF data block, equal to `dma_buffer_points / fs`.
-- `Receive queue about N s`, `Recording queue about N s`: time that the queue can buffer at the current block duration.
-- `Server: fs ..., FFT ..., FIR ..., DMA ...`: summary of server capabilities.
-
-When the DMA buffer is smaller than one inference frame, this area indicates that inference will not start. These hints are only used to judge whether the parameters are reasonable and do not block applying them; the final decision is made by server validation.
+Settings checks the basic ranges when you click `OK`; the `fs/2` relationship is checked when you click `Apply`. If validation fails or the server rejects the request, the client logs an error; after a failed parameter application, it automatically re-reads the server parameters to avoid a persistent mismatch between the UI and the server state.
 
 After modifying `fs` and applying it, the client rebuilds the waveform buffer according to the new sample rate and resets the waveform view. All numeric parameters are sent as decimal strings with 6 decimal places, as required by the server protocol.
 
@@ -182,7 +173,7 @@ Operations:
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
-- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are advanced settings and are not shown on the main screen; defaults are 100 and 15 degrees.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are 100 and 15 degrees.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -241,7 +232,7 @@ The upper-left corner of the waveform shows the current sample rate, display win
 - `Zero-center fixed`: keeps the zero line centered with a fixed `+/-a` range.
 - `Zero-center adaptive`: keeps the zero line centered while following the largest absolute amplitude.
 
-Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
+The default for both live display and `.vbf` playback is `Zero-center adaptive`. Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
 
 The `Received` entry in the status group on the left shows frames per second, current queue depth, dropped-frame count and cumulative received bytes.
 
@@ -380,21 +371,31 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. Click `OK` to save and apply, or `Cancel` to discard the changes.
+Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. Click `OK` to save, or `Cancel` to discard the changes. The dialog has two tabs:
 
-| Group | Field | Default | Range | Takes effect |
-| :--- | :--- | ---: | ---: | :--- |
-| Server | Direct board address | `192.168.50.10` | Valid host/IP | After saving, used by `Direct board connection` |
-| Server | Direct board port | 8080 | 1 to 65535 | After saving, used by `Direct board connection` |
-| Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
-| Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
-| Waveform | History length | 60 s | 5 to 300 s | After saving |
-| Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After saving |
-| Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
-| Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
-| Scan | Minimum elevation | 15 degrees | greater than 10 and at most 90 | Next `Enable scan` |
-| Recording | Recording directory | `recordings` | Non-empty | After saving |
-| Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
+- `Client`: server address and timeouts, waveform, and recording.
+- `Algorithm & scan`: algorithm parameters and scan parameters.
+
+| Tab | Group | Field | Default | Range | Takes effect |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| Client | Server | Direct board address | `192.168.50.10` | Valid host/IP | After saving, used by `Direct board connection` |
+| Client | Server | Direct board port | 8080 | 1 to 65535 | After saving, used by `Direct board connection` |
+| Client | Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
+| Client | Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
+| Client | Waveform | History length | 60 s | 5 to 300 s | After saving |
+| Client | Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After saving |
+| Client | Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
+| Client | Recording | Recording directory | `recordings` | Non-empty | After saving |
+| Client | Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
+| Algorithm & scan | Algorithm | Speed of sound | 346 m/s | 1 to 100000 | Next `Apply` on the main screen |
+| Algorithm & scan | Algorithm | Passband lower limit | 500 Hz | 0.1 to 60000, less than the upper limit | Next `Apply` on the main screen |
+| Algorithm & scan | Algorithm | Passband upper limit | 3000 Hz | 0.1 to 60000, greater than the lower limit | Next `Apply` on the main screen |
+| Algorithm & scan | Algorithm | Snapshot window | 200 | 1 to 1000000 | Next `Apply` on the main screen |
+| Algorithm & scan | Algorithm | Covariance averaging | 0.8 | 0 to 0.999 | Next `Apply` on the main screen |
+| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
+| Algorithm & scan | Scan | Minimum elevation | 15 degrees | greater than 10 and at most 90 | Next `Enable scan` |
+
+Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting; clicking `OK` only updates the client-side values, and `Apply` on the main screen sends them to the server.
 
 Configuration file location:
 
@@ -416,8 +417,8 @@ Configuration file fields:
 | `waveform.history_seconds` | number | Waveform history length, seconds |
 | `waveform.default_window_seconds` | number | Default display window, seconds |
 | `waveform.queue_frames` | number | BF receive queue capacity |
-| `scan.points_half` | number | Hidden Fibonacci scan grid half-count, default 100 |
-| `scan.alt_min_deg` | number | Hidden scan minimum elevation, default 15 |
+| `scan.points_half` | number | Fibonacci scan grid half-count, default 100 |
+| `scan.alt_min_deg` | number | Scan minimum elevation, default 15 |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
 | `recording.queue_frames` | number | Recording queue capacity |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |
