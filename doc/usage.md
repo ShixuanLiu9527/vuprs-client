@@ -307,6 +307,8 @@ The playback control bar contains:
 - File name label: hovering shows the full path.
 - `Play` / `Pause`: plays or pauses. Playback pauses automatically at the end.
 - `Time range...`: opens the time range selection dialog.
+- `-` / `+`: zoom the time axis out or in.
+- `<` / `>`: move the waveform view left or right.
 - `Exit playback`: returns to the real-time waveform.
 - `Export CSV...`: exports the current file.
 - Progress slider: drag to seek. The time label shows the current position and total duration.

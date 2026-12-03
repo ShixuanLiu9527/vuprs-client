@@ -40,6 +40,8 @@ namespace vuprs
             void setPlayheadSample(qint64 sample, bool visible);
             void setSelectionEnabled(bool enabled);
             bool selectionEnabled() const { return this->selectionEnabled_; }
+            void zoomTime(double factor);
+            void panTime(double fractionOfSpan);
 
             void setYMode(YMode mode);
             YMode yMode() const { return this->yMode_; }

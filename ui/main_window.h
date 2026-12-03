@@ -288,6 +288,10 @@ namespace vuprs
             QWidget *playbackBar_ = nullptr;
             QPushButton *playbackToggleButton_ = nullptr;
             QPushButton *playbackRangeButton_ = nullptr;
+            QPushButton *playbackZoomInButton_ = nullptr;
+            QPushButton *playbackZoomOutButton_ = nullptr;
+            QPushButton *playbackPanLeftButton_ = nullptr;
+            QPushButton *playbackPanRightButton_ = nullptr;
             QPushButton *playbackCloseButton_ = nullptr;
             QPushButton *playbackExportButton_ = nullptr;
             QLabel *playbackFileLabel_ = nullptr;

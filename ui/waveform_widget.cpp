@@ -128,6 +128,25 @@ void vuprs::client::WaveformWidget::setSelectionEnabled(bool enabled)
     this->update();
 }
 
+void vuprs::client::WaveformWidget::zoomTime(double factor)
+{
+    if (this->buffer_ == nullptr || factor <= 0.0)
+        return;
+    const QRect plot = this->plotRect();
+    this->zoomX(factor, plot.center().x());
+}
+
+void vuprs::client::WaveformWidget::panTime(double fractionOfSpan)
+{
+    if (this->buffer_ == nullptr || this->viewSpan_ <= 0 || fractionOfSpan == 0.0)
+        return;
+    this->ensureView();
+    this->viewStart_ += static_cast<qint64>(static_cast<double>(this->viewSpan_) * fractionOfSpan);
+    this->setAutoFollowInternal(false);
+    this->ensureView();
+    this->update();
+}
+
 void vuprs::client::WaveformWidget::setYMode(YMode mode)
 {
     this->yMode_ = mode;

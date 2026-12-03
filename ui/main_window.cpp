@@ -480,6 +480,18 @@ void vuprs::client::MainWindow::buildUi()
     this->playbackCloseButton_->setToolTip(QStringLiteral("退出回放并返回实时波形。"));
     this->playbackExportButton_ = MakeButton(QStringLiteral("导出 CSV..."));
     this->playbackExportButton_->setToolTip(QStringLiteral("将当前回放的 .vbf 逐采样导出为 CSV"));
+    this->playbackZoomOutButton_ = new QPushButton(QStringLiteral("-"));
+    this->playbackZoomOutButton_->setFixedWidth(28);
+    this->playbackZoomOutButton_->setToolTip(QStringLiteral("缩小波形时间轴."));
+    this->playbackZoomInButton_ = new QPushButton(QStringLiteral("+"));
+    this->playbackZoomInButton_->setFixedWidth(28);
+    this->playbackZoomInButton_->setToolTip(QStringLiteral("放大波形时间轴."));
+    this->playbackPanLeftButton_ = new QPushButton(QStringLiteral("<"));
+    this->playbackPanLeftButton_->setFixedWidth(28);
+    this->playbackPanLeftButton_->setToolTip(QStringLiteral("向左移动波形."));
+    this->playbackPanRightButton_ = new QPushButton(QStringLiteral(">"));
+    this->playbackPanRightButton_->setFixedWidth(28);
+    this->playbackPanRightButton_->setToolTip(QStringLiteral("向右移动波形."));
     this->playbackFileLabel_ = new QLabel;
     this->playbackFileLabel_->setMinimumWidth(0);
     this->playbackFileLabel_->setMaximumWidth(260);
@@ -495,6 +507,10 @@ void vuprs::client::MainWindow::buildUi()
     playback_layout->addWidget(this->playbackRangeButton_);
     playback_layout->addWidget(this->playbackCloseButton_);
     playback_layout->addWidget(this->playbackExportButton_);
+    playback_layout->addWidget(this->playbackPanLeftButton_);
+    playback_layout->addWidget(this->playbackPanRightButton_);
+    playback_layout->addWidget(this->playbackZoomOutButton_);
+    playback_layout->addWidget(this->playbackZoomInButton_);
     playback_layout->addWidget(this->playbackSlider_, 1);
     playback_layout->addWidget(this->playbackTimeLabel_);
     this->playbackBar_->setVisible(false);
@@ -639,6 +655,20 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->playbackRangeButton_, &QPushButton::clicked, this, &MainWindow::onSelectPlaybackRange);
     connect(this->playbackCloseButton_, &QPushButton::clicked, this, &MainWindow::onPlaybackClose);
     connect(this->playbackExportButton_, &QPushButton::clicked, this, &MainWindow::onExportPlaybackCsv);
+    connect(this->playbackZoomOutButton_, &QPushButton::clicked, this, [this]()
+            { this->waveformWidget_->zoomTime(1.25); });
+    connect(this->playbackZoomInButton_, &QPushButton::clicked, this, [this]()
+            { this->waveformWidget_->zoomTime(0.8); });
+    connect(this->playbackPanLeftButton_, &QPushButton::clicked, this, [this]()
+            {
+                this->pausePlayback();
+                this->waveformWidget_->panTime(-0.2);
+            });
+    connect(this->playbackPanRightButton_, &QPushButton::clicked, this, [this]()
+            {
+                this->pausePlayback();
+                this->waveformWidget_->panTime(0.2);
+            });
     connect(this->waveformWidget_, &WaveformWidget::rangeSelected, this, &MainWindow::onWaveformRangeSelected);
     connect(this->waveformWidget_, &WaveformWidget::selectionStarted, this, [this]()
             { this->pausePlayback(); });
