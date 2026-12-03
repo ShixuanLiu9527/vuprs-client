@@ -21,8 +21,8 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 ## Software Interface
 
 <div align="center">
-  <img src="doc/images/scan_example.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
-  <img src="doc/images/bf_time_range.png" alt="VUPRS client BF waveform with time-range selection" style="width:44%; height:auto;" />
+  <img src="doc/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
+  <img src="doc/images/real_bf.png" alt="VUPRS client BF waveform with time-range selection" style="width:44%; height:auto;" />
   <br/>
   <em>VUPRS client: spatial scan heat map (left) and BF waveform with time-range selection (right)</em>
 </div>
