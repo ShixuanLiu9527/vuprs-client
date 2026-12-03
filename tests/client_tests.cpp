@@ -332,7 +332,9 @@ private slots:
         frame.sequence = 2;
         frame.timestampNs = 222;
         writer.enqueue(frame);
-        writer.stop();
+        writer.requestStop();
+        writer.wait();
+        QVERIFY(!writer.isRunning());
         QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
         QCOMPARE(writer.framesWritten(), quint64(2));
         const QString file_path = path + QStringLiteral(".vbf");

@@ -90,7 +90,6 @@ void vuprs::client::WaveformWidget::resetView()
         this->viewSampleRate_ = fs;
     }
     this->setAutoFollowInternal(true);
-    this->yAuto_ = true;
     this->ensureView();
     this->update();
 }
@@ -129,9 +128,53 @@ void vuprs::client::WaveformWidget::setSelectionEnabled(bool enabled)
     this->update();
 }
 
+void vuprs::client::WaveformWidget::zoomTime(double factor)
+{
+    if (this->buffer_ == nullptr || factor <= 0.0)
+        return;
+    const QRect plot = this->plotRect();
+    this->zoomX(factor, plot.center().x());
+}
+
+void vuprs::client::WaveformWidget::panTime(double fractionOfSpan)
+{
+    if (this->buffer_ == nullptr || this->viewSpan_ <= 0 || fractionOfSpan == 0.0)
+        return;
+    this->ensureView();
+    this->viewStart_ += static_cast<qint64>(static_cast<double>(this->viewSpan_) * fractionOfSpan);
+    this->setAutoFollowInternal(false);
+    this->ensureView();
+    this->update();
+}
+
+void vuprs::client::WaveformWidget::setYMode(YMode mode)
+{
+    this->yMode_ = mode;
+    this->update();
+}
+
+void vuprs::client::WaveformWidget::setYFixedRange(double minimum, double maximum)
+{
+    if (!std::isfinite(minimum) || !std::isfinite(maximum) || maximum <= minimum)
+        return;
+    this->yFixedMin_ = minimum;
+    this->yFixedMax_ = maximum;
+    this->yMode_ = YMode::FixedRange;
+    this->update();
+}
+
+void vuprs::client::WaveformWidget::setYZeroRange(double amplitude)
+{
+    if (!std::isfinite(amplitude) || amplitude <= 0.0)
+        return;
+    this->yZeroRange_ = amplitude;
+    this->yMode_ = YMode::ZeroCenterFixed;
+    this->update();
+}
+
 QRect vuprs::client::WaveformWidget::plotRect() const
 {
-    return QRect(96, 28, std::max(50, this->width() - 116), std::max(50, this->height() - 62));
+    return QRect(118, 28, std::max(50, this->width() - 138), std::max(50, this->height() - 62));
 }
 
 qint64 vuprs::client::WaveformWidget::currentSpanSamples() const
@@ -198,23 +241,25 @@ void vuprs::client::WaveformWidget::zoomX(double factor, int anchorX)
 
 void vuprs::client::WaveformWidget::zoomY(double factor, int anchorY)
 {
-    if (this->buffer_ == nullptr)
+    if (this->buffer_ == nullptr || factor <= 0.0)
         return;
     this->ensureView();
     const QRect plot = this->plotRect();
+    const qint64 first = std::max(this->viewStart_, this->buffer_->firstSampleIndex());
+    const qint64 last = std::min(this->viewStart_ + this->viewSpan_, this->buffer_->lastSampleIndex());
     float minimum = -1.0f;
     float maximum = 1.0f;
-    if (!this->buffer_->minMax(this->viewStart_, this->viewStart_ + this->viewSpan_, &minimum, &maximum))
-        return;
-    const double range = std::max(1e-6, static_cast<double>(maximum - minimum));
+    this->yRangeForView(first, last, &minimum, &maximum);
+    const double range = std::max(1e-9, static_cast<double>(maximum - minimum));
     const double anchor_ratio = plot.height() > 0
                                     ? static_cast<double>(plot.bottom() - std::max(plot.top(), std::min(anchorY, plot.bottom()))) / static_cast<double>(plot.height())
                                     : 0.5;
     const double anchor_value = minimum + anchor_ratio * range;
-    const double new_range = std::max(1e-6, range * factor);
-    this->yManualMin_ = static_cast<float>(anchor_value - anchor_ratio * new_range);
-    this->yManualMax_ = static_cast<float>(this->yManualMin_ + new_range);
-    this->yAuto_ = false;
+    const double new_range = std::max(1e-9, range * factor);
+    this->yFixedMin_ = anchor_value - anchor_ratio * new_range;
+    this->yFixedMax_ = this->yFixedMin_ + new_range;
+    this->yMode_ = YMode::FixedRange;
+    emit this->yViewChanged(static_cast<int>(this->yMode_), this->yFixedMin_, this->yFixedMax_);
     this->update();
 }
 
@@ -234,6 +279,55 @@ int vuprs::client::WaveformWidget::sampleToX(qint64 sample) const
         return plot.left();
     const double ratio = static_cast<double>(sample - this->viewStart_) / static_cast<double>(this->viewSpan_);
     return plot.left() + static_cast<int>(ratio * plot.width());
+}
+
+void vuprs::client::WaveformWidget::yRangeForView(qint64 first, qint64 last,
+                                                  float *minimum, float *maximum) const
+{
+    if (minimum == nullptr || maximum == nullptr)
+        return;
+    *minimum = -1.0f;
+    *maximum = 1.0f;
+
+    if (this->yMode_ == YMode::FixedRange)
+    {
+        *minimum = static_cast<float>(this->yFixedMin_);
+        *maximum = static_cast<float>(this->yFixedMax_);
+        if (*maximum <= *minimum)
+            *maximum = *minimum + 1.0f;
+        return;
+    }
+    if (this->yMode_ == YMode::ZeroCenterFixed)
+    {
+        const float amplitude = static_cast<float>(std::max(1e-9, this->yZeroRange_));
+        *minimum = -amplitude;
+        *maximum = amplitude;
+        return;
+    }
+
+    float data_min = -1.0f;
+    float data_max = 1.0f;
+    if (this->buffer_ != nullptr)
+        this->buffer_->minMax(first, last, &data_min, &data_max);
+
+    if (this->yMode_ == YMode::ZeroCenterAdaptive)
+    {
+        const float amplitude = std::max(0.01f, std::max(std::abs(data_min), std::abs(data_max)) * 1.1f);
+        *minimum = -amplitude;
+        *maximum = amplitude;
+        return;
+    }
+
+    const float range = data_max - data_min;
+    const float margin = std::max(0.01f, range * 0.1f);
+    *minimum = data_min - margin;
+    *maximum = data_max + margin;
+    if (*maximum - *minimum < 0.02f)
+    {
+        const float center = (*minimum + *maximum) * 0.5f;
+        *minimum = center - 0.01f;
+        *maximum = center + 0.01f;
+    }
 }
 
 void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
@@ -261,31 +355,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
     float minimum = -1.0f;
     float maximum = 1.0f;
-    if (this->yAuto_)
-    {
-        if (!this->buffer_->minMax(first, last, &minimum, &maximum))
-        {
-            minimum = -1.0f;
-            maximum = 1.0f;
-        }
-        const float range = maximum - minimum;
-        const float margin = std::max(0.01f, range * 0.1f);
-        minimum -= margin;
-        maximum += margin;
-        if (maximum - minimum < 0.02f)
-        {
-            const float center = (minimum + maximum) * 0.5f;
-            minimum = center - 0.01f;
-            maximum = center + 0.01f;
-        }
-    }
-    else
-    {
-        minimum = this->yManualMin_;
-        maximum = this->yManualMax_;
-        if (maximum <= minimum)
-            maximum = minimum + 1.0f;
-    }
+    this->yRangeForView(first, last, &minimum, &maximum);
 
     const double fs = this->buffer_->sampleRateHz();
     painter.setPen(QPen(kGrid, 1));
@@ -310,8 +380,15 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
         const double value = maximum - (maximum - minimum) * i / 4.0;
         painter.setPen(kAxis);
         painter.drawText(QRect(0, y - 9, plot.left() - 8, 18), Qt::AlignRight | Qt::AlignVCenter,
-                         QString::number(value, 'f', 1));
+                         QString::number(value, 'e', 2));
         painter.setPen(QPen(kGrid, 1));
+    }
+    if (minimum < 0.0f && maximum > 0.0f)
+    {
+        const int zero_y = plot.bottom() - static_cast<int>(
+            (0.0f - minimum) / (maximum - minimum) * plot.height());
+        painter.setPen(QPen(kAxis, 1, Qt::DashLine));
+        painter.drawLine(plot.left(), zero_y, plot.right(), zero_y);
     }
 
     painter.setClipRect(plot);

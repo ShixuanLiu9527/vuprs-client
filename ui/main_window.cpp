@@ -122,6 +122,7 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                           });
 
     this->buildUi();
+    this->setAlgorithmDirty(false);
     this->recordDirectoryEdit_->setText(this->recordingDirectoryPath());
     this->updateRecordingUi();
     this->updateScanRecordingUi();
@@ -187,7 +188,7 @@ vuprs::client::MainWindow::~MainWindow()
 
 void vuprs::client::MainWindow::buildUi()
 {
-    this->setWindowTitle(QStringLiteral("VUPRS 上位机"));
+    this->setWindowTitle(QStringLiteral("Vehicle Underbody Positioning and Recognition System"));
     auto *central = new QWidget(this);
     auto *central_layout = new QHBoxLayout(central);
     central_layout->setContentsMargins(8, 8, 8, 8);
@@ -244,7 +245,8 @@ void vuprs::client::MainWindow::buildUi()
     algorithm_buttons->addWidget(this->validateParametersButton_);
     algorithm_buttons->addWidget(this->applyParametersButton_);
     algorithm_form->addRow(algorithm_buttons);
-    auto *parameter_warning = new QLabel(QStringLiteral("应用算法参数会重启波束形成器。"));
+    auto *parameter_warning = new QLabel(
+        QStringLiteral("修改参数后必须点击 应用 下发. 应用后服务器会重启波束形成器."));
     parameter_warning->setWordWrap(true);
     algorithm_form->addRow(parameter_warning);
     this->constraintsLabel_ = new QLabel;
@@ -293,6 +295,10 @@ void vuprs::client::MainWindow::buildUi()
     beam_form->addRow(QStringLiteral("指向 az"), this->azSpin_);
     this->applyRedirectButton_ = MakeButton(QStringLiteral("应用指向"));
     beam_form->addRow(this->applyRedirectButton_);
+    auto *beam_hint = new QLabel(
+        QStringLiteral("算法和指向修改后需要点击对应按钮下发, 不会自动生效."));
+    beam_hint->setWordWrap(true);
+    beam_form->addRow(beam_hint);
     this->beamformerCombo_->setToolTip(
         QStringLiteral("波束形成算法：dcrcb、mvdr、cbf。切换会重启波束形成器。"));
     if (QWidget *label = beam_form->labelForField(this->beamformerCombo_))
@@ -331,6 +337,10 @@ void vuprs::client::MainWindow::buildUi()
     this->scanRecordStatusLabel_ = new QLabel(QStringLiteral("扫描录制: 未录制"));
     this->scanRecordStatusLabel_->setWordWrap(true);
     scan_form->addRow(this->scanRecordStatusLabel_);
+    auto *scan_hint = new QLabel(
+        QStringLiteral("扫描参数在 设置 中修改, 重新开启扫描后生效."));
+    scan_hint->setWordWrap(true);
+    scan_form->addRow(scan_hint);
     left_layout->addWidget(scan_group);
 
     /* Recording */
@@ -408,6 +418,56 @@ void vuprs::client::MainWindow::buildUi()
     wave_toolbar->addStretch(1);
     wave_layout->addLayout(wave_toolbar);
 
+    auto *y_toolbar = new QHBoxLayout;
+    auto *y_label = new QLabel(QStringLiteral("Y轴"));
+    this->yModeCombo_ = new QComboBox;
+    this->yModeCombo_->addItems({QStringLiteral("自适应"),
+                                 QStringLiteral("固定范围"),
+                                 QStringLiteral("零中心固定"),
+                                 QStringLiteral("零中心自适应")});
+    this->yModeCombo_->setToolTip(
+        QStringLiteral("自适应跟随数据; 固定范围使用 a..b; 零中心模式让 0 幅度线保持在窗口中间."));
+    y_label->setToolTip(this->yModeCombo_->toolTip());
+
+    auto make_y_spin = [](double minimum, double maximum, double value)
+    {
+        auto *spin = new QDoubleSpinBox;
+        spin->setRange(minimum, maximum);
+        spin->setDecimals(6);
+        spin->setSingleStep(0.1);
+        spin->setValue(value);
+        return spin;
+    };
+
+    this->yFixedRangePanel_ = new QWidget;
+    auto *fixed_layout = new QHBoxLayout(this->yFixedRangePanel_);
+    fixed_layout->setContentsMargins(0, 0, 0, 0);
+    fixed_layout->addWidget(new QLabel(QStringLiteral("min")));
+    this->yMinSpin_ = make_y_spin(-1.0e9, 1.0e9, -1.0);
+    fixed_layout->addWidget(this->yMinSpin_);
+    fixed_layout->addWidget(new QLabel(QStringLiteral("max")));
+    this->yMaxSpin_ = make_y_spin(-1.0e9, 1.0e9, 1.0);
+    fixed_layout->addWidget(this->yMaxSpin_);
+    this->yFixedRangePanel_->setVisible(false);
+
+    this->yZeroRangePanel_ = new QWidget;
+    auto *zero_layout = new QHBoxLayout(this->yZeroRangePanel_);
+    zero_layout->setContentsMargins(0, 0, 0, 0);
+    zero_layout->addWidget(new QLabel(QStringLiteral("±")));
+    this->yZeroRangeSpin_ = make_y_spin(1.0e-9, 1.0e9, 1.0);
+    zero_layout->addWidget(this->yZeroRangeSpin_);
+    this->yZeroRangePanel_->setVisible(false);
+
+    this->yMinSpin_->setToolTip(QStringLiteral("固定 Y 轴下限."));
+    this->yMaxSpin_->setToolTip(QStringLiteral("固定 Y 轴上限, 必须大于下限."));
+    this->yZeroRangeSpin_->setToolTip(QStringLiteral("零中心固定模式的幅度范围 +/-a."));
+    y_toolbar->addWidget(y_label);
+    y_toolbar->addWidget(this->yModeCombo_);
+    y_toolbar->addWidget(this->yFixedRangePanel_);
+    y_toolbar->addWidget(this->yZeroRangePanel_);
+    y_toolbar->addStretch(1);
+    wave_layout->addLayout(y_toolbar);
+
     this->playbackBar_ = new QWidget;
     auto *playback_layout = new QHBoxLayout(this->playbackBar_);
     playback_layout->setContentsMargins(0, 0, 0, 0);
@@ -420,6 +480,18 @@ void vuprs::client::MainWindow::buildUi()
     this->playbackCloseButton_->setToolTip(QStringLiteral("退出回放并返回实时波形。"));
     this->playbackExportButton_ = MakeButton(QStringLiteral("导出 CSV..."));
     this->playbackExportButton_->setToolTip(QStringLiteral("将当前回放的 .vbf 逐采样导出为 CSV"));
+    this->playbackZoomOutButton_ = new QPushButton(QStringLiteral("-"));
+    this->playbackZoomOutButton_->setFixedWidth(28);
+    this->playbackZoomOutButton_->setToolTip(QStringLiteral("缩小波形时间轴."));
+    this->playbackZoomInButton_ = new QPushButton(QStringLiteral("+"));
+    this->playbackZoomInButton_->setFixedWidth(28);
+    this->playbackZoomInButton_->setToolTip(QStringLiteral("放大波形时间轴."));
+    this->playbackPanLeftButton_ = new QPushButton(QStringLiteral("<"));
+    this->playbackPanLeftButton_->setFixedWidth(28);
+    this->playbackPanLeftButton_->setToolTip(QStringLiteral("向左移动波形."));
+    this->playbackPanRightButton_ = new QPushButton(QStringLiteral(">"));
+    this->playbackPanRightButton_->setFixedWidth(28);
+    this->playbackPanRightButton_->setToolTip(QStringLiteral("向右移动波形."));
     this->playbackFileLabel_ = new QLabel;
     this->playbackFileLabel_->setMinimumWidth(0);
     this->playbackFileLabel_->setMaximumWidth(260);
@@ -435,6 +507,10 @@ void vuprs::client::MainWindow::buildUi()
     playback_layout->addWidget(this->playbackRangeButton_);
     playback_layout->addWidget(this->playbackCloseButton_);
     playback_layout->addWidget(this->playbackExportButton_);
+    playback_layout->addWidget(this->playbackPanLeftButton_);
+    playback_layout->addWidget(this->playbackPanRightButton_);
+    playback_layout->addWidget(this->playbackZoomOutButton_);
+    playback_layout->addWidget(this->playbackZoomInButton_);
     playback_layout->addWidget(this->playbackSlider_, 1);
     playback_layout->addWidget(this->playbackTimeLabel_);
     this->playbackBar_->setVisible(false);
@@ -456,7 +532,6 @@ void vuprs::client::MainWindow::buildUi()
     heat_toolbar->addWidget(mode_label);
     heat_toolbar->addWidget(this->scanModeCombo_);
     heat_toolbar->addStretch(1);
-    heat_layout->addLayout(heat_toolbar);
 
     this->scanPlaybackBar_ = new QWidget;
     auto *scan_playback_layout = new QHBoxLayout(this->scanPlaybackBar_);
@@ -480,21 +555,33 @@ void vuprs::client::MainWindow::buildUi()
     scan_playback_layout->addWidget(this->scanPlaybackSlider_, 1);
     scan_playback_layout->addWidget(this->scanPlaybackTimeLabel_);
     this->scanPlaybackBar_->setVisible(false);
-    heat_layout->addWidget(this->scanPlaybackBar_);
 
     this->hemisphereWidget_ = new HemisphereWidget;
-    heat_layout->addWidget(this->hemisphereWidget_, 3);
     this->inferenceBarWidget_ = new InferenceBarWidget;
+
     auto *inference_scroll = new QScrollArea;
     inference_scroll->setWidgetResizable(true);
-    inference_scroll->setMinimumHeight(180);
-    inference_scroll->setMaximumHeight(230);
-    inference_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    inference_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     inference_scroll->setWidget(this->inferenceBarWidget_);
-    heat_layout->addWidget(inference_scroll, 1);
+    auto *inference_panel = new QWidget;
+    auto *inference_panel_layout = new QVBoxLayout(inference_panel);
+    inference_panel_layout->setContentsMargins(0, 0, 0, 0);
+    inference_panel_layout->addWidget(inference_scroll, 1);
+
+    /* Keep both data panels starting at the same vertical position. */
+    heat_layout->addLayout(heat_toolbar);
+    heat_layout->addWidget(this->scanPlaybackBar_);
+    auto *content_splitter = new QSplitter(Qt::Horizontal);
+    content_splitter->addWidget(this->hemisphereWidget_);
+    content_splitter->addWidget(inference_panel);
+    content_splitter->setStretchFactor(0, 3);
+    content_splitter->setStretchFactor(1, 2);
+    content_splitter->setSizes({620, 380});
+    heat_layout->addWidget(content_splitter, 1);
+
     auto *heat_hint = new QLabel(QStringLiteral(
-        "鼠标悬停查看 alt/az/功率；双击可将位置填入波束指向。显示模式可切换功率(dB)与线性(a.u.)，"
-        "录制只保存功率数据。下方为推理 tensor 的 0-100% 柱状图。"));
+        "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
+        "右侧为推理 tensor 的 0-100% 横向柱状图."));
     heat_hint->setWordWrap(true);
     heat_layout->addWidget(heat_hint);
     this->tabs_->addTab(heat_page, QStringLiteral("半球能量"));
@@ -531,6 +618,19 @@ void vuprs::client::MainWindow::buildUi()
             this, [this](double) { this->updateParameterMetrics(); });
     connect(this->snapshotWindowSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, [this](double) { this->updateParameterMetrics(); });
+    const auto mark_algorithm_dirty = [this](double) { this->markAlgorithmDirty(); };
+    connect(this->fsSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
+    connect(this->waveVelocitySpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
+    connect(this->lowerFrequencySpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
+    connect(this->upperFrequencySpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
+    connect(this->snapshotWindowSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
+    connect(this->covarianceIndexSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, mark_algorithm_dirty);
     connect(this->applyBeamformerButton_, &QPushButton::clicked, this, &MainWindow::onApplyBeamformer);
     connect(this->startButton_, &QPushButton::clicked, this, &MainWindow::onStart);
     connect(this->stopButton_, &QPushButton::clicked, this, &MainWindow::onStop);
@@ -555,6 +655,20 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->playbackRangeButton_, &QPushButton::clicked, this, &MainWindow::onSelectPlaybackRange);
     connect(this->playbackCloseButton_, &QPushButton::clicked, this, &MainWindow::onPlaybackClose);
     connect(this->playbackExportButton_, &QPushButton::clicked, this, &MainWindow::onExportPlaybackCsv);
+    connect(this->playbackZoomOutButton_, &QPushButton::clicked, this, [this]()
+            { this->waveformWidget_->zoomTime(1.25); });
+    connect(this->playbackZoomInButton_, &QPushButton::clicked, this, [this]()
+            { this->waveformWidget_->zoomTime(0.8); });
+    connect(this->playbackPanLeftButton_, &QPushButton::clicked, this, [this]()
+            {
+                this->pausePlayback();
+                this->waveformWidget_->panTime(-0.2);
+            });
+    connect(this->playbackPanRightButton_, &QPushButton::clicked, this, [this]()
+            {
+                this->pausePlayback();
+                this->waveformWidget_->panTime(0.2);
+            });
     connect(this->waveformWidget_, &WaveformWidget::rangeSelected, this, &MainWindow::onWaveformRangeSelected);
     connect(this->waveformWidget_, &WaveformWidget::selectionStarted, this, [this]()
             { this->pausePlayback(); });
@@ -564,6 +678,16 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->freezeCheck_, &QCheckBox::toggled, this, &MainWindow::onFreezeChanged);
     connect(this->windowSecondsSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, &MainWindow::onWindowSecondsChanged);
+    connect(this->yModeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::onYModeChanged);
+    connect(this->yMinSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &MainWindow::onYRangeChanged);
+    connect(this->yMaxSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &MainWindow::onYRangeChanged);
+    connect(this->yZeroRangeSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &MainWindow::onYRangeChanged);
+    connect(this->waveformWidget_, &WaveformWidget::yViewChanged,
+            this, &MainWindow::onYViewChanged);
     connect(reset_view_button, &QPushButton::clicked, this, &MainWindow::onResetView);
     connect(this->waveformWidget_, &WaveformWidget::autoFollowChanged, this, [this](bool enabled)
             {
@@ -638,8 +762,14 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
         this->playbackTimer_->stop();
     if (this->scanPlaybackTimer_ != nullptr)
         this->scanPlaybackTimer_->stop();
-    if (this->recordingUi_ || (this->recorder_ && this->recorder_->isActive()))
+    if (this->recordingUi_ || this->recordingFinalizing_ ||
+        (this->recorder_ && this->recorder_->isActive()))
+    {
         this->stopRecording(QStringLiteral("程序关闭"), false);
+        if (this->recorder_)
+            this->recorder_->wait();
+        this->maybeFinishRecording();
+    }
     if (this->scanRecordingUi_ || (this->scanRecorder_ && this->scanRecorder_->isActive()))
         this->stopScanRecording(QStringLiteral("程序关闭"), false);
 
@@ -914,6 +1044,7 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
     }
     else if (cmd == QStringLiteral("change_algorithm_parameters"))
     {
+        this->setAlgorithmDirty(false);
         this->sendCommand(QStringLiteral("read_algorithm_parameters"));
         this->sendCommand(QStringLiteral("get_status"));
     }
@@ -1129,6 +1260,11 @@ void vuprs::client::MainWindow::onDisableScan()
 
 void vuprs::client::MainWindow::onRecordClicked()
 {
+    if (this->recordingFinalizing_)
+    {
+        this->logMessage(QStringLiteral("录制文件仍在后台保存, 请稍候"));
+        return;
+    }
     if (this->recordingUi_)
     {
         this->stopRecording(QStringLiteral("用户停止"), true);
@@ -1172,6 +1308,7 @@ void vuprs::client::MainWindow::onRecordClicked()
     this->currentRecordingPath_ = path;
     this->lastRecordingPath_.clear();
     this->recordingUi_ = true;
+    this->recordingFinalizing_ = false;
     this->recordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
     this->logMessage(QStringLiteral("开始录制 BF 波形: %1（task%2, id%3）")
                          .arg(path, this->taskId_)
@@ -2160,6 +2297,62 @@ void vuprs::client::MainWindow::onFreezeChanged(bool frozen)
     this->waveformWidget_->setFrozen(frozen);
 }
 
+void vuprs::client::MainWindow::onYModeChanged(int index)
+{
+    if (this->yFixedRangePanel_ != nullptr)
+        this->yFixedRangePanel_->setVisible(index == 1);
+    if (this->yZeroRangePanel_ != nullptr)
+        this->yZeroRangePanel_->setVisible(index == 2);
+
+    if (index == 1 || index == 2)
+    {
+        this->onYRangeChanged();
+        return;
+    }
+    this->waveformWidget_->setYMode(
+        index == 3 ? WaveformWidget::YMode::ZeroCenterAdaptive
+                   : WaveformWidget::YMode::Adaptive);
+}
+
+void vuprs::client::MainWindow::onYRangeChanged()
+{
+    if (this->yModeCombo_ == nullptr)
+        return;
+    if (this->yModeCombo_->currentIndex() == 1)
+    {
+        double minimum = this->yMinSpin_->value();
+        double maximum = this->yMaxSpin_->value();
+        if (maximum <= minimum)
+        {
+            const QSignalBlocker blocker(this->yMaxSpin_);
+            maximum = minimum + 1.0;
+            this->yMaxSpin_->setValue(maximum);
+        }
+        this->waveformWidget_->setYFixedRange(minimum, maximum);
+    }
+    else if (this->yModeCombo_->currentIndex() == 2)
+    {
+        this->waveformWidget_->setYZeroRange(this->yZeroRangeSpin_->value());
+    }
+}
+
+void vuprs::client::MainWindow::onYViewChanged(int mode, double minimum, double maximum)
+{
+    if (this->yModeCombo_ == nullptr)
+        return;
+    const QSignalBlocker combo_blocker(this->yModeCombo_);
+    const QSignalBlocker min_blocker(this->yMinSpin_);
+    const QSignalBlocker max_blocker(this->yMaxSpin_);
+    this->yModeCombo_->setCurrentIndex(mode);
+    this->yFixedRangePanel_->setVisible(mode == 1);
+    this->yZeroRangePanel_->setVisible(mode == 2);
+    if (mode == 1)
+    {
+        this->yMinSpin_->setValue(minimum);
+        this->yMaxSpin_->setValue(maximum);
+    }
+}
+
 void vuprs::client::MainWindow::onResetView()
 {
     if (this->playbackActive_)
@@ -2216,9 +2409,10 @@ void vuprs::client::MainWindow::setConnectedUi(bool connected)
     this->applyRedirectButton_->setEnabled(controls);
     this->enableScanButton_->setEnabled(controls);
     this->disableScanButton_->setEnabled(controls);
-    this->recordButton_->setEnabled(controls && !this->recordingUi_);
+    this->recordButton_->setEnabled(controls && !this->recordingUi_ && !this->recordingFinalizing_);
     this->scanRecordButton_->setEnabled(controls && !this->scanRecordingUi_);
-    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->recordingFinalizing_ &&
+                                           !this->scanRecordingUi_);
     this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
 }
 
@@ -2311,10 +2505,31 @@ void vuprs::client::MainWindow::updateStatusLabels()
 
 void vuprs::client::MainWindow::updateRecordingUi()
 {
-    this->recordButton_->setText(this->recordingUi_ ? QStringLiteral("停止录制") : QStringLiteral("开始录制"));
-    this->recordButton_->setEnabled(this->connected_);
-    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
-    this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->scanRecordingUi_);
+    this->recordButton_->setText(this->recordingFinalizing_
+                                     ? QStringLiteral("保存中...")
+                                     : (this->recordingUi_ ? QStringLiteral("停止录制")
+                                                           : QStringLiteral("开始录制")));
+    this->recordButton_->setEnabled(this->connected_ && !this->recordingFinalizing_);
+    this->recordDirectoryEdit_->setEnabled(!this->recordingUi_ && !this->recordingFinalizing_ &&
+                                            !this->scanRecordingUi_);
+    this->browseRecordButton_->setEnabled(!this->recordingUi_ && !this->recordingFinalizing_ &&
+                                           !this->scanRecordingUi_);
+
+    if (this->recordingFinalizing_)
+    {
+        const quint64 frames = this->recorder_->framesWritten();
+        const quint64 bytes = this->recorder_->payloadBytes();
+        this->recordStatusLabel_->setText(
+            QStringLiteral("正在保存录制文件...\n帧=%1  %2 MB\n%3")
+                .arg(frames)
+                .arg(bytes / (1024.0 * 1024.0), 0, 'f', 2)
+                .arg(QFileInfo(this->recordingFinalizePath_).fileName()));
+        if (this->recordingProgress_ != nullptr)
+            this->recordingProgress_->setLabelText(
+                QStringLiteral("正在后台保存录制文件... 帧=%1").arg(frames));
+        return;
+    }
+
     if (!this->recordingUi_)
     {
         if (!this->recorder_->lastError().isEmpty())
@@ -2342,49 +2557,96 @@ void vuprs::client::MainWindow::updateRecordingUi()
 
 void vuprs::client::MainWindow::stopRecording(const QString &reason, bool notify)
 {
+    if (this->recordingFinalizing_)
+    {
+        this->recordingFinalizeNotify_ = this->recordingFinalizeNotify_ || notify;
+        return;
+    }
     if (!this->recordingUi_ && !this->recorder_->isActive())
         return;
+
     const QString path = this->currentRecordingPath_;
-    this->recorder_->stop();
-    const QString error = this->recorder_->lastError();
-    this->logMessage(QStringLiteral("停止录制（%1）: 帧=%2, 数据=%3 MB, 丢弃=%4")
-                         .arg(reason)
-                         .arg(this->recorder_->framesWritten())
-                         .arg(this->recorder_->payloadBytes() / (1024.0 * 1024.0), 0, 'f', 2)
-                         .arg(this->recorder_->droppedFrames()));
-    if (error.isEmpty())
-    {
-        this->lastRecordingPath_ = path;
-        if (!path.isEmpty())
-            this->logMessage(QStringLiteral("录制文件已保存: ") + path);
-    }
-    else
-    {
-        this->lastRecordingPath_.clear();
-        this->logMessage(QStringLiteral("录制错误: ") + error);
-    }
+    this->recordingFinalizing_ = true;
+    this->recordingFinalizeNotify_ = notify;
+    this->recordingFinalizePath_ = path;
     this->currentRecordingPath_.clear();
     this->recordingUi_ = false;
-    this->updateRecordingUi();
+    this->recorder_->requestStop();
+    this->logMessage(QStringLiteral("停止录制（%1）: 后台正在保存, 帧=%2")
+                         .arg(reason)
+                         .arg(this->recorder_->framesWritten()));
 
-    if (!notify)
-        return;
-    if (!error.isEmpty())
+    if (this->recordingProgress_ == nullptr)
     {
-        QMessageBox::warning(this, QStringLiteral("录制失败"), error);
+        this->recordingProgress_ = new QProgressDialog(
+            QStringLiteral("正在后台保存录制文件..."), QString(), 0, 0, this);
+        this->recordingProgress_->setWindowTitle(QStringLiteral("录制"));
+        this->recordingProgress_->setWindowModality(Qt::NonModal);
+        this->recordingProgress_->setCancelButton(nullptr);
+        this->recordingProgress_->setMinimumDuration(0);
+        this->recordingProgress_->setAutoClose(false);
+        this->recordingProgress_->setAutoReset(false);
+        this->recordingProgress_->show();
     }
-    else if (!path.isEmpty())
-    {
-        QMessageBox::information(
-            this, QStringLiteral("录制完成"),
-            QStringLiteral("录制文件已保存到：\n%1").arg(QDir::toNativeSeparators(path)));
-    }
+    this->updateRecordingUi();
 }
 
 void vuprs::client::MainWindow::maybeFinishRecording()
 {
+    if (this->recordingFinalizing_)
+    {
+        if (this->recorder_->isRunning())
+            return;
+
+        this->recorder_->wait();
+        const QString error = this->recorder_->lastError();
+        const QString path = this->recordingFinalizePath_;
+        const bool notify = this->recordingFinalizeNotify_;
+        this->recordingFinalizing_ = false;
+        this->recordingFinalizeNotify_ = false;
+        this->recordingFinalizePath_.clear();
+        if (this->recordingProgress_ != nullptr)
+        {
+            this->recordingProgress_->close();
+            this->recordingProgress_->deleteLater();
+            this->recordingProgress_ = nullptr;
+        }
+
+        this->logMessage(QStringLiteral("录制保存完成: 帧=%1, 数据=%2 MB, 丢弃=%3")
+                             .arg(this->recorder_->framesWritten())
+                             .arg(this->recorder_->payloadBytes() / (1024.0 * 1024.0), 0, 'f', 2)
+                             .arg(this->recorder_->droppedFrames()));
+        if (error.isEmpty())
+        {
+            this->lastRecordingPath_ = path;
+            if (!path.isEmpty())
+                this->logMessage(QStringLiteral("录制文件已保存: ") + path);
+        }
+        else
+        {
+            this->lastRecordingPath_.clear();
+            this->logMessage(QStringLiteral("录制错误: ") + error);
+        }
+        this->updateRecordingUi();
+
+        if (!notify)
+            return;
+        if (!error.isEmpty())
+        {
+            QMessageBox::warning(this, QStringLiteral("录制失败"), error);
+        }
+        else if (!path.isEmpty())
+        {
+            QMessageBox::information(
+                this, QStringLiteral("录制完成"),
+                QStringLiteral("录制文件已保存到:\n%1").arg(QDir::toNativeSeparators(path)));
+        }
+        return;
+    }
+
     if (this->recordingUi_ && !this->recorder_->isActive())
     {
+        this->recorder_->wait();
         const QString error = this->recorder_->lastError();
         if (error.isEmpty())
             this->lastRecordingPath_ = this->currentRecordingPath_;
@@ -2623,6 +2885,22 @@ QString vuprs::client::MainWindow::recordingDirectoryPath() const
 QString vuprs::client::MainWindow::numberString(double value) const
 {
     return QString::number(value, 'f', 6);
+}
+
+void vuprs::client::MainWindow::markAlgorithmDirty()
+{
+    this->setAlgorithmDirty(true);
+}
+
+void vuprs::client::MainWindow::setAlgorithmDirty(bool dirty)
+{
+    this->algorithmDirty_ = dirty;
+    this->applyParametersButton_->setText(dirty ? QStringLiteral("应用 (未下发)")
+                                                : QStringLiteral("应用"));
+    this->applyParametersButton_->setStyleSheet(
+        dirty ? QStringLiteral("QPushButton { background-color: #1b5e20; color: white; "
+                               "font-weight: bold; padding: 3px 10px; }")
+              : QString());
 }
 
 void vuprs::client::MainWindow::applyAlgorithmParameters(const QJsonObject &params)

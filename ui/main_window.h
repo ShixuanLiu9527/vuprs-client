@@ -16,6 +16,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QProgressDialog;
 class QPushButton;
 class QSlider;
 class QSpinBox;
@@ -97,6 +98,9 @@ namespace vuprs
             void onBeamDirectionPicked(double altDeg, double azDeg);
             void onAutoFollowChanged(bool enabled);
             void onFreezeChanged(bool frozen);
+            void onYModeChanged(int index);
+            void onYRangeChanged();
+            void onYViewChanged(int mode, double minimum, double maximum);
             void onResetView();
             void onWindowSecondsChanged(double seconds);
 
@@ -122,6 +126,8 @@ namespace vuprs
             void applyInferenceMetadata(const QJsonObject &params);
             void applyServerLimits();
             void updateParameterMetrics();
+            void markAlgorithmDirty();
+            void setAlgorithmDirty(bool dirty);
             void setSpinValueExpanding(QDoubleSpinBox *spin, double value, const QString &name);
             void applyConfig(const AppConfig &config);
             void stopRecording(const QString &reason, bool notify);
@@ -185,6 +191,9 @@ namespace vuprs
             bool connected_ = false;
             bool connecting_ = false;
             bool recordingUi_ = false;
+            bool recordingFinalizing_ = false;
+            bool algorithmDirty_ = false;
+            bool recordingFinalizeNotify_ = false;
             bool deviceRunning_ = false;
             bool inferenceReady_ = false;
             bool scanEnabled_ = false;
@@ -195,6 +204,7 @@ namespace vuprs
             int nextRecordingIndex_ = 1;
             QString currentRecordingPath_;
             QString lastRecordingPath_;
+            QString recordingFinalizePath_;
             bool scanRecordingUi_ = false;
             int nextScanRecordingIndex_ = 1;
             QString scanCurrentRecordingPath_;
@@ -259,6 +269,7 @@ namespace vuprs
             QPushButton *recordButton_ = nullptr;
             QPushButton *openPlaybackButton_ = nullptr;
             QLabel *recordStatusLabel_ = nullptr;
+            QProgressDialog *recordingProgress_ = nullptr;
 
             QLabel *runningLabel_ = nullptr;
             QLabel *inferenceLabel_ = nullptr;
@@ -268,9 +279,19 @@ namespace vuprs
             QCheckBox *autoFollowCheck_ = nullptr;
             QCheckBox *freezeCheck_ = nullptr;
             QDoubleSpinBox *windowSecondsSpin_ = nullptr;
+            QComboBox *yModeCombo_ = nullptr;
+            QWidget *yFixedRangePanel_ = nullptr;
+            QWidget *yZeroRangePanel_ = nullptr;
+            QDoubleSpinBox *yMinSpin_ = nullptr;
+            QDoubleSpinBox *yMaxSpin_ = nullptr;
+            QDoubleSpinBox *yZeroRangeSpin_ = nullptr;
             QWidget *playbackBar_ = nullptr;
             QPushButton *playbackToggleButton_ = nullptr;
             QPushButton *playbackRangeButton_ = nullptr;
+            QPushButton *playbackZoomInButton_ = nullptr;
+            QPushButton *playbackZoomOutButton_ = nullptr;
+            QPushButton *playbackPanLeftButton_ = nullptr;
+            QPushButton *playbackPanRightButton_ = nullptr;
             QPushButton *playbackCloseButton_ = nullptr;
             QPushButton *playbackExportButton_ = nullptr;
             QLabel *playbackFileLabel_ = nullptr;

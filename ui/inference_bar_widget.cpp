@@ -15,14 +15,16 @@ namespace
     const QColor kText(225, 235, 245);
     const QColor kBar(60, 210, 140);
     const QColor kMaxBar(255, 185, 60);
+    constexpr int kRowHeight = 24;
 }
 
 vuprs::client::InferenceBarWidget::InferenceBarWidget(QWidget *parent)
     : QWidget(parent)
 {
     this->setMouseTracking(true);
+    this->setMinimumWidth(300);
     this->setMinimumHeight(160);
-    this->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    this->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::MinimumExpanding);
 }
 
 void vuprs::client::InferenceBarWidget::setInferenceFrame(const InferenceFrame &frame)
@@ -32,7 +34,8 @@ void vuprs::client::InferenceBarWidget::setInferenceFrame(const InferenceFrame &
     this->argMax_ = inferenceArgMax(frame.values);
     this->hasFrame_ = !frame.values.isEmpty();
     this->hoverIndex_ = -1;
-    this->setMinimumWidth(std::max(360, 76 + static_cast<int>(frame.values.size()) * 42));
+    const int count = std::max(1, static_cast<int>(frame.values.size()));
+    this->setMinimumHeight(80 + count * kRowHeight);
     this->updateGeometry();
     this->update();
 }
@@ -50,7 +53,7 @@ void vuprs::client::InferenceBarWidget::clear()
     this->argMax_ = -1;
     this->hoverIndex_ = -1;
     this->hasFrame_ = false;
-    this->setMinimumWidth(360);
+    this->setMinimumHeight(160);
     this->updateGeometry();
     this->update();
 }
@@ -58,32 +61,32 @@ void vuprs::client::InferenceBarWidget::clear()
 QSize vuprs::client::InferenceBarWidget::sizeHint() const
 {
     const int count = std::max(1, static_cast<int>(this->frame_.values.size()));
-    return QSize(std::max(360, 76 + count * 42), 200);
+    return QSize(360, 80 + count * kRowHeight);
 }
 
 QSize vuprs::client::InferenceBarWidget::minimumSizeHint() const
 {
     const int count = std::max(1, static_cast<int>(this->frame_.values.size()));
-    return QSize(std::max(320, 76 + count * 32), 150);
+    return QSize(300, 80 + count * kRowHeight);
 }
 
 QRect vuprs::client::InferenceBarWidget::plotRect() const
 {
-    return QRect(58, 62, std::max(60, this->width() - 76), std::max(50, this->height() - 96));
+    return QRect(64, 62, std::max(60, this->width() - 126), std::max(50, this->height() - 96));
 }
 
-int vuprs::client::InferenceBarWidget::barIndexAt(int x) const
+int vuprs::client::InferenceBarWidget::barIndexAt(int y) const
 {
     if (!this->hasFrame_ || this->frame_.values.isEmpty())
         return -1;
     const QRect plot = this->plotRect();
-    if (x < plot.left() || x > plot.right())
+    if (y < plot.top() || y > plot.bottom())
         return -1;
     const int count = static_cast<int>(this->frame_.values.size());
-    const double slot = static_cast<double>(plot.width()) / count;
+    const double slot = static_cast<double>(plot.height()) / count;
     if (slot <= 0.0)
         return -1;
-    return std::max(0, std::min(count - 1, static_cast<int>((x - plot.left()) / slot)));
+    return std::max(0, std::min(count - 1, static_cast<int>((y - plot.top()) / slot)));
 }
 
 void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
@@ -106,9 +109,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
                        .arg(this->frame_.sequence)
                        .arg(this->argMax_);
         if (this->expectedLength_ > 0 && this->expectedLength_ != this->frame_.values.size())
-        {
             subtitle += QStringLiteral("  期望 N=%1").arg(this->expectedLength_);
-        }
     }
     else if (this->expectedLength_ > 0)
     {
@@ -122,61 +123,60 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
 
     for (int i = 0; i <= 4; ++i)
     {
-        const int y = plot.bottom() - plot.height() * i / 4;
+        const int x = plot.left() + plot.width() * i / 4;
         painter.setPen(QPen(kGrid, 1));
-        painter.drawLine(plot.left(), y, plot.right(), y);
+        painter.drawLine(x, plot.top(), x, plot.bottom());
         painter.setPen(kAxis);
-        painter.drawText(QRect(0, y - 9, plot.left() - 8, 18),
-                         Qt::AlignRight | Qt::AlignVCenter,
+        painter.drawText(QRect(x - 20, plot.bottom() + 4, 40, 16),
+                         Qt::AlignHCenter | Qt::AlignTop,
                          QStringLiteral("%1%").arg(i * 25));
     }
 
     if (!this->hasFrame_ || this->percentages_.isEmpty())
     {
         painter.setPen(kAxis);
-        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("等待推理数据…"));
+        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("等待推理数据..."));
         return;
     }
 
     const int count = static_cast<int>(this->percentages_.size());
-    const double slot = static_cast<double>(plot.width()) / count;
-    const double bar_width = std::max(2.0, std::min(32.0, slot * 0.62));
-    const bool show_value = slot >= 34.0;
-    const bool show_index = slot >= 18.0;
+    const double slot = static_cast<double>(plot.height()) / count;
+    const double bar_height = std::max(2.0, std::min(22.0, slot * 0.62));
+    const bool show_value = slot >= 18.0;
+    const bool show_index = slot >= 12.0;
 
     for (int i = 0; i < count; ++i)
     {
         const double percent = std::max(0.0, std::min(100.0, this->percentages_.at(i)));
-        const int bar_height = std::max(1, static_cast<int>(percent * plot.height() / 100.0));
-        const int bar_left = plot.left() + static_cast<int>(slot * i + (slot - bar_width) / 2.0);
-        const QRect bar(bar_left, plot.bottom() - bar_height,
-                        std::max(1, static_cast<int>(bar_width)), bar_height);
+        const int bar_width = std::max(1, static_cast<int>(percent * plot.width() / 100.0));
+        const int bar_top = plot.top() + static_cast<int>(slot * i + (slot - bar_height) / 2.0);
+        const QRect bar(plot.left(), bar_top, bar_width, std::max(1, static_cast<int>(bar_height)));
         QColor color = (i == this->argMax_) ? kMaxBar : kBar;
         if (i == this->hoverIndex_)
             color = color.lighter(125);
         painter.fillRect(bar, color);
 
         painter.setPen(kAxis);
-        if (show_value)
-        {
-            painter.drawText(QRect(bar_left - 20, bar.top() - 18,
-                                   static_cast<int>(bar_width) + 40, 16),
-                             Qt::AlignCenter,
-                             QStringLiteral("%1%").arg(percent, 0, 'f', 0));
-        }
         if (show_index)
         {
-            painter.drawText(QRect(static_cast<int>(plot.left() + slot * i),
-                                   plot.bottom() + 4, static_cast<int>(slot), 16),
-                             Qt::AlignCenter,
+            painter.drawText(QRect(4, bar_top - 2, plot.left() - 10,
+                                   static_cast<int>(bar_height) + 4),
+                             Qt::AlignRight | Qt::AlignVCenter,
                              QStringLiteral("#%1").arg(i));
+        }
+        if (show_value)
+        {
+            painter.drawText(QRect(bar.right() + 4, bar_top - 2, 44,
+                                   static_cast<int>(bar_height) + 4),
+                             Qt::AlignLeft | Qt::AlignVCenter,
+                             QStringLiteral("%1%").arg(percent, 0, 'f', 0));
         }
     }
 }
 
 void vuprs::client::InferenceBarWidget::mouseMoveEvent(QMouseEvent *event)
 {
-    const int index = this->barIndexAt(event->position().toPoint().x());
+    const int index = this->barIndexAt(event->position().toPoint().y());
     if (index != this->hoverIndex_)
     {
         this->hoverIndex_ = index;

@@ -35,7 +35,12 @@ namespace vuprs
             void enqueue(const BeamFrame &frame);
             void stop();
 
+            /** Ask the writer thread to drain and finalize without joining it. */
+            void requestStop();
+            /** Join a finished writer thread. Returns only after the thread ends. */
+            void wait();
             bool isActive() const;
+            bool isRunning() const;
             QString lastError() const;
             quint64 framesWritten() const;
             quint64 payloadBytes() const;
