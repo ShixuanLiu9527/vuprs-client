@@ -1380,6 +1380,7 @@ void vuprs::client::MainWindow::onEnableScan()
     QJsonObject params;
     params["points"] = QString::number(points);
     params["alt_min"] = this->numberString(alt_min);
+    params["algorithm"] = this->config_.scanAlgorithm;
     this->sendCommand(QStringLiteral("enable_scan"), params);
 }
 

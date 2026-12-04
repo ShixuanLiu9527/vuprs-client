@@ -426,6 +426,7 @@ private slots:
         config.recordingQueueFrames = 256;
         config.scanPointsHalf = 123;
         config.scanAltMinDeg = 20.5;
+        config.scanAlgorithm = QStringLiteral("cbf");
 
         QString error;
         QVERIFY2(vuprs::client::saveAppConfigTo(config, path, &error), qPrintable(error));
@@ -456,6 +457,7 @@ private slots:
         QCOMPARE(loaded.recordingQueueFrames, 256);
         QCOMPARE(loaded.scanPointsHalf, 123);
         QCOMPARE(loaded.scanAltMinDeg, 20.5);
+        QCOMPARE(loaded.scanAlgorithm, QStringLiteral("cbf"));
 
         const QString new_path = dir.filePath(QStringLiteral("new/sub/client_config.json"));
         bool created_new = false;

@@ -96,6 +96,7 @@ namespace
         const QJsonObject scan = root.value(QStringLiteral("scan")).toObject();
         config.scanPointsHalf = ReadInt(scan, QStringLiteral("points_half"), config.scanPointsHalf);
         config.scanAltMinDeg = ReadDouble(scan, QStringLiteral("alt_min_deg"), config.scanAltMinDeg);
+        config.scanAlgorithm = ReadString(scan, QStringLiteral("algorithm"), config.scanAlgorithm);
     }
 
     void Normalize(vuprs::client::AppConfig &config)
@@ -114,6 +115,8 @@ namespace
         config.heatmapResolution = qBound(64, config.heatmapResolution, 1024);
         config.scanPointsHalf = qBound(1, config.scanPointsHalf, 10000);
         config.scanAltMinDeg = qBound(10.01, config.scanAltMinDeg, 90.0);
+        if (config.scanAlgorithm != QStringLiteral("mvdr_dl") && config.scanAlgorithm != QStringLiteral("cbf"))
+            config.scanAlgorithm = QStringLiteral("mvdr_dl");
         config.recordingDirectory = config.recordingDirectory.trimmed();
         if (config.recordingDirectory.isEmpty())
             config.recordingDirectory = vuprs::client::defaultRecordingDirectory();
@@ -142,6 +145,7 @@ namespace
         QJsonObject scan;
         scan["points_half"] = config.scanPointsHalf;
         scan["alt_min_deg"] = config.scanAltMinDeg;
+        scan["algorithm"] = config.scanAlgorithm;
 
         QJsonObject root;
         root["config_version"] = 1;

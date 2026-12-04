@@ -173,14 +173,14 @@ Modifying these two values immediately updates the beam-pointing marker on the h
 
 Operations:
 
-- `Enable scan`: sends `enable_scan` with `points` and `alt_min`. The button is blue while scanning is off.
+- `Enable scan`: sends `enable_scan` with `points`, `alt_min` and `algorithm`. The button is blue while scanning is off.
 - `Disable scan`: sends `disable_scan`. The button turns blue once scanning is enabled, highlighting the currently available action.
 - Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Hemisphere energy` tab.
 
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
-- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are 100 and 15 degrees.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan algorithm, points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are MVDR-DL, 100 and 15 degrees. Changes take effect on the next `Enable scan`.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -430,6 +430,7 @@ Configuration file fields:
 | `waveform.queue_frames` | number | BF receive queue capacity |
 | `scan.points_half` | number | Fibonacci scan grid half-count, default 100 |
 | `scan.alt_min_deg` | number | Scan minimum elevation, default 15 |
+| `scan.algorithm` | string | `mvdr_dl` (default, with per-bin CBF fallback) or `cbf` |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
 | `recording.queue_frames` | number | Recording queue capacity |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |

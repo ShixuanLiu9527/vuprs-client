@@ -6,6 +6,7 @@
 #include "core/app_config.h"
 #include "core/parameter_limits.h"
 
+class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
@@ -56,6 +57,7 @@ namespace vuprs
             QSpinBox *beamQueueSpin_ = nullptr;
             QSpinBox *scanPointsSpin_ = nullptr;
             QDoubleSpinBox *scanAltMinSpin_ = nullptr;
+            QComboBox *scanAlgorithmCombo_ = nullptr;
             QDoubleSpinBox *samplingFrequencySpin_ = nullptr;
             QDoubleSpinBox *waveVelocitySpin_ = nullptr;
             QDoubleSpinBox *lowerFrequencySpin_ = nullptr;

@@ -85,7 +85,7 @@ Commands:
 | `validate_config` | Partial fields | Validate parameters only; do not restart the beamformer |
 | `change_algorithm_parameters` | Partial fields | Modify and restart |
 | `read_algorithm_parameters` | `{}` | Read parameters |
-| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | Enable scanning and push scan frames |
+| `enable_scan` | `{"points":"70","alt_min":"15.0","algorithm":"mvdr_dl"}` | Enable scanning and push scan frames |
 | `disable_scan` | `{}` | Disable scanning |
 | `get_status` | `{}` | Running/connection/inference/scan status, inference tensor length |
 
@@ -93,7 +93,7 @@ All numeric parameters still use JSON strings.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (number of elements, `0` when not ready) and `inference_format` (`"q31"`). The client should query this length before receiving inference data.
 
-The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned.
+The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned. `algorithm` is optional: `"mvdr_dl"` (default, with per-bin CBF fallback) or `"cbf"`.
 
 ### 4.1 Server Limits
 
