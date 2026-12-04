@@ -111,6 +111,8 @@ All floating-point input fields use 0.1 precision and a 0.1 step. Values are sen
 
 The `Other algorithm parameters` button next to `Apply` opens Settings directly on the `Algorithm & scan` tab. The blue `Apply` button on the main screen sends `fs` together with the other algorithm values currently held by the client. The blue `Apply` button at the bottom of the Settings dialog saves all settings and sends the complete algorithm set when any value changed. The server restarts the beamformer after a successful algorithm apply. Scan points and minimum elevation are on the same Settings tab; see Section 10.
 
+Parameter delivery is shown directly on the buttons: after a click the button temporarily reads `Applying...`, and once the server confirms success a `✓` is appended to its text. Editing the corresponding parameter (`fs`, beamforming algorithm or pointing angle) removes the check again until the next successful apply. A rejected or timed-out request leaves no check; the error is written to the log and status bar.
+
 The Settings tab also provides these buttons:
 
 - `Read`: sends `read_algorithm_parameters` and refreshes all algorithm fields, including the main `fs` field.
@@ -171,8 +173,8 @@ Modifying these two values immediately updates the beam-pointing marker on the h
 
 Operations:
 
-- `Enable scan`: sends `enable_scan` with `points` and `alt_min`.
-- `Disable scan`: sends `disable_scan`.
+- `Enable scan`: sends `enable_scan` with `points` and `alt_min`. The button is blue while scanning is off.
+- `Disable scan`: sends `disable_scan`. The button turns blue once scanning is enabled, highlighting the currently available action.
 - Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Hemisphere energy` tab.
 
 Heat map notes:
@@ -190,7 +192,7 @@ Heat map notes:
 ### 6.1 Scan Recording, Playback and CSV
 
 - The display-mode selector above the heat map switches between `Power (dB)` and `Linear (a.u.)`. The server sends power in the form `10*log10(power)`; linear mode computes `10^(dB/10)` only for display.
-- `Start recording` in the `Spatial scan` group records the scan power stream as `task<task ID>_scan<index>.vscn`. Only power is stored, as int32 milli-dB; the linear values are derived for display. The button changes to `Stop recording`; a dialog shows the saved path.
+- `Start recording` in the `Spatial scan` group records the scan power stream as `task<task ID>_scan<index>.vscn`. Only power is stored, as int32 milli-dB; the linear values are derived for display. While recording, the button becomes a blue `Stop recording`; after stopping it shows `Saving...` while the file is finalized on the writer thread, and the saved path is written to the log and status bar.
 - `Open playback...` opens a `.vscn`/`.part` file. The heat map page then shows the scan playback bar with play/pause, frame index, relative time, a frame slider, `Export CSV...` and `Exit playback`. Live scan data continues to be received and recorded but does not replace the playback frame.
 - `Export CSV...` in the scan playback bar exports the **currently displayed scan frame** as exactly three columns: `alt,az,power_db`. This is always power in dB; the display mode does not change the exported values.
 
@@ -263,11 +265,11 @@ A server connection is required before recording. When not connected, clicking `
 ### 8.3 Starting and Stopping
 
 1. Confirm that the recording directory in Settings is correct.
-2. Click `Start recording` under `Apply pointing` in the `Beam control` group. The button changes to `Stop recording`.
+2. Click `Start recording` under `Apply pointing` in the `Beam control` group. The button becomes a blue `Stop recording`.
 3. Recording progress and any writer errors are written to the `Log` card in the `Status` tab.
-4. After clicking `Stop recording`, the client finalizes the file in the background, shows a non-modal progress indicator and keeps the live display responsive. When finished, the saved path is written to the log.
+4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `Status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
 
-Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background and is polled by the UI, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
+Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the writer notifies the UI when the file footer is complete, with the UI timer kept as a fallback, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
 
 Recording stops automatically when the connection is disconnected. A normal program exit also attempts to stop recording and write the file footer.
 
