@@ -25,7 +25,7 @@ When `vuprs_client.exe` is double-clicked directly in File Explorer, the system 
 | `--connect` | Connect automatically after startup. Uses `127.0.0.1` if `--host` is not given, and `18080` if `--port` is not given or invalid |
 | `--playback <file>` | Open the specified `.vbf` or `.part` file after startup and enter BF playback |
 | `--scan-playback <file>` | Open the specified `.vscn` scan recording after startup and enter scan playback |
-| `--tab <index>` | Switch to the specified tab after startup: `0` for BF waveform, `1` for hemisphere energy, `2` for status |
+| `--tab <index>` | Switch to the specified tab after startup: `0` for output waveform, `1` for spatial scan, `2` for system status |
 | `--screenshot <file>` | Wait for a period, save the main window as an image and exit; used for UI automation |
 | `--screenshot-delay <ms>` | Milliseconds to wait before the screenshot, default `1500`, minimum `100` |
 | `-h`, `--help` | Show help |
@@ -43,7 +43,7 @@ Example:
 # Open a recording file for playback
 ./build/vuprs_client.exe --playback recordings/task1234_id1.vbf
 
-# Capture the hemisphere energy tab
+# Capture the spatial scan tab
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
 ```
 
@@ -62,9 +62,9 @@ The `?` help icon in the `Beam control` and `Spatial scan` headers shows the cor
 
 The right side contains tabs:
 
-- `BF waveform`: real-time BF waveform or `.vbf` playback.
-- `Hemisphere energy`: spatial scan heat map and inference result bar chart.
-- `Status`: runtime status and the `Log` card with control commands, responses, connection and error logs.
+- `Output waveform`: real-time BF waveform or `.vbf` playback.
+- `Spatial scan`: spatial scan heat map and inference result bar chart.
+- `System status`: runtime status and the `Log` card with control commands, responses, connection and error logs.
 
 The status bar at the bottom of the window shows transient operation results or error messages.
 
@@ -172,7 +172,7 @@ Operations:
 
 - `Enable scan`: sends `enable_scan` with `points`, `alt_min` and `algorithm`. The button is blue while scanning is off.
 - `Disable scan`: sends `disable_scan`. The button turns blue once scanning is enabled, highlighting the currently available action.
-- Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Hemisphere energy` tab.
+- Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Spatial scan` tab.
 
 Heat map notes:
 
@@ -195,7 +195,7 @@ Heat map notes:
 
 ### 6.2 Inference Result Bar Chart
 
-The `Hemisphere energy` page is split into two columns: scan data on the left and inference data on the right. The inference chart is a horizontal bar chart:
+The `Spatial scan` page is split into two columns: scan data on the left and inference data on the right. The inference chart is a horizontal bar chart:
 
 - One row per tensor element; rows are labeled `#0`, `#1`, ... and bars extend from 0 to 100%.
 - Each frame is min-max normalized by the current tensor and displayed as `0` to `100%`.
@@ -205,7 +205,7 @@ The `Hemisphere energy` page is split into two columns: scan data on the left an
 - The inference frame rate does not exceed 10 Hz.
 - The `Fault ID` status is updated to the argmax index of the most recent inference tensor.
 
-## 7. BF Waveform
+## 7. Output Waveform
 
 ### 7.1 Real-Time Waveform Controls
 
@@ -238,7 +238,7 @@ The upper-left corner of the waveform shows the current sample rate, display win
 
 The default for both live display and `.vbf` playback is `Zero-center adaptive`. Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
 
-The `Received` entry in the `Status` tab shows frames per second and cumulative received bytes.
+The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
 ## 8. Recording
 
@@ -263,10 +263,10 @@ A server connection is required before recording. When not connected, clicking `
 
 1. Confirm that the recording directory in Settings is correct.
 2. Click `Start recording` under `Apply pointing` in the `Beam control` group. The button becomes a blue `Stop recording`.
-3. Recording progress and any writer errors are written to the `Log` card in the `Status` tab.
-4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `Status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
+3. Recording progress and any writer errors are written to the `Log` card in the `System status` tab.
+4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `System status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
 
-Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the writer notifies the UI when the file footer is complete, with the UI timer kept as a fallback, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
+Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the UI polls the writer state on its status timer (about every 500 ms), so receiving and rendering continue while the file is completed and the UI thread never joins the writer during normal saving. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
 
 The recording bit depth is configured in Settings -> `Client` -> `Recording` and applies to the next recording. The default is 16 bit: each record is symmetrically quantized to int16, and the record header stores the original minimum, maximum and quantization scale; the footer stores global min/max/scale. Select 32 bit to store the full Q16.16 int32 samples. Playback and CSV export reconstruct the waveform using the stored scale. See [vbf_format.md](vbf_format.md) for the binary fields.
 
@@ -298,7 +298,7 @@ The file dialog supports `.vbf` and `.part`. When loading:
 - If the file end is incomplete, only complete frames are loaded.
 - There are only BF records and no scan data, so playback only shows the BF waveform.
 
-After loading completes, the client automatically switches to the `BF waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
+After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
 
 ### 9.2 Playback Controls
 
@@ -439,9 +439,9 @@ Configuration file fields:
 
 When loading the configuration, out-of-range values are clamped to the valid range. Deleting `client_config.json` in AppData and restarting regenerates the default configuration.
 
-## 11. Status and Logs
+## 11. System Status and Logs
 
-The `Status` tab contains a runtime status card and a `Log` card.
+The `System status` tab contains a runtime status card and a `Log` card.
 
 The runtime status card shows:
 
@@ -479,8 +479,8 @@ Then start the client:
 
 1. Click `Local Mock`; the client automatically fills in `127.0.0.1:18080` and connects.
 2. Click `Start`.
-3. View the pushed waveform on the `BF waveform` tab.
-4. After clicking `Enable scan`, switch to the `Hemisphere energy` tab.
+3. View the pushed waveform on the `Output waveform` tab.
+4. After clicking `Enable scan`, switch to the `Spatial scan` tab.
 
 You can also connect directly from the command line:
 
@@ -512,10 +512,10 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 ### Connected successfully but there is no waveform
 
 - Click `Start` to start the beamformer.
-- Check the running and inference states in the `Status` group.
-- Check the `Log` card in the `Status` tab for error responses.
+- Check the running and inference states in the `System status` group.
+- Check the `Log` card in the `System status` tab for error responses.
 
-### No data on the hemisphere energy page
+### No data on the spatial scan page
 
 - Click `Enable scan`.
 - Confirm that the server supports scanning and has returned scan frames.

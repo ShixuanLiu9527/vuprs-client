@@ -142,12 +142,6 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                                                         this->logMessage(QStringLiteral("录制错误: ") + error);
                                                                     }, Qt::QueuedConnection);
                                       });
-    this->recorder_->setFinishCallback([this](quint64 runId)
-                                       {
-                                           QMetaObject::invokeMethod(this, [this, runId]()
-                                                                     { this->onRecorderFinished(runId); },
-                                                                     Qt::QueuedConnection);
-                                       });
     this->scanRecorder_ = std::make_shared<ScanRecordingWriter>();
     this->scanRecorder_->setErrorCallback([this](const QString &error)
                                           {
@@ -156,13 +150,6 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                                                             this->logMessage(QStringLiteral("扫描录制错误: ") + error);
                                                                         }, Qt::QueuedConnection);
                                           });
-    this->scanRecorder_->setFinishCallback([this](quint64 runId)
-                                           {
-                                               QMetaObject::invokeMethod(this, [this, runId]()
-                                                                         { this->onScanRecorderFinished(runId); },
-                                                                         Qt::QueuedConnection);
-                                           });
-
     this->buildUi();
     this->updateRecordingUi();
     this->updateScanRecordingUi();
@@ -217,13 +204,11 @@ vuprs::client::MainWindow::~MainWindow()
 {
     if (this->recorder_)
     {
-        this->recorder_->setFinishCallback(nullptr);
         this->recorder_->stop();
         this->recorder_->setErrorCallback(nullptr);
     }
     if (this->scanRecorder_)
     {
-        this->scanRecorder_->setFinishCallback(nullptr);
         this->scanRecorder_->stop();
         this->scanRecorder_->setErrorCallback(nullptr);
     }
@@ -299,7 +284,9 @@ void vuprs::client::MainWindow::buildUi()
     auto *beam_form = MakeFormLayout();
     beam_panel->contentLayout()->addLayout(beam_form);
     this->beamformerCombo_ = new QComboBox;
-    this->beamformerCombo_->addItems({QStringLiteral("dcrcb"), QStringLiteral("mvdr"), QStringLiteral("cbf")});
+    this->beamformerCombo_->addItem(QStringLiteral("DCRCB"), QStringLiteral("dcrcb"));
+    this->beamformerCombo_->addItem(QStringLiteral("MVDR"), QStringLiteral("mvdr"));
+    this->beamformerCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
     this->beamformerCombo_->setMinimumWidth(92);
     this->beamformerCombo_->setMaximumWidth(110);
     this->applyBeamformerButton_ = MakeButton(QStringLiteral("应用算法"));
@@ -352,7 +339,8 @@ void vuprs::client::MainWindow::buildUi()
     const auto update_beamformer_tooltip = [this](const QString &name)
     {
         this->beamformerCombo_->setToolTip(
-            QStringLiteral("当前波束算法: %1. 可选 dcrcb, mvdr, cbf.").arg(name));
+            QStringLiteral("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF.")
+                .arg(name, this->beamformerCombo_->currentData().toString()));
     };
     connect(this->beamformerCombo_, &QComboBox::currentTextChanged,
             this, update_beamformer_tooltip);
@@ -564,7 +552,7 @@ void vuprs::client::MainWindow::buildUi()
     this->waveformWidget_->setYMode(WaveformWidget::YMode::ZeroCenterAdaptive);
     wave_plot_layout->addWidget(this->waveformWidget_);
     wave_layout->addWidget(wave_plot_card, 1);
-    this->tabs_->addTab(wave_page, QStringLiteral("BF 波形"));
+    this->tabs_->addTab(wave_page, QStringLiteral("输出波形"));
 
     auto *heat_page = new QWidget;
     heat_page->setObjectName(QStringLiteral("tabPage"));
@@ -619,6 +607,8 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *inference_scroll = new QScrollArea;
     inference_scroll->setWidgetResizable(true);
+    inference_scroll->setFrameShape(QFrame::NoFrame);
+    inference_scroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
     inference_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     inference_scroll->setWidget(this->inferenceBarWidget_);
     auto *inference_panel = new QWidget;
@@ -648,15 +638,15 @@ void vuprs::client::MainWindow::buildUi()
     content_splitter->addWidget(hemisphere_card);
     content_splitter->addWidget(inference_card);
     content_splitter->setStretchFactor(0, 3);
-    content_splitter->setStretchFactor(1, 2);
-    content_splitter->setSizes({620, 380});
+    content_splitter->setStretchFactor(1, 1);
+    content_splitter->setSizes({750, 250});
     heat_layout->addWidget(content_splitter, 1);
 
     auto *heat_hint = MakeHint(QStringLiteral(
         "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
         "右侧为推理 tensor 的 0-100% 横向柱状图."));
     heat_layout->addWidget(heat_hint);
-    this->tabs_->addTab(heat_page, QStringLiteral("半球能量"));
+    this->tabs_->addTab(heat_page, QStringLiteral("空间扫描"));
 
     auto *status_page = new QWidget;
     status_page->setObjectName(QStringLiteral("tabPage"));
@@ -700,7 +690,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *log_panel = new PanelCard(QStringLiteral("日志"));
     log_panel->contentLayout()->addWidget(this->logView_, 1);
     status_page_layout->addWidget(log_panel, 1);
-    this->tabs_->addTab(status_page, QStringLiteral("状态"));
+    this->tabs_->addTab(status_page, QStringLiteral("系统状态"));
 
     auto *splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(8);
@@ -1144,7 +1134,7 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         this->beamformerName_ = params.value(QStringLiteral("beamformer")).toString();
         if (!this->beamformerName_.isEmpty())
         {
-            const int index = this->beamformerCombo_->findText(this->beamformerName_);
+            const int index = this->beamformerCombo_->findData(this->beamformerName_);
             if (index >= 0)
                 this->beamformerCombo_->setCurrentIndex(index);
         }
@@ -1378,7 +1368,7 @@ void vuprs::client::MainWindow::onApplyBeamformer()
 {
     if (!this->serverReady())
         return;
-    this->pendingBeamformer_ = this->beamformerCombo_->currentText();
+    this->pendingBeamformer_ = this->beamformerCombo_->currentData().toString();
     this->applyBeamformerPending_ = true;
     this->updateApplyFeedback();
     QJsonObject params;
@@ -1505,9 +1495,7 @@ void vuprs::client::MainWindow::onRecordClicked()
     this->lastRecordingPath_.clear();
     this->recordingUi_ = true;
     this->recordingFinalizing_ = false;
-    this->recordingFinalizeRunId_ = 0;
     this->recordingFinalizeFrames_ = 0;
-    this->recordingRunId_ = this->recorder_->runId();
     this->recordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
     this->logMessage(QStringLiteral("开始录制 BF 波形: %1(task%2, id%3, %4 bit)")
                          .arg(path, this->taskId_)
@@ -2910,7 +2898,7 @@ void vuprs::client::MainWindow::updateApplyFeedback()
         SameValue(current.covarianceAverage, this->appliedAlgorithmValues_.covarianceAverage);
     const bool beamformer_applied =
         this->appliedBeamformerValid_ && !this->applyBeamformerPending_ &&
-        this->beamformerCombo_->currentText() == this->appliedBeamformer_;
+        this->beamformerCombo_->currentData().toString() == this->appliedBeamformer_;
     const bool redirect_applied =
         this->appliedRedirectValid_ && !this->applyRedirectPending_ &&
         SameValue(this->altSpin_->value(), this->appliedAltDeg_) &&
@@ -3002,20 +2990,6 @@ void vuprs::client::MainWindow::updateSaveStatusUi()
     }
 }
 
-void vuprs::client::MainWindow::onRecorderFinished(quint64 runId)
-{
-    if (!this->recordingFinalizing_ || runId != this->recordingFinalizeRunId_)
-        return;
-    this->maybeFinishRecording();
-}
-
-void vuprs::client::MainWindow::onScanRecorderFinished(quint64 runId)
-{
-    if (!this->scanRecordingFinalizing_ || runId != this->scanRecordingFinalizeRunId_)
-        return;
-    this->maybeFinishScanRecording();
-}
-
 void vuprs::client::MainWindow::stopRecording(const QString &reason, bool notify)
 {
     if (this->recordingFinalizing_)
@@ -3027,7 +3001,6 @@ void vuprs::client::MainWindow::stopRecording(const QString &reason, bool notify
         return;
 
     const QString path = this->currentRecordingPath_;
-    this->recordingFinalizeRunId_ = this->recordingRunId_;
     this->recorder_->requestStop();
     this->recordingFinalizeFrames_ = this->recorder_->finalizeFrames();
     this->recordingFinalizing_ = true;
@@ -3049,14 +3022,12 @@ void vuprs::client::MainWindow::maybeFinishRecording()
         if (this->recorder_->isRunning())
             return;
 
-        this->recorder_->wait();
         const QString error = this->recorder_->lastError();
         const QString path = this->recordingFinalizePath_;
         const bool notify = this->recordingFinalizeNotify_;
         this->recordingFinalizing_ = false;
         this->recordingFinalizeNotify_ = false;
         this->recordingFinalizePath_.clear();
-        this->recordingFinalizeRunId_ = 0;
         this->recordingFinalizeFrames_ = 0;
 
         this->logMessage(QStringLiteral("录制保存完成: 帧=%1, 数据=%2 MB, 丢弃=%3")
@@ -3091,7 +3062,6 @@ void vuprs::client::MainWindow::maybeFinishRecording()
 
     if (this->recordingUi_ && !this->recorder_->isActive())
     {
-        this->recorder_->wait();
         const QString error = this->recorder_->lastError();
         if (error.isEmpty())
             this->lastRecordingPath_ = this->currentRecordingPath_;
@@ -3154,9 +3124,7 @@ void vuprs::client::MainWindow::onScanRecordClicked()
     this->scanLastRecordingPath_.clear();
     this->scanRecordingUi_ = true;
     this->scanRecordingFinalizing_ = false;
-    this->scanRecordingFinalizeRunId_ = 0;
     this->scanRecordingFinalizeFrames_ = 0;
-    this->scanRecordingRunId_ = this->scanRecorder_->runId();
     this->scanRecordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
     this->logMessage(QStringLiteral("开始录制扫描功率: %1(task%2, scan%3)")
                          .arg(path, this->taskId_)
@@ -3208,7 +3176,6 @@ void vuprs::client::MainWindow::stopScanRecording(const QString &reason, bool no
     if (!this->scanRecordingUi_ && !this->scanRecorder_->isActive())
         return;
     const QString path = this->scanCurrentRecordingPath_;
-    this->scanRecordingFinalizeRunId_ = this->scanRecordingRunId_;
     this->scanRecorder_->requestStop();
     this->scanRecordingFinalizeFrames_ = this->scanRecorder_->finalizeFrames();
     this->scanRecordingFinalizing_ = true;
@@ -3230,14 +3197,12 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
         if (this->scanRecorder_->isRunning())
             return;
 
-        this->scanRecorder_->wait();
         const QString error = this->scanRecorder_->lastError();
         const QString path = this->scanRecordingFinalizePath_;
         const bool notify = this->scanRecordingFinalizeNotify_;
         this->scanRecordingFinalizing_ = false;
         this->scanRecordingFinalizeNotify_ = false;
         this->scanRecordingFinalizePath_.clear();
-        this->scanRecordingFinalizeRunId_ = 0;
         this->scanRecordingFinalizeFrames_ = 0;
 
         this->logMessage(QStringLiteral("扫描录制保存完成: 帧=%1, 数据=%2 KB, 丢弃=%3")
@@ -3272,7 +3237,6 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
 
     if (this->scanRecordingUi_ && !this->scanRecorder_->isActive())
     {
-        this->scanRecorder_->wait();
         const QString error = this->scanRecorder_->lastError();
         if (error.isEmpty())
             this->scanLastRecordingPath_ = this->scanCurrentRecordingPath_;
@@ -3356,7 +3320,7 @@ QJsonObject vuprs::client::MainWindow::recordingMetadata(int index) const
     metadata["start_utc"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     metadata["task_id"] = this->taskId_;
     metadata["recording_index"] = index;
-    metadata["beamformer"] = this->beamformerCombo_->currentText();
+    metadata["beamformer"] = this->beamformerCombo_->currentData().toString();
     metadata["target_alt_deg"] = this->altSpin_->value();
     metadata["target_az_deg"] = this->azSpin_->value();
     metadata["algorithm"] = this->algorithmParameters(this->algorithmValues_);

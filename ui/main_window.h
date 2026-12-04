@@ -125,8 +125,6 @@ namespace vuprs
             void updateApplyFeedback();
             void updateSaveStatusUi();
             void updateStatusLabels();
-            void onRecorderFinished(quint64 runId);
-            void onScanRecorderFinished(quint64 runId);
             void sendCommand(const QString &cmd, const QJsonObject &params = QJsonObject());
             double currentSampleRateHz() const;
             QJsonObject algorithmParameters(const AlgorithmValues &values) const;
@@ -222,8 +220,6 @@ namespace vuprs
             bool recordingUi_ = false;
             bool recordingFinalizing_ = false;
             bool recordingFinalizeNotify_ = false;
-            quint64 recordingRunId_ = 0;
-            quint64 recordingFinalizeRunId_ = 0;
             quint64 recordingFinalizeFrames_ = 0;
             bool deviceRunning_ = false;
             bool inferenceReady_ = false;
@@ -239,8 +235,6 @@ namespace vuprs
             bool scanRecordingUi_ = false;
             bool scanRecordingFinalizing_ = false;
             bool scanRecordingFinalizeNotify_ = false;
-            quint64 scanRecordingRunId_ = 0;
-            quint64 scanRecordingFinalizeRunId_ = 0;
             quint64 scanRecordingFinalizeFrames_ = 0;
             QString scanRecordingFinalizePath_;
             int nextScanRecordingIndex_ = 1;

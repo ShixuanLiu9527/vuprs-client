@@ -23,7 +23,7 @@ vuprs::client::InferenceBarWidget::InferenceBarWidget(QWidget *parent)
     : QWidget(parent)
 {
     this->setMouseTracking(true);
-    this->setMinimumWidth(300);
+    this->setMinimumWidth(160);
     this->setMinimumHeight(160);
     this->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::MinimumExpanding);
 }
@@ -62,18 +62,18 @@ void vuprs::client::InferenceBarWidget::clear()
 QSize vuprs::client::InferenceBarWidget::sizeHint() const
 {
     const int count = std::max(1, static_cast<int>(this->frame_.values.size()));
-    return QSize(360, 80 + count * kRowHeight);
+    return QSize(220, 80 + count * kRowHeight);
 }
 
 QSize vuprs::client::InferenceBarWidget::minimumSizeHint() const
 {
     const int count = std::max(1, static_cast<int>(this->frame_.values.size()));
-    return QSize(300, 80 + count * kRowHeight);
+    return QSize(160, 80 + count * kRowHeight);
 }
 
 QRect vuprs::client::InferenceBarWidget::plotRect() const
 {
-    return QRect(64, 62, std::max(60, this->width() - 126), std::max(50, this->height() - 96));
+    return QRect(44, 62, std::max(48, this->width() - 100), std::max(50, this->height() - 96));
 }
 
 int vuprs::client::InferenceBarWidget::barIndexAt(int y) const
@@ -96,7 +96,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     QPainterPath background_path;
-    background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -8.5, -0.5), 10, 10);
     painter.fillPath(background_path, kBackground);
     painter.setRenderHint(QPainter::Antialiasing, false);
     const QRect plot = this->plotRect();
@@ -109,7 +109,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
     QString subtitle;
     if (this->hasFrame_)
     {
-        subtitle = QStringLiteral("N=%1  seq=%2  argmax=#%3  0-100% (min-max)")
+        subtitle = QStringLiteral("N=%1  seq=%2  #%3")
                        .arg(this->frame_.values.size())
                        .arg(this->frame_.sequence)
                        .arg(this->argMax_);
@@ -126,15 +126,16 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
     }
     painter.drawText(QRect(16, 26, this->width() - 32, 18), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
 
-    for (int i = 0; i <= 4; ++i)
+    const int steps = plot.width() >= 150 ? 4 : 2;
+    for (int i = 0; i <= steps; ++i)
     {
-        const int x = plot.left() + plot.width() * i / 4;
+        const int x = plot.left() + plot.width() * i / steps;
         painter.setPen(QPen(kGrid, 1));
         painter.drawLine(x, plot.top(), x, plot.bottom());
         painter.setPen(kAxis);
         painter.drawText(QRect(x - 20, plot.bottom() + 4, 40, 16),
                          Qt::AlignHCenter | Qt::AlignTop,
-                         QStringLiteral("%1%").arg(i * 25));
+                         QStringLiteral("%1%").arg(i * 100 / steps));
     }
 
     if (!this->hasFrame_ || this->percentages_.isEmpty())
@@ -171,7 +172,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
         }
         if (show_value)
         {
-            painter.drawText(QRect(bar.right() + 4, bar_top - 2, 44,
+            painter.drawText(QRect(bar.right() + 3, bar_top - 2, 34,
                                    static_cast<int>(bar_height) + 4),
                              Qt::AlignLeft | Qt::AlignVCenter,
                              QStringLiteral("%1%").arg(percent, 0, 'f', 0));

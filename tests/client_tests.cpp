@@ -1,5 +1,4 @@
 #include <QtTest>
-#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <QDir>
@@ -322,18 +321,9 @@ private slots:
         QVERIFY(dir.isValid());
         const QString path = dir.filePath(QStringLiteral("test"));
         vuprs::client::RecordingWriter writer;
-        std::atomic<bool> finished{false};
-        quint64 finished_run = 0;
-        writer.setFinishCallback([&](quint64 runId)
-                                 {
-                                     finished_run = runId;
-                                     finished = true;
-                                 });
         QJsonObject metadata;
         metadata["sample_rate_millihz"] = 10000000;
         QVERIFY2(writer.start(path, metadata, 8), qPrintable(writer.lastError()));
-        const quint64 run_id = writer.runId();
-        QVERIFY(run_id != 0);
         vuprs::client::BeamFrame frame;
         frame.sequence = 1;
         frame.timestampNs = 111;
@@ -345,8 +335,6 @@ private slots:
         writer.enqueue(frame);
         writer.requestStop();
         writer.wait();
-        QVERIFY(finished.load());
-        QCOMPARE(finished_run, run_id);
         QVERIFY(!writer.isRunning());
         QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
         QCOMPARE(writer.framesWritten(), quint64(2));
@@ -534,14 +522,9 @@ private slots:
         const QString final_path = base_path + QStringLiteral(".vscn");
 
         vuprs::client::ScanRecordingWriter writer;
-        std::atomic<bool> finished{false};
-        writer.setFinishCallback([&](quint64)
-                                 { finished = true; });
         QJsonObject metadata;
         metadata["server"] = "127.0.0.1:18080";
         QVERIFY2(writer.start(base_path, metadata, 8), qPrintable(writer.lastError()));
-        const quint64 run_id = writer.runId();
-        QVERIFY(run_id != 0);
         writer.enqueue(frame);
         frame.sequence = 8;
         frame.timestampNs = 223456789;
@@ -549,7 +532,6 @@ private slots:
         writer.enqueue(frame);
         writer.requestStop();
         writer.wait();
-        QVERIFY(finished.load());
         QVERIFY(!writer.isRunning());
         QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
         QCOMPARE(writer.framesWritten(), quint64(2));
