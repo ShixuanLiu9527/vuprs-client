@@ -20,6 +20,7 @@
     },
     "scan": {
         "points_half": 100,
-        "alt_min_deg": 15.0
+        "alt_min_deg": 15.0,
+        "algorithm": "mvdr_dl"
     }
 }

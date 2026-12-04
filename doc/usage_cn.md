@@ -176,14 +176,14 @@ df = 195.3125 Hz
 
 操作:
 
-- `开启扫描`: 发送 `enable_scan`, 参数为 `points` 和 `alt_min`. 扫描关闭时该按钮显示为蓝色.
+- `开启扫描`: 发送 `enable_scan`, 参数为 `points`, `alt_min` 和 `algorithm`. 扫描关闭时该按钮显示为蓝色.
 - `关闭扫描`: 发送 `disable_scan`. 扫描开启后该按钮显示为蓝色, 提示当前可执行的操作.
 - 开启后服务端持续推送扫描帧, 客户端在 `半球能量` 标签页绘制热力图.
 
 热力图说明:
 
 - 圆心附近为天顶, 外圈为低俯仰角. 上方为北 `N`, 右侧为东 `E`, 下方为南 `S`, 左侧为西 `W`.
-- 稀疏的斐波那契采样点会先插值到 1 度规则网格再显示. 扫描点数和最低俯仰角在 设置 -> `算法与扫描` 中修改; 默认值分别为 100 和 15 度.
+- 稀疏的斐波那契采样点会先插值到 1 度规则网格再显示. 扫描算法, 扫描点数和最低俯仰角在 设置 -> `算法与扫描` 中修改; 默认值分别为 MVDR-DL, 100 和 15 度. 修改后重新开启扫描生效.
 - 颜色由服务端给出的最小/最大功率归一化到 `uint16`, 客户端按 `min_power_mdb` 和 `max_power_mdb` 还原 dB 值.
 - 鼠标悬停显示最近的 `alt`, `az` 和 dB 值.
 - 图中标记最大能量点和当前波束指向.
@@ -431,6 +431,7 @@ CSV 每个采样一行, 体积通常远大于原 `.vbf` 文件.
 | `waveform.queue_frames` | number | BF 接收队列容量 |
 | `scan.points_half` | number | 斐波那契扫描网格半点数, 默认 100 |
 | `scan.alt_min_deg` | number | 扫描最低俯仰角, 默认 15 |
+| `scan.algorithm` | string | `mvdr_dl` (默认, 逐频点 CBF 回退) 或 `cbf` |
 | `recording.directory` | string | 录制目录, 相对路径按 `文档` 目录解析 |
 | `recording.queue_frames` | number | 录制队列容量 |
 | `heatmap.resolution` | number | 热力图插值分辨率, 默认 256, 范围 64 到 1024 |

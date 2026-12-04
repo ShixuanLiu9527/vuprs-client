@@ -26,6 +26,7 @@ namespace vuprs
             int heatmapResolution = 256;
             int scanPointsHalf = 100;
             double scanAltMinDeg = 15.0;
+            QString scanAlgorithm = QStringLiteral("mvdr_dl");
         };
 
         /** Basic host validation for user-supplied addresses. */

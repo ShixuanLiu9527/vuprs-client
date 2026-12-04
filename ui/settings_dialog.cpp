@@ -1,6 +1,7 @@
 #include "ui/settings_dialog.h"
 
 #include <algorithm>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -224,17 +225,25 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     auto *scan_panel = new PanelCard(QStringLiteral("空间扫描"));
     auto *scan_form = MakeFormLayout();
     scan_panel->contentLayout()->addLayout(scan_form);
+    this->scanAlgorithmCombo_ = new QComboBox;
+    this->scanAlgorithmCombo_->addItem(QStringLiteral("MVDR-DL"), QStringLiteral("mvdr_dl"));
+    this->scanAlgorithmCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
+    const int algorithm_index = this->scanAlgorithmCombo_->findData(this->config_.scanAlgorithm);
+    this->scanAlgorithmCombo_->setCurrentIndex(algorithm_index >= 0 ? algorithm_index : 0);
     this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
     this->scanAltMinSpin_ = MakeDoubleSpin(
         10.1, 90.0, this->config_.scanAltMinDeg, QStringLiteral(" °"));
+    scan_form->addRow(QStringLiteral("扫描算法"), this->scanAlgorithmCombo_);
     scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
     scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
+    SetFieldToolTip(scan_form, this->scanAlgorithmCombo_,
+                    QStringLiteral("MVDR-DL 使用对角加载协方差; CBF 为常规波束形成."));
     SetFieldToolTip(scan_form, this->scanPointsSpin_,
                     QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
     SetFieldToolTip(scan_form, this->scanAltMinSpin_,
                     QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
     auto *scan_note = MakeHint(
-        QStringLiteral("默认 100 / 15 度. 重新开启扫描后生效."));
+        QStringLiteral("默认 MVDR-DL / 100 / 15 度. 重新开启扫描后生效."));
     scan_form->addRow(scan_note);
     algorithm_layout->addWidget(scan_panel);
     algorithm_layout->addStretch(1);
@@ -356,6 +365,7 @@ void vuprs::client::SettingsDialog::accept()
     this->config_.beamQueueFrames = this->beamQueueSpin_->value();
     this->config_.scanPointsHalf = this->scanPointsSpin_->value();
     this->config_.scanAltMinDeg = this->scanAltMinSpin_->value();
+    this->config_.scanAlgorithm = this->scanAlgorithmCombo_->currentData().toString();
     this->config_.recordingDirectory = directory;
     this->config_.recordingQueueFrames = this->recordingQueueSpin_->value();
 

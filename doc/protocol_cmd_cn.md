@@ -85,7 +85,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 | `validate_config` | 部分字段 | 只检查参数, 不重启波束形成器 |
 | `change_algorithm_parameters` | 部分字段 | 修改并重启 |
 | `read_algorithm_parameters` | `{}` | 读取参数 |
-| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | 开启扫描并推送扫描帧 |
+| `enable_scan` | `{"points":"70","alt_min":"15.0","algorithm":"mvdr_dl"}` | 开启扫描并推送扫描帧 |
 | `disable_scan` | `{}` | 关闭扫描 |
 | `get_status` | `{}` | 运行/连接/推理/扫描状态, 推理 tensor 长度 |
 
@@ -93,7 +93,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 
 `ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
 
-`enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法.
+`enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法. `algorithm` 可选: `"mvdr_dl"` (默认, 逐频点 CBF 回退) 或 `"cbf"`.
 
 ### 4.1 服务端限制
 
