@@ -23,10 +23,11 @@ namespace vuprs
             int beamQueueFrames = 256;
             QString recordingDirectory = QStringLiteral("recordings");
             int recordingQueueFrames = 512;
+            int recordingBitDepth = 16;
             int heatmapResolution = 256;
             int scanPointsHalf = 100;
             double scanAltMinDeg = 15.0;
-            QString scanAlgorithm = QStringLiteral("mvdr_dl");
+            QString scanAlgorithm = QStringLiteral("cbf");
         };
 
         /** Basic host validation for user-supplied addresses. */

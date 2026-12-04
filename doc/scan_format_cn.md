@@ -1,6 +1,6 @@
 # VUPRS 扫描录制文件 `.vscn`
 
-空间扫描**功率数据**的自描述二进制录制文件. 所有整数均为 little-endian.
+空间扫描**功率数据**的自描述二进制录制文件. 所有整数均为 little-endian. 可直接使用的 Python 和 MATLAB 读取示例见 [read_recordings_cn.md](read_recordings_cn.md).
 
 ## 文件命名
 
@@ -18,7 +18,7 @@ uint32 header_json_bytes
 header_json                UTF-8 JSON
 ```
 
-`header_json` 通常包含 `format: "VUPRS-SCAN"`, `sample_format: "int32_millidb"`, `task_id`, `recording_index`, `server`, `start_utc`, `points_half` 和 `alt_min_deg`.
+`header_json` 通常包含 `format: "VUPRS-SCAN"`, `sample_format: "int32_millidb"`, `task_id`, `recording_index`, `server`, `start_utc`, `points_half`, `alt_min_deg` 和 `scan_algorithm`.
 
 ## 扫描记录 (可重复)
 

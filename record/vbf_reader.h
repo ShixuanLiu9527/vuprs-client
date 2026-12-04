@@ -18,6 +18,11 @@ namespace vuprs
             quint64 payloadBytes = 0;
             bool hasFooter = false;
             bool truncated = false;
+            int bitsPerSample = 32;
+            bool hasQuantizationStats = false;
+            qint32 minSample = 0;
+            qint32 maxSample = 0;
+            double quantizationScale = 0.0;
         };
 
         /**
@@ -46,6 +51,8 @@ namespace vuprs
             void close();
 
             bool isOpen() const { return this->open_; }
+            quint16 version() const { return this->version_; }
+            int bitsPerSample() const { return this->bitsPerSample_; }
             const QJsonObject &metadata() const { return this->metadata_; }
             const QString &path() const { return this->path_; }
             qint64 fileSize() const { return this->fileSize_; }
@@ -59,6 +66,8 @@ namespace vuprs
             QJsonObject metadata_;
             QString path_;
             qint64 fileSize_ = 0;
+            quint16 version_ = VBF_FILE_VERSION;
+            int bitsPerSample_ = 32;
             bool open_ = false;
             bool ended_ = false;
             VbfStatistics statistics_;

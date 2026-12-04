@@ -1,6 +1,6 @@
 # VUPRS Scan Recording `.vscn`
 
-Self-describing binary recording of spatial-scan **power** data. All integers are little-endian.
+Self-describing binary recording of spatial-scan **power** data. All integers are little-endian. For ready-to-run Python and MATLAB readers, see [read_recordings.md](read_recordings.md).
 
 ## File Naming
 
@@ -18,7 +18,7 @@ uint32 header_json_bytes
 header_json                UTF-8 JSON
 ```
 
-Typical `header_json` fields include `format: "VUPRS-SCAN"`, `sample_format: "int32_millidb"`, `task_id`, `recording_index`, `server`, `start_utc`, `points_half` and `alt_min_deg`.
+Typical `header_json` fields include `format: "VUPRS-SCAN"`, `sample_format: "int32_millidb"`, `task_id`, `recording_index`, `server`, `start_utc`, `points_half`, `alt_min_deg` and `scan_algorithm`.
 
 ## Scan Record (repeated)
 

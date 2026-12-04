@@ -93,7 +93,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 
 `ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
 
-`enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法. `algorithm` 可选: `"mvdr_dl"` (默认, 逐频点 CBF 回退) 或 `"cbf"`.
+`enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法. `algorithm` 可选: `"mvdr_dl"` (服务端默认, 逐频点 CBF 回退) 或 `"cbf"`. 客户端默认使用 `"cbf"`, 并始终显式发送该字段. `get_status` 通过 `scan_algorithm` 返回当前值.
 
 ### 4.1 服务端限制
 

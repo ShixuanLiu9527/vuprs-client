@@ -34,7 +34,8 @@ namespace vuprs
             void setErrorCallback(ErrorCallback callback);
             void setFinishCallback(FinishCallback callback);
 
-            bool start(const QString &path, const QJsonObject &metadata, int queueFrames = 512);
+            bool start(const QString &path, const QJsonObject &metadata,
+                       int queueFrames = 512, int bitsPerSample = 16);
             void enqueue(const BeamFrame &frame);
             void stop();
 
@@ -55,7 +56,8 @@ namespace vuprs
             quint64 runId() const;
 
         private:
-            void loop(const QString &partPath, const QString &finalPath, QJsonObject metadata, quint64 runId);
+            void loop(const QString &partPath, const QString &finalPath,
+                      QJsonObject metadata, quint64 runId, int bitsPerSample);
             void setError(const QString &error);
 
             mutable std::mutex mutex_;

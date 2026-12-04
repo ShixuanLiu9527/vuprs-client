@@ -1,5 +1,9 @@
 #include "record/vbf_reader.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
 #include <QJsonDocument>
 #include <QJsonParseError>
 
@@ -24,6 +28,14 @@ namespace
         quint64 value = 0;
         for (int i = 0; i < 8; i++)
             value |= static_cast<quint64>(static_cast<quint8>(bytes.at(offset + i))) << (8 * i);
+        return value;
+    }
+
+    float GetF32(const QByteArray &bytes, int offset)
+    {
+        const quint32 bits = GetU32(bytes, offset);
+        float value = 0.0f;
+        std::memcpy(&value, &bits, sizeof(value));
         return value;
     }
 }
@@ -59,7 +71,7 @@ bool vuprs::client::VbfReader::open(const QString &path, QString *error)
         return fail(QStringLiteral("不是 VUPRS .vbf 文件"));
 
     const quint16 version = GetU16(prefix, 8);
-    if (version != 1)
+    if (version != VBF_FILE_VERSION)
         return fail(QStringLiteral("不支持的 .vbf 版本: %1").arg(version));
 
     const quint32 json_bytes = GetU32(prefix, 12);
@@ -76,9 +88,33 @@ bool vuprs::client::VbfReader::open(const QString &path, QString *error)
         return fail(QStringLiteral("元数据 JSON 无效: %1").arg(parse_error.errorString()));
 
     this->metadata_ = document.object();
+    this->version_ = version;
+    int bits = 0;
+    const QJsonValue bits_value = this->metadata_.value(QStringLiteral("bits_per_sample"));
+    if (bits_value.isDouble())
+    {
+        bits = bits_value.toInt();
+    }
+    else if (bits_value.isString())
+    {
+        bool bits_ok = false;
+        bits = bits_value.toString().toInt(&bits_ok);
+        if (!bits_ok)
+            bits = 0;
+    }
+    if (bits == 0)
+    {
+        const QString format =
+            this->metadata_.value(QStringLiteral("sample_format")).toString();
+        bits = format.startsWith(QStringLiteral("int16")) ? 16 : 32;
+    }
+    if (bits != 16 && bits != 32)
+        return fail(QStringLiteral("不支持的采样位宽: %1").arg(bits));
+    this->bitsPerSample_ = bits;
     this->path_ = path;
     this->fileSize_ = this->file_.size();
     this->statistics_ = VbfStatistics();
+    this->statistics_.bitsPerSample = this->bitsPerSample_;
     this->open_ = true;
     this->ended_ = false;
     if (error != nullptr)
@@ -92,6 +128,8 @@ void vuprs::client::VbfReader::close()
     this->metadata_ = QJsonObject();
     this->path_.clear();
     this->fileSize_ = 0;
+    this->version_ = VBF_FILE_VERSION;
+    this->bitsPerSample_ = 32;
     this->open_ = false;
     this->ended_ = false;
     this->statistics_ = VbfStatistics();
@@ -144,7 +182,12 @@ vuprs::client::VbfReader::Result vuprs::client::VbfReader::next(BeamFrame *frame
             this->statistics_.truncated = true;
             return Result::End;
         }
+        const QByteArray footer = type_bytes + rest;
         this->statistics_.hasFooter = true;
+        this->statistics_.hasQuantizationStats = true;
+        this->statistics_.minSample = static_cast<qint32>(GetU32(footer, 32));
+        this->statistics_.maxSample = static_cast<qint32>(GetU32(footer, 36));
+        this->statistics_.quantizationScale = static_cast<double>(GetF32(footer, 40));
         return Result::End;
     }
 
@@ -160,8 +203,9 @@ vuprs::client::VbfReader::Result vuprs::client::VbfReader::next(BeamFrame *frame
 
     const quint32 sample_count = GetU32(header, 4);
     const quint64 payload_bytes = GetU32(header, 12);
+    const int bytes_per_sample = this->bitsPerSample_ / 8;
     if (sample_count > 16u * 1024u * 1024u ||
-        payload_bytes != static_cast<quint64>(sample_count) * sizeof(qint32))
+        payload_bytes != static_cast<quint64>(sample_count) * bytes_per_sample)
     {
         return fail(QStringLiteral("BF 记录长度无效(偏移 %1)")
                         .arg(this->file_.pos() - VBF_RECORD_HEADER_SIZE));
@@ -180,10 +224,28 @@ vuprs::client::VbfReader::Result vuprs::client::VbfReader::next(BeamFrame *frame
         frame->inferenceValid = (static_cast<quint8>(header.at(1)) & 0x01u) != 0;
         frame->arrivalMs = static_cast<qint64>(GetU64(header, 40));
         frame->samples.resize(static_cast<int>(sample_count));
-        for (quint32 i = 0; i < sample_count; ++i)
+        if (this->bitsPerSample_ == 16)
         {
-            frame->samples[static_cast<int>(i)] =
-                static_cast<qint32>(GetU32(payload, static_cast<int>(i) * 4));
+            const double scale = static_cast<double>(GetF32(header, 56));
+            for (quint32 i = 0; i < sample_count; ++i)
+            {
+                const qint16 quantized = static_cast<qint16>(
+                    GetU16(payload, static_cast<int>(i) * 2));
+                qint64 raw = 0;
+                if (scale > 0.0)
+                    raw = std::llround(static_cast<double>(quantized) * scale);
+                raw = std::max<qint64>(std::numeric_limits<qint32>::min(),
+                                       std::min<qint64>(std::numeric_limits<qint32>::max(), raw));
+                frame->samples[static_cast<int>(i)] = static_cast<qint32>(raw);
+            }
+        }
+        else
+        {
+            for (quint32 i = 0; i < sample_count; ++i)
+            {
+                frame->samples[static_cast<int>(i)] =
+                    static_cast<qint32>(GetU32(payload, static_cast<int>(i) * 4));
+            }
         }
     }
 
