@@ -149,7 +149,7 @@ vuprs::client::VbfReader::Result vuprs::client::VbfReader::next(BeamFrame *frame
     }
 
     if (type != VBF_RECORD_BF)
-        return fail(QStringLiteral("未知记录类型 %1（偏移 %2）")
+        return fail(QStringLiteral("未知记录类型 %1(偏移 %2)")
                         .arg(type)
                         .arg(this->file_.pos() - 1));
 
@@ -163,7 +163,7 @@ vuprs::client::VbfReader::Result vuprs::client::VbfReader::next(BeamFrame *frame
     if (sample_count > 16u * 1024u * 1024u ||
         payload_bytes != static_cast<quint64>(sample_count) * sizeof(qint32))
     {
-        return fail(QStringLiteral("BF 记录长度无效（偏移 %1）")
+        return fail(QStringLiteral("BF 记录长度无效(偏移 %1)")
                         .arg(this->file_.pos() - VBF_RECORD_HEADER_SIZE));
     }
 

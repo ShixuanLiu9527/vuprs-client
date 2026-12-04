@@ -1,6 +1,6 @@
 # VUPRS Client
 
-**Vehicle Underbody Positioning and Recognition System · Client**
+**Vehicle Underbody Positioning and Recognition System - Client**
 
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
@@ -11,7 +11,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 ## 功能
 
 - **单 TCP 连接** - JSON 控制命令, 服务端主动推送 BF / 扫描 / 推理二进制帧.
-- **直连与联调** - 直连板卡地址/端口可在 `设置` 中修改并保存到 `client_config.json` (默认 `192.168.50.10:8080`); 无板卡时可用 `vuprs_mock_server` 联调.
+- **板卡与联调** - 连接板卡地址/端口可在 `设置` 中修改并保存到 `client_config.json` (默认 `192.168.50.10:8080`); 无板卡时可用 `vuprs_mock_server` 联调.
 - **波束控制** - 参数读取与修改, 波束算法切换, 指向调整, 启动, 停止与复位.
 - **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样, 科学计数法纵轴和自适应/固定/零中心显示模式.
 - **空间扫描** - 左侧为 1 度插值半球热力图, 右侧为横向推理柱状图; 支持功率(dB)与线性(a.u.)显示模式.
@@ -22,9 +22,9 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 <div align="center">
   <img src="./images/real_scan.png" alt="VUPRS 上位机空间扫描热力图" style="width:44%; height:auto;" />
-  <img src="./images/real_bf.png" alt="VUPRS 上位机 BF 波形时间段选择" style="width:44%; height:auto;" />
+  <img src="./images/real_bf.png" alt="VUPRS 上位机 BF 波形回放" style="width:44%; height:auto;" />
   <br/>
-  <em>VUPRS 上位机: 左侧为空间扫描热力图, 右侧为 BF 波形时间段选择</em>
+  <em>VUPRS 上位机: 左侧为空间扫描热力图, 右侧为 BF 波形回放</em>
 </div>
 
 

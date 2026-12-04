@@ -1,6 +1,6 @@
 # VUPRS Client
 
-**Vehicle Underbody Positioning and Recognition System · Client**
+**Vehicle Underbody Positioning and Recognition System - Client**
 
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
@@ -11,7 +11,7 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 ## Features
 
 - **Single TCP link** - JSON control commands plus binary BF / scan / inference frames pushed by the server.
-- **Direct link & mock** - direct-board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
+- **Board link & mock** - board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
 - **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout, per-pixel min/max downsampling, scientific Y labels and adaptive/fixed/zero-centered Y modes.
 - **Spatial scan** - interpolated 1 degree hemisphere heat map on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
@@ -22,9 +22,9 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 
 <div align="center">
   <img src="doc/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
-  <img src="doc/images/real_bf.png" alt="VUPRS client BF waveform with time-range selection" style="width:44%; height:auto;" />
+  <img src="doc/images/real_bf.png" alt="VUPRS client BF waveform playback" style="width:44%; height:auto;" />
   <br/>
-  <em>VUPRS client: spatial scan heat map (left) and BF waveform with time-range selection (right)</em>
+  <em>VUPRS client: spatial scan heat map (left) and BF waveform playback (right)</em>
 </div>
 
 

@@ -88,7 +88,7 @@ namespace vuprs
             QPoint cursorPos_;
             qint64 viewStart_ = 0;
             qint64 viewSpan_ = 0;
-            YMode yMode_ = YMode::Adaptive;
+            YMode yMode_ = YMode::ZeroCenterAdaptive;
             double yFixedMin_ = -1.0;
             double yFixedMax_ = 1.0;
             double yZeroRange_ = 1.0;

@@ -5,6 +5,7 @@
 #include <QPixmap>
 #include <QTimer>
 #include "ui/main_window.h"
+#include "ui/theme.h"
 
 int main(int argc, char *argv[])
 {
@@ -13,6 +14,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setStyle(QStringLiteral("Fusion"));
+    app.setStyleSheet(vuprs::client::appStyleSheet());
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("VUPRS 上位机"));

@@ -47,17 +47,15 @@ Example:
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
 ```
 
-Note: when `--connect` is passed on the command line without `--host`, the mock address `127.0.0.1:18080` is used. The `Direct board connection` button uses the board host/port saved in Settings (default `192.168.50.10:8080`).
+Note: when `--connect` is passed on the command line without `--host`, the mock address `127.0.0.1:18080` is used. The `Connect board` button uses the board host/port saved in Settings (default `192.168.50.10:8080`).
 
 ## 2. Interface Layout
 
 The left side is the operation area. From top to bottom:
 
-- `Connect`: direct board, Local Mock, disconnect, and connection status.
-- `Algorithm parameters`: sample rate, speed of sound, passband, snapshot window, covariance averaging, Read/Check/Apply buttons, and constraint hints.
-- `Beam control`: beamforming algorithm, start/stop/reset, and pointing angles.
-- `Spatial scan`: enable/disable scan, scan recording, playback and CSV export.
-- `Recording`: recording directory, start/stop recording, and playback entry.
+- `Connect`: connect board, Local Mock, disconnect, and connection status.
+- `Beam control`: beamforming algorithm, apply algorithm, start/stop/reset, pointing angles, apply pointing, and BF recording.
+- `Spatial scan`: enable/disable scan, scan recording, and scan playback.
 - `Status`: running, inference, fault ID, receive rate, queue and dropped frames.
 
 The right side contains tabs:
@@ -75,20 +73,20 @@ The default connection mode is a direct DHCP connection:
 - The board `eth0` is fixed at `192.168.50.10/24` and runs a dnsmasq DHCP service.
 - Keep the Windows Ethernet adapter set to `Obtain an IP address automatically`; after plugging in the cable it should receive `192.168.50.100-200`.
 - The board does not issue a default gateway or DNS server to the PC, so Wi-Fi is unaffected.
-- The direct-board default is `192.168.50.10:8080`; it can be changed in Settings.
+- The board default is `192.168.50.10:8080`; it can be changed in Settings.
 
 Operations:
 
 1. Confirm that the Windows Ethernet adapter uses automatic DHCP. You can use `ipconfig /all` to check whether the DHCP server is `192.168.50.10`.
-2. Start the client. The direct-board address and port are stored in `client_config.json` and edited through Settings; the default is `192.168.50.10:8080`.
-3. Click `Direct board connection` or `Local Mock` to connect.
-4. After a successful connection, `Direct board connection` and `Local Mock` are disabled and `Disconnect` is enabled. The client automatically sends:
+2. Start the client. The board address and port are stored in `client_config.json` and edited through Settings; the default is `192.168.50.10:8080`.
+3. Click `Connect board` or `Local Mock` to connect.
+4. After a successful connection, `Connect board` and `Local Mock` are disabled and `Disconnect` is enabled. The client automatically sends:
    - `ack`: read the protocol version, server version and capabilities.
-   - `read_algorithm_parameters`: read the current algorithm parameters and fill them into the UI.
+   - `read_algorithm_parameters`: read the current algorithm parameters and fill them into Settings.
    - `get_status`: read the running, inference and scan states and the current beamforming algorithm.
 5. Click `Disconnect` to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
-If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, update the direct-board address/port in Settings. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
+If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, update the board address/port in Settings. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
 
 The `Local Mock` button connects to `127.0.0.1:18080` immediately. This is suitable for debugging without a board.
 
@@ -96,22 +94,27 @@ The server maintains only one client connection at a time. A new connection repl
 
 ## 4. Algorithm Parameters
 
-| UI field | Unit | Default | Range | Description |
+All algorithm parameters are on the `Algorithm & scan` tab of the Settings dialog (`Ctrl+,`). The main screen has no algorithm parameter module.
+
+| Field | Unit | Default | Range | Description |
 | :--- | :--- | ---: | ---: | :--- |
 | `Sampling rate fs` | Hz | 10000 | Server-limited, default 10 to 120000 | Beamformer sample rate |
-| `Speed of sound` | m/s | 346 | 1 to server upper limit, default 100000 | Used for beamforming and spatial scanning |
-| `Passband lower limit` | Hz | 500 | Server-limited, default 10 to 60000 | Band-pass filter lower limit |
-| `Passband upper limit` | Hz | 3000 | Server-limited, default 10 to 60000 | Band-pass filter upper limit |
+| `Speed of sound` | m/s | 346 | 1 to 100000 | Used for beamforming and spatial scanning |
+| `Passband lower limit` | Hz | 500 | 0.1 to 60000 | Band-pass filter lower limit |
+| `Passband upper limit` | Hz | 3000 | 0.1 to 60000 | Band-pass filter upper limit |
 | `Snapshot window` | Equivalent snapshots | 200 | 1 to 1000000 | Covariance estimation window |
-| `Covariance averaging` | None | 0.8 | 0 to 0.999 | Covariance matrix averaging coefficient |
+| `Covariance averaging` | None | 0.8 | 0 to 0.9 | Covariance matrix averaging coefficient |
 
-After a successful connection, the client reads the server capabilities from `limits` in `ack` and automatically adjusts the `fs`, frequency and speed-of-sound ranges. If `ack` does not provide limits, the built-in defaults are used.
+All floating-point input fields use 0.1 precision and a 0.1 step. Values are sent to the server with 6 decimal places.
 
-Operations:
+The blue `Apply` button at the bottom of the dialog saves all settings. If the client is connected and any algorithm value changed, it also sends `change_algorithm_parameters` and the server restarts the beamformer. If only non-algorithm settings changed, no algorithm command is sent. Scan points and minimum elevation are on the same tab; see Section 10.
 
-- `Read`: sends `read_algorithm_parameters` and refreshes the UI with the values returned by the server. If a server value is outside the current UI range, the client expands the display range and logs it rather than silently clamping.
-- `Check`: sends `validate_config`, asking the server only to validate the parameters without restarting the beamformer.
-- `Apply`: sends `change_algorithm_parameters`; the server restarts the beamformer. The button is highlighted when the UI values differ from the last applied parameters, and the hint below the fields explains that changes require this action.
+The tab also provides these buttons:
+
+- `Read`: sends `read_algorithm_parameters` and refreshes all algorithm fields from the server.
+- `Check`: sends `validate_config` with the current fields, asking the server only to validate the parameters without restarting the beamformer. The result is shown below the buttons and written to the protocol log.
+
+After a successful connection, the client reads the server capabilities from `limits` in `ack` and adjusts the parameter ranges when Settings is opened. If `ack` does not provide limits, the built-in defaults are used.
 
 `Check` returns the frequency resolution, the number of FFT bins in the passband, the inference frame length and warnings. For example, at 100 kHz with a 512-point FFT:
 
@@ -120,7 +123,7 @@ df = 195.3125 Hz
 passband 500..3000 Hz covers about 13 bins
 ```
 
-The client performs basic validation before sending:
+The client performs basic validation before applying:
 
 - `fs` is within the server limits.
 - `Server minimum frequency <= passband lower limit < passband upper limit < fs/2`.
@@ -129,20 +132,7 @@ The client performs basic validation before sending:
 
 If validation fails or the server rejects the request, the client logs an error; after a failed parameter application, it automatically re-reads the server parameters to avoid a persistent mismatch between the UI and the server state.
 
-### 4.1 Parameter Constraints and Derived Metrics
-
-Below the algorithm parameters, the derived values corresponding to the current parameters are displayed:
-
-- `df`: frequency resolution, equal to `fs / fft_points`.
-- `Passband about N bins`: number of FFT bins covered by the passband. Fewer than 16 is shown as "low"; fewer than 8 is shown as "too low" and highlighted in red.
-- `Snapshot about N s`: approximate time of the snapshot window converted at the current fs and FFT size.
-- `Data block N ms`: duration of each BF data block, equal to `dma_buffer_points / fs`.
-- `Receive queue about N s`, `Recording queue about N s`: time that the queue can buffer at the current block duration.
-- `Server: fs ..., FFT ..., FIR ..., DMA ...`: summary of server capabilities.
-
-When the DMA buffer is smaller than one inference frame, this area indicates that inference will not start. These hints are only used to judge whether the parameters are reasonable and do not block applying them; the final decision is made by server validation.
-
-After modifying `fs` and applying it, the client rebuilds the waveform buffer according to the new sample rate and resets the waveform view. All numeric parameters are sent as decimal strings with 6 decimal places, as required by the server protocol.
+After applying a new `fs`, the client rebuilds the waveform buffer according to the new sample rate and resets the waveform view. All numeric parameters are sent as decimal strings with 6 decimal places, as required by the server protocol.
 
 ## 5. Beam Control
 
@@ -166,10 +156,14 @@ After a command is executed, the client sends `get_status` again to refresh the 
 
 ### 5.3 Pointing
 
-- `Pointing alt`: elevation angle, range `-90` to `90` degrees; `90` means zenith.
-- `Pointing az`: azimuth angle, range `-180` to `180` degrees.
+- `Pointing alt`: elevation angle, range `-90` to `90` degrees in 0.1 degree steps; `90` means zenith.
+- `Pointing az`: azimuth angle, range `-180` to `180` degrees in 0.1 degree steps.
 
 Modifying these two values immediately updates the beam-pointing marker on the hemisphere heat map, but does not send anything. Only after clicking `Apply pointing` is `redirect` sent.
+
+### 5.4 BF Recording
+
+`Start recording` below `Apply pointing` records the BF stream to `.vbf`. A server connection is required. `Open playback...` next to it opens a `.vbf`/`.part` file for playback. The recording directory is configured in Settings -> `Client` -> `Recording`; see Section 8 for file naming and finalization details.
 
 ## 6. Spatial Scan
 
@@ -182,7 +176,7 @@ Operations:
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
-- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are advanced settings and are not shown on the main screen; defaults are 100 and 15 degrees.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are 100 and 15 degrees.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -194,9 +188,9 @@ Heat map notes:
 ### 6.1 Scan Recording, Playback and CSV
 
 - The display-mode selector above the heat map switches between `Power (dB)` and `Linear (a.u.)`. The server sends power in the form `10*log10(power)`; linear mode computes `10^(dB/10)` only for display.
-- `Record scan` in the `Spatial scan` group records the scan power stream as `task<task ID>_scan<index>.vscn`. Only power is stored, as int32 milli-dB; the linear values are derived for display. Stop with `Stop scan recording`; a dialog shows the saved path.
-- `Playback...` opens a `.vscn`/`.part` file. The heat map page then shows the scan playback bar with play/pause, frame index, relative time, a frame slider and `Exit playback`. Live scan data continues to be received and recorded but does not replace the playback frame.
-- `Export CSV...` exports the **currently displayed scan frame** as exactly three columns: `alt,az,power_db`. This is always power in dB; the display mode does not change the exported values.
+- `Start recording` in the `Spatial scan` group records the scan power stream as `task<task ID>_scan<index>.vscn`. Only power is stored, as int32 milli-dB; the linear values are derived for display. The button changes to `Stop recording`; a dialog shows the saved path.
+- `Open playback...` opens a `.vscn`/`.part` file. The heat map page then shows the scan playback bar with play/pause, frame index, relative time, a frame slider, `Export CSV...` and `Exit playback`. Live scan data continues to be received and recorded but does not replace the playback frame.
+- `Export CSV...` in the scan playback bar exports the **currently displayed scan frame** as exactly three columns: `alt,az,power_db`. This is always power in dB; the display mode does not change the exported values.
 
 ### 6.2 Inference Result Bar Chart
 
@@ -241,7 +235,7 @@ The upper-left corner of the waveform shows the current sample rate, display win
 - `Zero-center fixed`: keeps the zero line centered with a fixed `+/-a` range.
 - `Zero-center adaptive`: keeps the zero line centered while following the largest absolute amplitude.
 
-Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
+The default for both live display and `.vbf` playback is `Zero-center adaptive`. Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
 
 The `Received` entry in the status group on the left shows frames per second, current queue depth, dropped-frame count and cumulative received bytes.
 
@@ -251,8 +245,9 @@ A server connection is required before recording. When not connected, clicking `
 
 ### 8.1 Recording Directory
 
-- Enter the path directly in `Recording directory`, or click `Choose directory...`.
-- The selection is written to the configuration immediately and takes effect for this session.
+- The directory is configured in Settings -> `Client` -> `Recording`, not on the main screen.
+- Enter the path directly or click `Choose directory...`, then click the blue `Apply` button to save it to `client_config.json`.
+- Subsequent BF/scan recordings and the BF/scan playback file dialogs use this directory. You can change it in Settings at any time.
 - Relative paths are resolved against the current user's `Documents` folder.
 - The default value in the configuration template is `recordings`, usually resolved to `Documents/recordings`. If the configuration has no recording directory, the client falls back to `Documents/VUPRS/recordings`.
 
@@ -265,9 +260,9 @@ A server connection is required before recording. When not connected, clicking `
 
 ### 8.3 Starting and Stopping
 
-1. Confirm that `Recording directory` is correct.
-2. Click `Start recording`. The button changes to `Stop recording`, and the directory input and selection button are disabled.
-3. During recording, the left side shows the task ID, number of written frames, data volume and dropped frames.
+1. Confirm that the recording directory in Settings is correct.
+2. Click `Start recording` under `Apply pointing` in the `Beam control` group. The button changes to `Stop recording`, and the status line below shows the task ID and recording progress.
+3. During recording, the status line shows the number of written frames, data volume and dropped frames.
 4. After clicking `Stop recording`, the client finalizes the file in the background, shows a non-modal progress indicator and keeps the live display responsive. When finished, it shows the full saved path.
 
 Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background and is polled by the UI, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
@@ -287,8 +282,10 @@ Only BF waveforms are recorded in `.vbf`. Spatial scan power is stored separatel
 Playback can be opened through the following entry points:
 
 - Menu `File -> Open playback...`, shortcut `Ctrl+O`.
-- `Playback...` in the `Recording` group on the left.
+- `Open playback...` next to `Start recording` in the `Beam control` group.
 - Command line `--playback <file>`.
+
+The file dialog starts in the recording directory configured in Settings.
 
 The file dialog supports `.vbf` and `.part`. When loading:
 
@@ -380,21 +377,32 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. Click `OK` to save and apply, or `Cancel` to discard the changes.
+Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings and closes the dialog; `Cancel` discards the changes. The dialog has two tabs:
 
-| Group | Field | Default | Range | Takes effect |
-| :--- | :--- | ---: | ---: | :--- |
-| Server | Direct board address | `192.168.50.10` | Valid host/IP | After saving, used by `Direct board connection` |
-| Server | Direct board port | 8080 | 1 to 65535 | After saving, used by `Direct board connection` |
-| Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
-| Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
-| Waveform | History length | 60 s | 5 to 300 s | After saving |
-| Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After saving |
-| Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
-| Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
-| Scan | Minimum elevation | 15 degrees | greater than 10 and at most 90 | Next `Enable scan` |
-| Recording | Recording directory | `recordings` | Non-empty | After saving |
-| Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
+- `Client`: server address and timeouts, waveform, and recording.
+- `Algorithm & scan`: algorithm parameters and scan parameters.
+
+| Tab | Group | Field | Default | Range | Takes effect |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| Client | Server | Board address | `192.168.50.10` | Valid host/IP | After `Apply`, used by `Connect board` |
+| Client | Server | Board port | 8080 | 1 to 65535 | After `Apply`, used by `Connect board` |
+| Client | Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
+| Client | Server | Command timeout | 5000 ms | 500 to 30000 ms | Next startup |
+| Client | Waveform | History length | 60 s | 5 to 300 s | After `Apply` |
+| Client | Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After `Apply` |
+| Client | Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
+| Client | Recording | Recording directory | `recordings` | Non-empty | After `Apply`, used by recordings and playback dialogs |
+| Client | Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
+| Algorithm & scan | Algorithm | Sampling rate fs | 10000 Hz | Server-limited, default 10 to 120000 | On `Apply` |
+| Algorithm & scan | Algorithm | Speed of sound | 346 m/s | 1 to 100000 | On `Apply` |
+| Algorithm & scan | Algorithm | Passband lower limit | 500 Hz | 0.1 to 60000, less than the upper limit | On `Apply` |
+| Algorithm & scan | Algorithm | Passband upper limit | 3000 Hz | 0.1 to 60000, greater than the lower limit | On `Apply` |
+| Algorithm & scan | Algorithm | Snapshot window | 200 | 1 to 1000000 | On `Apply` |
+| Algorithm & scan | Algorithm | Covariance averaging | 0.8 | 0 to 0.9 | On `Apply` |
+| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
+| Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next `Enable scan` |
+
+Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting. Clicking `Apply` sends them to the server only when the client is connected and the values changed; unchanged values do not restart the beamformer.
 
 Configuration file location:
 
@@ -409,15 +417,15 @@ Configuration file fields:
 | Key | Type | Description |
 | :--- | :--- | :--- |
 | `config_version` | number | Currently 1 |
-| `server.host` | string | Direct-board address used by the Direct board connection button |
-| `server.port` | number | Direct-board port used by the Direct board connection button |
+| `server.host` | string | Board address used by the Connect board button |
+| `server.port` | number | Board port used by the Connect board button |
 | `server.connect_timeout_ms` | number | Connection timeout, milliseconds |
 | `server.command_timeout_ms` | number | Command timeout, milliseconds |
 | `waveform.history_seconds` | number | Waveform history length, seconds |
 | `waveform.default_window_seconds` | number | Default display window, seconds |
 | `waveform.queue_frames` | number | BF receive queue capacity |
-| `scan.points_half` | number | Hidden Fibonacci scan grid half-count, default 100 |
-| `scan.alt_min_deg` | number | Hidden scan minimum elevation, default 15 |
+| `scan.points_half` | number | Fibonacci scan grid half-count, default 100 |
+| `scan.alt_min_deg` | number | Scan minimum elevation, default 15 |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
 | `recording.queue_frames` | number | Recording queue capacity |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |
@@ -487,7 +495,7 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 - Confirm that the board's `vuprs-server.service` or `run_server.sh` is running.
 - The Windows Ethernet adapter must use automatic DHCP; use `ipconfig /all` to check whether it obtained `192.168.50.100-200` and whether the DHCP server is `192.168.50.10`.
 - Use `Test-NetConnection 192.168.50.10 -Port 8080` to check TCP port 8080.
-- Confirm the direct-board address and port in Settings; update them if the board IP or port has changed.
+- Confirm the board address and port in Settings; update them if the board IP or port has changed.
 - Confirm that the Windows firewall allows the port.
 - Without a board, start `vuprs_mock_server` first, then click `Local Mock`.
 

@@ -419,7 +419,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     if (!this->hasFrame_)
     {
         painter.setPen(kAxis);
-        painter.drawText(circle, Qt::AlignCenter, QStringLiteral("等待空间扫描数据…"));
+        painter.drawText(circle, Qt::AlignCenter, QStringLiteral("等待空间扫描数据..."));
         this->drawOverlay(painter);
         return;
     }
@@ -440,7 +440,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     {
         painter.setPen(kWarning);
         painter.drawText(QRect(circle.left(), circle.bottom() + 10, circle.width(), 22), Qt::AlignCenter,
-                         QStringLiteral("扫描网格与数据点数不一致，已停止绘制"));
+                         QStringLiteral("扫描网格与数据点数不一致,已停止绘制"));
     }
 
     painter.setBrush(Qt::NoBrush);

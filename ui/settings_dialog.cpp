@@ -6,22 +6,54 @@
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QVBoxLayout>
+#include "ui/panel_card.h"
 
 namespace
 {
+    QFormLayout *MakeFormLayout()
+    {
+        auto *form = new QFormLayout;
+        form->setContentsMargins(0, 0, 0, 0);
+        form->setHorizontalSpacing(10);
+        form->setVerticalSpacing(8);
+        return form;
+    }
+
+    QLabel *MakeHint(const QString &text)
+    {
+        auto *label = new QLabel(text);
+        label->setWordWrap(true);
+        label->setProperty("role", "hint");
+        return label;
+    }
+
     QSpinBox *MakeSpin(int minimum, int maximum, int value, const QString &suffix = QString())
     {
         auto *spin = new QSpinBox;
         spin->setRange(minimum, maximum);
         spin->setValue(value);
+        if (!suffix.isEmpty())
+            spin->setSuffix(suffix);
+        return spin;
+    }
+
+    QDoubleSpinBox *MakeDoubleSpin(double minimum, double maximum, double value,
+                                   const QString &suffix = QString())
+    {
+        auto *spin = new QDoubleSpinBox;
+        spin->setRange(minimum, maximum);
+        spin->setDecimals(1);
+        spin->setValue(value);
+        spin->setSingleStep(0.1);
         if (!suffix.isEmpty())
             spin->setSuffix(suffix);
         return spin;
@@ -35,38 +67,53 @@ namespace
     }
 }
 
-vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config, QWidget *parent)
-    : QDialog(parent), config_(config)
+vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
+                                              const AlgorithmValues &algorithm,
+                                              const ServerLimits &limits,
+                                              QWidget *parent)
+    : QDialog(parent), config_(config), algorithmValues_(algorithm), serverLimits_(limits)
 {
     this->setWindowTitle(QStringLiteral("软件设置"));
+    this->setObjectName(QStringLiteral("settingsDialog"));
     this->setMinimumWidth(520);
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(8);
+    auto *tabs = new QTabWidget;
 
-    auto *server_group = new QGroupBox(QStringLiteral("服务器"));
-    auto *server_form = new QFormLayout(server_group);
+    auto *client_page = new QWidget;
+    client_page->setObjectName(QStringLiteral("settingsPage"));
+    auto *client_layout = new QVBoxLayout(client_page);
+    client_layout->setContentsMargins(10, 10, 10, 10);
+    client_layout->setSpacing(8);
+
+    auto *server_panel = new PanelCard(QStringLiteral("服务器"));
+    auto *server_form = MakeFormLayout();
+    server_panel->contentLayout()->addLayout(server_form);
     this->hostEdit_ = new QLineEdit(this->config_.host);
     this->portSpin_ = MakeSpin(1, 65535, this->config_.port);
     this->connectTimeoutSpin_ = MakeSpin(500, 30000, this->config_.connectTimeoutMs, QStringLiteral(" ms"));
     this->connectTimeoutSpin_->setSingleStep(500);
     this->commandTimeoutSpin_ = MakeSpin(500, 30000, this->config_.commandTimeoutMs, QStringLiteral(" ms"));
     this->commandTimeoutSpin_->setSingleStep(500);
-    server_form->addRow(QStringLiteral("直连板卡地址"), this->hostEdit_);
-    server_form->addRow(QStringLiteral("直连板卡端口"), this->portSpin_);
+    server_form->addRow(QStringLiteral("板卡地址"), this->hostEdit_);
+    server_form->addRow(QStringLiteral("板卡端口"), this->portSpin_);
     server_form->addRow(QStringLiteral("连接超时"), this->connectTimeoutSpin_);
     server_form->addRow(QStringLiteral("命令超时"), this->commandTimeoutSpin_);
     SetFieldToolTip(server_form, this->hostEdit_,
-                    QStringLiteral("直连板卡按钮使用的板卡 IP 或主机名; 保存到 client_config.json."));
+                    QStringLiteral("连接板卡按钮使用的板卡 IP 或主机名. 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->portSpin_,
-                    QStringLiteral("直连板卡按钮使用的板卡 TCP 端口; 保存到 client_config.json."));
+                    QStringLiteral("连接板卡按钮使用的板卡 TCP 端口. 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->connectTimeoutSpin_,
-                    QStringLiteral("TCP 连接超时时间，下次连接时生效。"));
+                    QStringLiteral("TCP 连接超时时间, 下次连接时生效."));
     SetFieldToolTip(server_form, this->commandTimeoutSpin_,
-                    QStringLiteral("单条控制命令等待响应的超时时间，下次启动后生效。"));
-    layout->addWidget(server_group);
+                    QStringLiteral("单条控制命令等待响应的超时时间, 下次启动后生效."));
+    client_layout->addWidget(server_panel);
 
-    auto *waveform_group = new QGroupBox(QStringLiteral("波形"));
-    auto *waveform_form = new QFormLayout(waveform_group);
+    auto *waveform_panel = new PanelCard(QStringLiteral("波形"));
+    auto *waveform_form = MakeFormLayout();
+    waveform_panel->contentLayout()->addLayout(waveform_form);
     this->historySpin_ = MakeSpin(5, 300, this->config_.historySeconds, QStringLiteral(" s"));
     this->defaultWindowSpin_ = MakeSpin(1, 120, this->config_.defaultWindowSeconds, QStringLiteral(" s"));
     this->beamQueueSpin_ = MakeSpin(32, 4096, this->config_.beamQueueFrames);
@@ -74,37 +121,18 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config, QWidget *
     waveform_form->addRow(QStringLiteral("默认窗口"), this->defaultWindowSpin_);
     waveform_form->addRow(QStringLiteral("接收队列帧数"), this->beamQueueSpin_);
     SetFieldToolTip(waveform_form, this->historySpin_,
-                    QStringLiteral("实时波形环形缓存保留的历史时长，单位秒。修改后会重建缓存。"));
+                    QStringLiteral("实时波形环形缓存保留的历史时长, 单位秒. 修改后会重建缓存."));
     SetFieldToolTip(waveform_form, this->defaultWindowSpin_,
-                    QStringLiteral("波形默认显示时间窗长度，不能超过历史长度。"));
+                    QStringLiteral("波形默认显示时间窗长度, 不能超过历史长度."));
     SetFieldToolTip(waveform_form, this->beamQueueSpin_,
-                    QStringLiteral("网络接收与 UI 之间的 BF 帧队列容量，下次启动后生效。"));
-    auto *waveform_note = new QLabel(QStringLiteral("接收队列帧数在下次启动后生效。"));
-    waveform_note->setWordWrap(true);
+                    QStringLiteral("网络接收与 UI 之间的 BF 帧队列容量, 下次启动后生效."));
+    auto *waveform_note = MakeHint(QStringLiteral("接收队列帧数在下次启动后生效."));
     waveform_form->addRow(waveform_note);
-    layout->addWidget(waveform_group);
+    client_layout->addWidget(waveform_panel);
 
-    auto *scan_group = new QGroupBox(QStringLiteral("空间扫描"));
-    auto *scan_form = new QFormLayout(scan_group);
-    this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
-    this->scanAltMinSpin_ = new QDoubleSpinBox;
-    this->scanAltMinSpin_->setRange(10.01, 90.0);
-    this->scanAltMinSpin_->setDecimals(2);
-    this->scanAltMinSpin_->setSuffix(QStringLiteral(" °"));
-    this->scanAltMinSpin_->setValue(this->config_.scanAltMinDeg);
-    scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
-    scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
-    SetFieldToolTip(scan_form, this->scanPointsSpin_,
-                    QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
-    SetFieldToolTip(scan_form, this->scanAltMinSpin_,
-                    QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
-    auto *scan_note = new QLabel(QStringLiteral("默认 100 / 15 度. 普通使用无需修改."));
-    scan_note->setWordWrap(true);
-    scan_form->addRow(scan_note);
-    layout->addWidget(scan_group);
-
-    auto *recording_group = new QGroupBox(QStringLiteral("录制"));
-    auto *recording_form = new QFormLayout(recording_group);
+    auto *recording_panel = new PanelCard(QStringLiteral("录制"));
+    auto *recording_form = MakeFormLayout();
+    recording_panel->contentLayout()->addLayout(recording_form);
     auto *directory_layout = new QHBoxLayout;
     this->recordingDirectoryEdit_ = new QLineEdit(this->config_.recordingDirectory);
     auto *browse_button = new QPushButton(QStringLiteral("选择目录..."));
@@ -112,24 +140,115 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config, QWidget *
     directory_layout->addWidget(browse_button);
     this->recordingQueueSpin_ = MakeSpin(32, 8192, this->config_.recordingQueueFrames);
     this->recordingDirectoryEdit_->setToolTip(
-        QStringLiteral("录制文件保存目录。每次录制会在此新建 task<任务ID>_id<序号>.vbf。"));
+        QStringLiteral("录制文件保存目录. 每次录制会在此新建 task<任务ID>_id<序号>.vbf."));
     recording_form->addRow(QStringLiteral("录制目录"), directory_layout);
     recording_form->addRow(QStringLiteral("录制队列帧数"), this->recordingQueueSpin_);
     SetFieldToolTip(recording_form, this->recordingQueueSpin_,
-                    QStringLiteral("录制线程队列容量，下一次录制开始时生效。"));
-    auto *recording_note = new QLabel(QStringLiteral("录制队列帧数在下一次录制开始时生效。"));
-    recording_note->setWordWrap(true);
+                    QStringLiteral("录制线程队列容量, 下一次录制开始时生效."));
+    auto *recording_note = MakeHint(QStringLiteral("录制队列帧数在下一次录制开始时生效."));
     recording_form->addRow(recording_note);
-    layout->addWidget(recording_group);
+    client_layout->addWidget(recording_panel);
 
-    auto *general_note = new QLabel(
-        QStringLiteral("命令超时在下次启动后生效；其他设置在保存后立即应用。"));
-    general_note->setWordWrap(true);
-    layout->addWidget(general_note);
+    auto *general_note = MakeHint(
+        QStringLiteral("命令超时在下次启动后生效. 其他设置在保存后立即应用."));
+    client_layout->addWidget(general_note);
+    client_layout->addStretch(1);
+    tabs->addTab(client_page, QStringLiteral("客户端"));
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *algorithm_page = new QWidget;
+    algorithm_page->setObjectName(QStringLiteral("settingsPage"));
+    auto *algorithm_layout = new QVBoxLayout(algorithm_page);
+    algorithm_layout->setContentsMargins(10, 10, 10, 10);
+    algorithm_layout->setSpacing(8);
+
+    auto *algorithm_panel = new PanelCard(QStringLiteral("算法参数"));
+    auto *algorithm_form = MakeFormLayout();
+    algorithm_panel->contentLayout()->addLayout(algorithm_form);
+    const double fs_min = std::min(std::max(0.001, this->serverLimits_.minSamplingFrequencyHz),
+                                   this->algorithmValues_.samplingFrequency);
+    const double fs_max = std::max(std::max(fs_min, this->serverLimits_.maxSamplingFrequencyHz),
+                                   this->algorithmValues_.samplingFrequency);
+    const double frequency_max = std::max(this->serverLimits_.maxFrequencyHz,
+                                          std::max(this->algorithmValues_.upperFrequency, fs_max / 2.0));
+    const double velocity_max = std::max(this->serverLimits_.maxWaveVelocity,
+                                         this->algorithmValues_.waveVelocity);
+    this->samplingFrequencySpin_ = MakeDoubleSpin(
+        fs_min, fs_max, this->algorithmValues_.samplingFrequency, QStringLiteral(" Hz"));
+    this->waveVelocitySpin_ = MakeDoubleSpin(
+        1.0, std::max(1.0, velocity_max), this->algorithmValues_.waveVelocity,
+        QStringLiteral(" m/s"));
+    this->lowerFrequencySpin_ = MakeDoubleSpin(
+        0.1, std::max(0.1, frequency_max), this->algorithmValues_.lowerFrequency,
+        QStringLiteral(" Hz"));
+    this->upperFrequencySpin_ = MakeDoubleSpin(
+        0.1, std::max(0.1, frequency_max), this->algorithmValues_.upperFrequency,
+        QStringLiteral(" Hz"));
+    this->snapshotWindowSpin_ = MakeDoubleSpin(
+        1.0, 1000000.0, this->algorithmValues_.snapshotWindow);
+    this->covarianceIndexSpin_ = MakeDoubleSpin(
+        0.0, 0.9, this->algorithmValues_.covarianceAverage);
+    algorithm_form->addRow(QStringLiteral("采样率 fs"), this->samplingFrequencySpin_);
+    algorithm_form->addRow(QStringLiteral("声速"), this->waveVelocitySpin_);
+    algorithm_form->addRow(QStringLiteral("通带下限"), this->lowerFrequencySpin_);
+    algorithm_form->addRow(QStringLiteral("通带上限"), this->upperFrequencySpin_);
+    algorithm_form->addRow(QStringLiteral("快照窗口"), this->snapshotWindowSpin_);
+    algorithm_form->addRow(QStringLiteral("协方差平均"), this->covarianceIndexSpin_);
+    SetFieldToolTip(algorithm_form, this->samplingFrequencySpin_,
+                    QStringLiteral("波束形成器采样率, 单位 Hz. 范围由服务端能力决定; "
+                                   "通带上限必须低于 fs/2."));
+    SetFieldToolTip(algorithm_form, this->waveVelocitySpin_,
+                    QStringLiteral("介质声速, 单位 m/s. 用于波束形成和空间扫描."));
+    SetFieldToolTip(algorithm_form, this->lowerFrequencySpin_,
+                    QStringLiteral("带通滤波下限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
+    SetFieldToolTip(algorithm_form, this->upperFrequencySpin_,
+                    QStringLiteral("带通滤波上限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
+    SetFieldToolTip(algorithm_form, this->snapshotWindowSpin_,
+                    QStringLiteral("快照窗口大小, 用于协方差估计."));
+    SetFieldToolTip(algorithm_form, this->covarianceIndexSpin_,
+                    QStringLiteral("协方差矩阵平均系数, 范围 [0, 1)."));
+    auto *algorithm_buttons = new QHBoxLayout;
+    auto *read_button = new QPushButton(QStringLiteral("读取"));
+    auto *check_button = new QPushButton(QStringLiteral("检查"));
+    read_button->setToolTip(QStringLiteral("读取服务端当前算法参数并刷新本页."));
+    check_button->setToolTip(QStringLiteral("请求服务端检查当前参数, 不重启波束形成器."));
+    algorithm_buttons->addWidget(read_button);
+    algorithm_buttons->addWidget(check_button);
+    algorithm_buttons->addStretch(1);
+    algorithm_form->addRow(algorithm_buttons);
+    this->algorithmStatusLabel_ = MakeHint(
+        QStringLiteral("读取/检查 会立即请求服务器. 修改后点击底部 应用 保存并下发参数."));
+    algorithm_form->addRow(this->algorithmStatusLabel_);
+    algorithm_layout->addWidget(algorithm_panel);
+
+    auto *scan_panel = new PanelCard(QStringLiteral("空间扫描"));
+    auto *scan_form = MakeFormLayout();
+    scan_panel->contentLayout()->addLayout(scan_form);
+    this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
+    this->scanAltMinSpin_ = MakeDoubleSpin(
+        10.1, 90.0, this->config_.scanAltMinDeg, QStringLiteral(" °"));
+    scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
+    scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
+    SetFieldToolTip(scan_form, this->scanPointsSpin_,
+                    QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
+    SetFieldToolTip(scan_form, this->scanAltMinSpin_,
+                    QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
+    auto *scan_note = MakeHint(
+        QStringLiteral("默认 100 / 15 度. 重新开启扫描后生效."));
+    scan_form->addRow(scan_note);
+    algorithm_layout->addWidget(scan_panel);
+    algorithm_layout->addStretch(1);
+    tabs->addTab(algorithm_page, QStringLiteral("算法与扫描"));
+
+    layout->addWidget(tabs, 1);
+
+    auto *buttons = new QDialogButtonBox;
+    auto *apply_button = buttons->addButton(QStringLiteral("应用"), QDialogButtonBox::AcceptRole);
+    apply_button->setProperty("accent", true);
+    buttons->addButton(QStringLiteral("取消"), QDialogButtonBox::RejectRole);
     layout->addWidget(buttons);
 
+    connect(read_button, &QPushButton::clicked, this, &SettingsDialog::readAlgorithmRequested);
+    connect(check_button, &QPushButton::clicked, this, &SettingsDialog::checkAlgorithmRequested);
     connect(this->historySpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int history)
             {
                 this->defaultWindowSpin_->setMaximum(std::max(1, std::min(120, history)));
@@ -150,6 +269,45 @@ void vuprs::client::SettingsDialog::browseRecordingDirectory()
         this->recordingDirectoryEdit_->setText(directory);
 }
 
+vuprs::client::AlgorithmValues vuprs::client::SettingsDialog::currentAlgorithmValues() const
+{
+    AlgorithmValues values;
+    values.samplingFrequency = this->samplingFrequencySpin_->value();
+    values.waveVelocity = this->waveVelocitySpin_->value();
+    values.lowerFrequency = this->lowerFrequencySpin_->value();
+    values.upperFrequency = this->upperFrequencySpin_->value();
+    values.snapshotWindow = this->snapshotWindowSpin_->value();
+    values.covarianceAverage = this->covarianceIndexSpin_->value();
+    return values;
+}
+
+void vuprs::client::SettingsDialog::setAlgorithmValues(const AlgorithmValues &values)
+{
+    const auto set_value = [](QDoubleSpinBox *spin, double value)
+    {
+        if (value < spin->minimum())
+            spin->setMinimum(value);
+        if (value > spin->maximum())
+            spin->setMaximum(value);
+        const QSignalBlocker blocker(spin);
+        spin->setValue(value);
+    };
+
+    set_value(this->samplingFrequencySpin_, values.samplingFrequency);
+    set_value(this->waveVelocitySpin_, values.waveVelocity);
+    set_value(this->lowerFrequencySpin_, values.lowerFrequency);
+    set_value(this->upperFrequencySpin_, values.upperFrequency);
+    set_value(this->snapshotWindowSpin_, values.snapshotWindow);
+    set_value(this->covarianceIndexSpin_, values.covarianceAverage);
+    this->algorithmValues_ = values;
+}
+
+void vuprs::client::SettingsDialog::setAlgorithmStatus(const QString &text)
+{
+    if (this->algorithmStatusLabel_ != nullptr)
+        this->algorithmStatusLabel_->setText(text);
+}
+
 void vuprs::client::SettingsDialog::accept()
 {
     const QString host = this->hostEdit_->text().trimmed();
@@ -157,12 +315,28 @@ void vuprs::client::SettingsDialog::accept()
     if (!isValidHost(host))
     {
         QMessageBox::warning(this, QStringLiteral("软件设置"),
-                             QStringLiteral("直连板卡地址格式无效"));
+                             QStringLiteral("板卡地址格式无效"));
         return;
     }
     if (directory.isEmpty() || directory == QStringLiteral("."))
     {
         QMessageBox::warning(this, QStringLiteral("软件设置"), QStringLiteral("录制目录不能为空"));
+        return;
+    }
+
+    const double fs = this->samplingFrequencySpin_->value();
+    const double velocity = this->waveVelocitySpin_->value();
+    const double lower = this->lowerFrequencySpin_->value();
+    const double upper = this->upperFrequencySpin_->value();
+    const double snapshot = this->snapshotWindowSpin_->value();
+    const double covariance = this->covarianceIndexSpin_->value();
+    if (fs <= 0.0 || velocity <= 0.0 || lower <= 0.0 || upper <= lower ||
+        upper >= fs / 2.0 || snapshot < 1.0 || covariance < 0.0 || covariance >= 1.0)
+    {
+        QMessageBox::warning(
+            this, QStringLiteral("软件设置"),
+            QStringLiteral("算法参数无效: 需要 0 < 下限 < 上限 < fs/2, 声速 > 0, "
+                           "快照 >= 1, 协方差在 [0,1)."));
         return;
     }
 
@@ -177,5 +351,7 @@ void vuprs::client::SettingsDialog::accept()
     this->config_.scanAltMinDeg = this->scanAltMinSpin_->value();
     this->config_.recordingDirectory = directory;
     this->config_.recordingQueueFrames = this->recordingQueueSpin_->value();
+
+    this->algorithmValues_ = this->currentAlgorithmValues();
     QDialog::accept();
 }

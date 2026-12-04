@@ -2,9 +2,12 @@
 #define VUPRS_CLIENT_SETTINGS_DIALOG_H
 
 #include <QDialog>
+#include "core/algorithm_values.h"
 #include "core/app_config.h"
+#include "core/parameter_limits.h"
 
 class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QSpinBox;
 
@@ -17,18 +20,31 @@ namespace vuprs
             Q_OBJECT
 
         public:
-            explicit SettingsDialog(const AppConfig &config, QWidget *parent = nullptr);
+            explicit SettingsDialog(const AppConfig &config,
+                                    const AlgorithmValues &algorithm,
+                                    const ServerLimits &limits,
+                                    QWidget *parent = nullptr);
 
             AppConfig config() const { return this->config_; }
+            AlgorithmValues algorithmValues() const { return this->algorithmValues_; }
+            AlgorithmValues currentAlgorithmValues() const;
 
         public slots:
             void accept() override;
+            void setAlgorithmValues(const AlgorithmValues &values);
+            void setAlgorithmStatus(const QString &text);
+
+        signals:
+            void readAlgorithmRequested();
+            void checkAlgorithmRequested();
 
         private slots:
             void browseRecordingDirectory();
 
         private:
             AppConfig config_;
+            AlgorithmValues algorithmValues_;
+            ServerLimits serverLimits_;
             QLineEdit *hostEdit_ = nullptr;
             QSpinBox *portSpin_ = nullptr;
             QSpinBox *connectTimeoutSpin_ = nullptr;
@@ -38,6 +54,13 @@ namespace vuprs
             QSpinBox *beamQueueSpin_ = nullptr;
             QSpinBox *scanPointsSpin_ = nullptr;
             QDoubleSpinBox *scanAltMinSpin_ = nullptr;
+            QDoubleSpinBox *samplingFrequencySpin_ = nullptr;
+            QDoubleSpinBox *waveVelocitySpin_ = nullptr;
+            QDoubleSpinBox *lowerFrequencySpin_ = nullptr;
+            QDoubleSpinBox *upperFrequencySpin_ = nullptr;
+            QDoubleSpinBox *snapshotWindowSpin_ = nullptr;
+            QDoubleSpinBox *covarianceIndexSpin_ = nullptr;
+            QLabel *algorithmStatusLabel_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QSpinBox *recordingQueueSpin_ = nullptr;
         };

@@ -4,6 +4,7 @@
 #include <memory>
 #include <QJsonObject>
 #include <QMainWindow>
+#include "core/algorithm_values.h"
 #include "core/app_config.h"
 #include "core/beam_frame.h"
 #include "core/frame_queue.h"
@@ -31,6 +32,7 @@ namespace vuprs
         class ControlClient;
         class RecordingWriter;
         class ScanRecordingWriter;
+        class SettingsDialog;
         class WaveformWidget;
         class HemisphereWidget;
         class InferenceBarWidget;
@@ -66,9 +68,6 @@ namespace vuprs
             void onDataTimer();
             void onStatusTimer();
 
-            void onReadParameters();
-            void onValidateParameters();
-            void onApplyParameters();
             void onApplyBeamformer();
             void onStart();
             void onStop();
@@ -85,7 +84,6 @@ namespace vuprs
             void onScanPlaybackSliderMoved(int index);
             void onScanModeChanged(int index);
             void onRecordClicked();
-            void onBrowseRecordingDirectory();
             void onOpenPlayback();
             void onExportPlaybackCsv();
             void onOpenSettings();
@@ -118,17 +116,14 @@ namespace vuprs
             void updateStatusLabels();
             void sendCommand(const QString &cmd, const QJsonObject &params = QJsonObject());
             double currentSampleRateHz() const;
-            QJsonObject algorithmParametersFromUi() const;
+            QJsonObject algorithmParameters(const AlgorithmValues &values) const;
+            bool validateAlgorithmValues(const AlgorithmValues &values, QString *error) const;
             QJsonObject recordingMetadata(int index) const;
             QString recordingDirectoryPath() const;
             QString numberString(double value) const;
             void applyAlgorithmParameters(const QJsonObject &params);
             void applyInferenceMetadata(const QJsonObject &params);
             void applyServerLimits();
-            void updateParameterMetrics();
-            void markAlgorithmDirty();
-            void setAlgorithmDirty(bool dirty);
-            void setSpinValueExpanding(QDoubleSpinBox *spin, double value, const QString &name);
             void applyConfig(const AppConfig &config);
             void stopRecording(const QString &reason, bool notify);
             void maybeFinishRecording();
@@ -157,7 +152,7 @@ namespace vuprs
 
             AppConfig config_;
             ServerLimits serverLimits_;
-            ParameterMetrics parameterMetrics_;
+            AlgorithmValues algorithmValues_;
             ControlClient *client_ = nullptr;
             QThread *networkThread_ = nullptr;
             std::shared_ptr<RecordingWriter> recorder_;
@@ -192,7 +187,6 @@ namespace vuprs
             bool connecting_ = false;
             bool recordingUi_ = false;
             bool recordingFinalizing_ = false;
-            bool algorithmDirty_ = false;
             bool recordingFinalizeNotify_ = false;
             bool deviceRunning_ = false;
             bool inferenceReady_ = false;
@@ -236,17 +230,6 @@ namespace vuprs
             QLabel *connectionLabel_ = nullptr;
             QLabel *serverInfoLabel_ = nullptr;
 
-            QDoubleSpinBox *fsSpin_ = nullptr;
-            QDoubleSpinBox *waveVelocitySpin_ = nullptr;
-            QDoubleSpinBox *lowerFrequencySpin_ = nullptr;
-            QDoubleSpinBox *upperFrequencySpin_ = nullptr;
-            QDoubleSpinBox *snapshotWindowSpin_ = nullptr;
-            QDoubleSpinBox *covarianceIndexSpin_ = nullptr;
-            QPushButton *readParametersButton_ = nullptr;
-            QPushButton *validateParametersButton_ = nullptr;
-            QPushButton *applyParametersButton_ = nullptr;
-            QLabel *constraintsLabel_ = nullptr;
-
             QComboBox *beamformerCombo_ = nullptr;
             QPushButton *applyBeamformerButton_ = nullptr;
             QPushButton *startButton_ = nullptr;
@@ -264,12 +247,11 @@ namespace vuprs
             QPushButton *scanExportCsvButton_ = nullptr;
             QLabel *scanRecordStatusLabel_ = nullptr;
 
-            QLineEdit *recordDirectoryEdit_ = nullptr;
-            QPushButton *browseRecordButton_ = nullptr;
             QPushButton *recordButton_ = nullptr;
             QPushButton *openPlaybackButton_ = nullptr;
             QLabel *recordStatusLabel_ = nullptr;
             QProgressDialog *recordingProgress_ = nullptr;
+            SettingsDialog *settingsDialog_ = nullptr;
 
             QLabel *runningLabel_ = nullptr;
             QLabel *inferenceLabel_ = nullptr;

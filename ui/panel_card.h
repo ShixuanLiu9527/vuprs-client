@@ -1,0 +1,31 @@
+#ifndef VUPRS_CLIENT_PANEL_CARD_H
+#define VUPRS_CLIENT_PANEL_CARD_H
+
+#include <QFrame>
+#include <QString>
+
+class QLabel;
+class QVBoxLayout;
+
+namespace vuprs
+{
+    namespace client
+    {
+        class PanelCard : public QFrame
+        {
+            Q_OBJECT
+
+        public:
+            explicit PanelCard(const QString &title, QWidget *parent = nullptr);
+
+            QVBoxLayout *contentLayout() const { return this->content_; }
+            void setTitle(const QString &title);
+
+        private:
+            QLabel *titleLabel_ = nullptr;
+            QVBoxLayout *content_ = nullptr;
+        };
+    }
+}
+
+#endif
