@@ -41,6 +41,9 @@ add_executable(vuprs_client
     ui/waveform_widget.cpp
     ui/hemisphere_widget.cpp
     ui/inference_bar_widget.cpp
+    ui/panel_card.cpp
+    ui/theme.cpp
+    ui/icons.qrc
 )
 target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets)
 if(WIN32)

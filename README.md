@@ -11,7 +11,7 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 ## Features
 
 - **Single TCP link** - JSON control commands plus binary BF / scan / inference frames pushed by the server.
-- **Direct link & mock** - direct-board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
+- **Board link & mock** - board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
 - **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout, per-pixel min/max downsampling, scientific Y labels and adaptive/fixed/zero-centered Y modes.
 - **Spatial scan** - interpolated 1 degree hemisphere heat map on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
