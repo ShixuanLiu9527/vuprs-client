@@ -5,6 +5,7 @@
 #include <QString>
 
 class QLabel;
+class QToolButton;
 class QVBoxLayout;
 
 namespace vuprs
@@ -20,9 +21,11 @@ namespace vuprs
 
             QVBoxLayout *contentLayout() const { return this->content_; }
             void setTitle(const QString &title);
+            void setHelpText(const QString &text);
 
         private:
             QLabel *titleLabel_ = nullptr;
+            QToolButton *helpButton_ = nullptr;
             QVBoxLayout *content_ = nullptr;
         };
     }

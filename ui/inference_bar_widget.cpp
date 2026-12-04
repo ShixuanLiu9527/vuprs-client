@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QToolTip>
 #include "core/inference_utils.h"
 
@@ -93,7 +94,11 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.fillRect(this->rect(), kBackground);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath background_path;
+    background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    painter.fillPath(background_path, kBackground);
+    painter.setRenderHint(QPainter::Antialiasing, false);
     const QRect plot = this->plotRect();
     painter.fillRect(plot, kPlotBackground);
 

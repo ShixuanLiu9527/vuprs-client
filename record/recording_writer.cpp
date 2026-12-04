@@ -20,12 +20,26 @@ void vuprs::client::RecordingWriter::setErrorCallback(ErrorCallback callback)
     this->errorCallback_ = std::move(callback);
 }
 
+void vuprs::client::RecordingWriter::setFinishCallback(FinishCallback callback)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->finishCallback_ = std::move(callback);
+}
+
 bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObject &metadata, int queueFrames)
 {
     if (path.trimmed().isEmpty())
     {
         this->setError(QStringLiteral("录制路径为空"));
         return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        if (this->running_)
+        {
+            this->lastError_ = QStringLiteral("上一段录制仍在后台保存, 请稍后开始新录制");
+            return false;
+        }
     }
     if (this->thread_.joinable())
         this->thread_.join();
@@ -46,6 +60,7 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
     }
     const QString partPath = finalPath + QStringLiteral(".part");
 
+    quint64 run_id = 0;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         if (this->running_ || this->active_)
@@ -59,13 +74,18 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
         this->framesWritten_ = 0;
         this->payloadBytes_ = 0;
         this->droppedFrames_ = 0;
+        this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
+        this->runId_ = this->nextRunId_++;
+        if (this->runId_ == 0)
+            this->runId_ = this->nextRunId_++;
+        run_id = this->runId_;
     }
 
     try
     {
-        this->thread_ = std::thread([this, partPath, finalPath, metadata]()
-                                    { this->loop(partPath, finalPath, metadata); });
+        this->thread_ = std::thread([this, partPath, finalPath, metadata, run_id]()
+                                    { this->loop(partPath, finalPath, metadata, run_id); });
     }
     catch (const std::exception &e)
     {
@@ -99,6 +119,7 @@ void vuprs::client::RecordingWriter::requestStop()
     std::lock_guard<std::mutex> lock(this->mutex_);
     if (!this->running_ && !this->active_)
         return;
+    this->finalizeFrames_ = this->framesWritten_ + static_cast<quint64>(this->queue_.size());
     this->active_ = false;
     this->stopRequested_ = true;
     this->condition_.notify_all();
@@ -161,6 +182,18 @@ qint64 vuprs::client::RecordingWriter::startedMs() const
     return this->startedMs_;
 }
 
+quint64 vuprs::client::RecordingWriter::finalizeFrames() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->finalizeFrames_;
+}
+
+quint64 vuprs::client::RecordingWriter::runId() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->runId_;
+}
+
 void vuprs::client::RecordingWriter::setError(const QString &error)
 {
     ErrorCallback callback;
@@ -174,7 +207,8 @@ void vuprs::client::RecordingWriter::setError(const QString &error)
         callback(error);
 }
 
-void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString &finalPath, QJsonObject metadata)
+void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString &finalPath,
+                                          QJsonObject metadata, quint64 runId)
 {
     QFile file(partPath);
     bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
@@ -259,10 +293,14 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
             this->setError(QStringLiteral("无法完成录制文件: ") + finalPath);
     }
 
+    FinishCallback finish_callback;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         this->active_ = false;
         this->running_ = false;
+        finish_callback = this->finishCallback_;
     }
     this->condition_.notify_all();
+    if (finish_callback)
+        finish_callback(runId);
 }

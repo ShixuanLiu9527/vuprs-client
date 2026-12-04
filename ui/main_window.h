@@ -68,6 +68,7 @@ namespace vuprs
             void onDataTimer();
             void onStatusTimer();
 
+            void onApplyAlgorithmFromMain();
             void onApplyBeamformer();
             void onStart();
             void onStop();
@@ -104,6 +105,7 @@ namespace vuprs
 
         private:
             void buildUi();
+            void showSettings(int tabIndex);
             void setupNetwork();
             void shutdownNetwork();
             void logMessage(const QString &message);
@@ -113,7 +115,12 @@ namespace vuprs
             void clearData();
             void updateConnectionStatus(const QString &detail);
             void updateRecordingUi();
+            void updateScanControlsUi();
+            void updateApplyFeedback();
+            void updateSaveStatusUi();
             void updateStatusLabels();
+            void onRecorderFinished(quint64 runId);
+            void onScanRecorderFinished(quint64 runId);
             void sendCommand(const QString &cmd, const QJsonObject &params = QJsonObject());
             double currentSampleRateHz() const;
             QJsonObject algorithmParameters(const AlgorithmValues &values) const;
@@ -153,6 +160,20 @@ namespace vuprs
             AppConfig config_;
             ServerLimits serverLimits_;
             AlgorithmValues algorithmValues_;
+            AlgorithmValues pendingAlgorithmValues_;
+            AlgorithmValues appliedAlgorithmValues_;
+            bool applyParametersPending_ = false;
+            bool appliedAlgorithmValid_ = false;
+            bool applyBeamformerPending_ = false;
+            bool appliedBeamformerValid_ = false;
+            QString pendingBeamformer_;
+            QString appliedBeamformer_;
+            bool applyRedirectPending_ = false;
+            bool appliedRedirectValid_ = false;
+            double pendingAltDeg_ = 0.0;
+            double pendingAzDeg_ = 0.0;
+            double appliedAltDeg_ = 0.0;
+            double appliedAzDeg_ = 0.0;
             ControlClient *client_ = nullptr;
             QThread *networkThread_ = nullptr;
             std::shared_ptr<RecordingWriter> recorder_;
@@ -188,6 +209,9 @@ namespace vuprs
             bool recordingUi_ = false;
             bool recordingFinalizing_ = false;
             bool recordingFinalizeNotify_ = false;
+            quint64 recordingRunId_ = 0;
+            quint64 recordingFinalizeRunId_ = 0;
+            quint64 recordingFinalizeFrames_ = 0;
             bool deviceRunning_ = false;
             bool inferenceReady_ = false;
             bool scanEnabled_ = false;
@@ -200,6 +224,12 @@ namespace vuprs
             QString lastRecordingPath_;
             QString recordingFinalizePath_;
             bool scanRecordingUi_ = false;
+            bool scanRecordingFinalizing_ = false;
+            bool scanRecordingFinalizeNotify_ = false;
+            quint64 scanRecordingRunId_ = 0;
+            quint64 scanRecordingFinalizeRunId_ = 0;
+            quint64 scanRecordingFinalizeFrames_ = 0;
+            QString scanRecordingFinalizePath_;
             int nextScanRecordingIndex_ = 1;
             QString scanCurrentRecordingPath_;
             QString scanLastRecordingPath_;
@@ -230,6 +260,10 @@ namespace vuprs
             QLabel *connectionLabel_ = nullptr;
             QLabel *serverInfoLabel_ = nullptr;
 
+            QDoubleSpinBox *fsSpin_ = nullptr;
+            QPushButton *moreAlgorithmButton_ = nullptr;
+            QPushButton *applyParametersButton_ = nullptr;
+
             QComboBox *beamformerCombo_ = nullptr;
             QPushButton *applyBeamformerButton_ = nullptr;
             QPushButton *startButton_ = nullptr;
@@ -245,18 +279,16 @@ namespace vuprs
             QPushButton *scanRecordButton_ = nullptr;
             QPushButton *scanOpenPlaybackButton_ = nullptr;
             QPushButton *scanExportCsvButton_ = nullptr;
-            QLabel *scanRecordStatusLabel_ = nullptr;
 
             QPushButton *recordButton_ = nullptr;
             QPushButton *openPlaybackButton_ = nullptr;
-            QLabel *recordStatusLabel_ = nullptr;
-            QProgressDialog *recordingProgress_ = nullptr;
             SettingsDialog *settingsDialog_ = nullptr;
 
             QLabel *runningLabel_ = nullptr;
             QLabel *inferenceLabel_ = nullptr;
             QLabel *faultLabel_ = nullptr;
             QLabel *dataStatusLabel_ = nullptr;
+            QLabel *saveStatusLabel_ = nullptr;
 
             QCheckBox *autoFollowCheck_ = nullptr;
             QCheckBox *freezeCheck_ = nullptr;
