@@ -25,7 +25,7 @@ When `vuprs_client.exe` is double-clicked directly in File Explorer, the system 
 | `--connect` | Connect automatically after startup. Uses `127.0.0.1` if `--host` is not given, and `18080` if `--port` is not given or invalid |
 | `--playback <file>` | Open the specified `.vbf` or `.part` file after startup and enter BF playback |
 | `--scan-playback <file>` | Open the specified `.vscn` scan recording after startup and enter scan playback |
-| `--tab <index>` | Switch to the specified tab after startup: `0` for BF waveform, `1` for hemisphere energy, `2` for status |
+| `--tab <index>` | Switch to the specified tab after startup: `0` for output waveform, `1` for spatial scan, `2` for system status |
 | `--screenshot <file>` | Wait for a period, save the main window as an image and exit; used for UI automation |
 | `--screenshot-delay <ms>` | Milliseconds to wait before the screenshot, default `1500`, minimum `100` |
 | `-h`, `--help` | Show help |
@@ -43,7 +43,7 @@ Example:
 # Open a recording file for playback
 ./build/vuprs_client.exe --playback recordings/task1234_id1.vbf
 
-# Capture the hemisphere energy tab
+# Capture the spatial scan tab
 ./build/vuprs_client.exe --tab 1 --screenshot hemi.png --screenshot-delay 2000
 ```
 
@@ -62,9 +62,9 @@ The `?` help icon in the `Beam control` and `Spatial scan` headers shows the cor
 
 The right side contains tabs:
 
-- `BF waveform`: real-time BF waveform or `.vbf` playback.
-- `Hemisphere energy`: spatial scan heat map and inference result bar chart.
-- `Status`: runtime status and the `Log` card with control commands, responses, connection and error logs.
+- `Output waveform`: real-time BF waveform or `.vbf` playback.
+- `Spatial scan`: spatial scan heat map and inference result bar chart.
+- `System status`: runtime status and the `Log` card with control commands, responses, connection and error logs.
 
 The status bar at the bottom of the window shows transient operation results or error messages.
 
@@ -82,10 +82,7 @@ Operations:
 1. Confirm that the Windows Ethernet adapter uses automatic DHCP. You can use `ipconfig /all` to check whether the DHCP server is `192.168.50.10`.
 2. Start the client. The board address and port are stored in `client_config.json` and edited through Settings; the default is `192.168.50.10:8080`.
 3. Click `Connect board` or `Local Mock` to connect.
-4. After a successful connection, `Connect board` and `Local Mock` are disabled and `Disconnect` is enabled. The client automatically sends:
-   - `ack`: read the protocol version, server version and capabilities.
-   - `read_algorithm_parameters`: read the current algorithm parameters and fill them into Settings.
-   - `get_status`: read the running, inference and scan states and the current beamforming algorithm.
+4. After the TCP connection is established, the client sends `ack` first to confirm the server identity. Until the server replies successfully, all parameter controls and actions remain disabled, and no other command is sent. Once the identity is confirmed, the connected button shows a `✓` and the client sends `read_algorithm_parameters` and `get_status` to fill the algorithm and running state.
 5. Click `Disconnect` to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
 If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, update the board address/port in Settings. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
@@ -109,7 +106,7 @@ The sampling rate `fs` is on the main screen, in the `Algorithm parameters` card
 
 All floating-point input fields use 0.1 precision and a 0.1 step. Values are sent to the server with 6 decimal places.
 
-The `Other algorithm parameters` button next to `Apply` opens Settings directly on the `Algorithm & scan` tab. The blue `Apply` button on the main screen sends `fs` together with the other algorithm values currently held by the client. The blue `Apply` button at the bottom of the Settings dialog saves all settings and sends the complete algorithm set when any value changed. The server restarts the beamformer after a successful algorithm apply. Scan points and minimum elevation are on the same Settings tab; see Section 10.
+The `Other algorithm parameters` button next to `Apply` opens Settings directly on the `Algorithm & scan` tab. The blue `Apply` button on the main screen sends `fs` together with the other algorithm values currently held by the client. The blue `Apply` button at the bottom of the Settings dialog saves all settings and sends the complete algorithm set when any value changed; it shows `Applying...` and then `✓` after the server confirms, and the dialog stays open so the result is visible. The server restarts the beamformer after a successful algorithm apply. If scan settings changed while scanning is enabled, the client automatically restarts the scan with the new parameters. Scan algorithm, points and minimum elevation are on the same Settings tab; see Section 10.
 
 Parameter delivery is shown directly on the buttons: after a click the button temporarily reads `Applying...`, and once the server confirms success a `✓` is appended to its text. Editing the corresponding parameter (`fs`, beamforming algorithm or pointing angle) removes the check again until the next successful apply. A rejected or timed-out request leaves no check; the error is written to the log and status bar.
 
@@ -175,12 +172,12 @@ Operations:
 
 - `Enable scan`: sends `enable_scan` with `points`, `alt_min` and `algorithm`. The button is blue while scanning is off.
 - `Disable scan`: sends `disable_scan`. The button turns blue once scanning is enabled, highlighting the currently available action.
-- Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Hemisphere energy` tab.
+- Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Spatial scan` tab.
 
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
-- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan algorithm, points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are MVDR-DL, 100 and 15 degrees. Changes take effect on the next `Enable scan`.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan algorithm, points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are CBF, 100 and 15 degrees. Changes take effect on the next `Enable scan`; if scanning is already enabled when Settings is applied, the client automatically restarts it.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -198,7 +195,7 @@ Heat map notes:
 
 ### 6.2 Inference Result Bar Chart
 
-The `Hemisphere energy` page is split into two columns: scan data on the left and inference data on the right. The inference chart is a horizontal bar chart:
+The `Spatial scan` page is split into two columns: scan data on the left and inference data on the right. The inference chart is a horizontal bar chart:
 
 - One row per tensor element; rows are labeled `#0`, `#1`, ... and bars extend from 0 to 100%.
 - Each frame is min-max normalized by the current tensor and displayed as `0` to `100%`.
@@ -208,7 +205,7 @@ The `Hemisphere energy` page is split into two columns: scan data on the left an
 - The inference frame rate does not exceed 10 Hz.
 - The `Fault ID` status is updated to the argmax index of the most recent inference tensor.
 
-## 7. BF Waveform
+## 7. Output Waveform
 
 ### 7.1 Real-Time Waveform Controls
 
@@ -241,7 +238,7 @@ The upper-left corner of the waveform shows the current sample rate, display win
 
 The default for both live display and `.vbf` playback is `Zero-center adaptive`. Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
 
-The `Received` entry in the `Status` tab shows frames per second and cumulative received bytes.
+The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
 ## 8. Recording
 
@@ -266,10 +263,12 @@ A server connection is required before recording. When not connected, clicking `
 
 1. Confirm that the recording directory in Settings is correct.
 2. Click `Start recording` under `Apply pointing` in the `Beam control` group. The button becomes a blue `Stop recording`.
-3. Recording progress and any writer errors are written to the `Log` card in the `Status` tab.
-4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `Status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
+3. Recording progress and any writer errors are written to the `Log` card in the `System status` tab.
+4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `System status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
 
-Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the writer notifies the UI when the file footer is complete, with the UI timer kept as a fallback, so receiving and rendering continue while the file is completed. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
+Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the UI polls the writer state on its status timer (about every 500 ms), so receiving and rendering continue while the file is completed and the UI thread never joins the writer during normal saving. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
+
+The recording bit depth is configured in Settings -> `Client` -> `Recording` and applies to the next recording. The default is 16 bit: each record is symmetrically quantized to int16, and the record header stores the original minimum, maximum and quantization scale; the footer stores global min/max/scale. Select 32 bit to store the full Q16.16 int32 samples. Playback and CSV export reconstruct the waveform using the stored scale. See [vbf_format.md](vbf_format.md) for the binary fields.
 
 Recording stops automatically when the connection is disconnected. A normal program exit also attempts to stop recording and write the file footer.
 
@@ -299,7 +298,7 @@ The file dialog supports `.vbf` and `.part`. When loading:
 - If the file end is incomplete, only complete frames are loaded.
 - There are only BF records and no scan data, so playback only shows the BF waveform.
 
-After loading completes, the client automatically switches to the `BF waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
+After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
 
 ### 9.2 Playback Controls
 
@@ -381,7 +380,7 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings and closes the dialog; `Cancel` discards the changes. The dialog has two tabs:
+Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has two tabs:
 
 - `Client`: server address and timeouts, waveform, and recording.
 - `Algorithm & scan`: algorithm parameters and scan parameters.
@@ -396,6 +395,7 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 | Client | Waveform | Default window | 10 s | 1 to 120 s, not exceeding the history length | After `Apply` |
 | Client | Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
 | Client | Recording | Recording directory | `recordings` | Non-empty | After `Apply`, used by recordings and playback dialogs |
+| Client | Recording | Recording bit depth | 16 bit | 16 or 32 bit | Next recording start |
 | Client | Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
 | Algorithm & scan | Algorithm | Sampling rate fs | 10000 Hz | Server-limited, default 10 to 120000 | On `Apply` |
 | Algorithm & scan | Algorithm | Speed of sound | 346 m/s | 1 to 100000 | On `Apply` |
@@ -403,10 +403,11 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 | Algorithm & scan | Algorithm | Passband upper limit | 3000 Hz | 0.1 to 60000, greater than the lower limit | On `Apply` |
 | Algorithm & scan | Algorithm | Snapshot window | 200 | 1 to 1000000 | On `Apply` |
 | Algorithm & scan | Algorithm | Covariance averaging | 0.8 | 0 to 0.9 | On `Apply` |
-| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan` |
-| Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next `Enable scan` |
+| Algorithm & scan | Scan | Scan algorithm | CBF | CBF or MVDR-DL | Next `Enable scan`, or auto-restart if scan is enabled |
+| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan`, or auto-restart if scan is enabled |
+| Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next `Enable scan`, or auto-restart if scan is enabled |
 
-Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting. Clicking `Apply` sends them to the server only when the client is connected and the values changed; unchanged values do not restart the beamformer.
+Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting. Clicking `Apply` sends them to the server only when the client is connected and the values changed; unchanged values do not restart the beamformer. When scan settings changed and scan is enabled, `Apply` sends a new `enable_scan` with the updated parameters to restart scanning.
 
 Configuration file location:
 
@@ -430,16 +431,17 @@ Configuration file fields:
 | `waveform.queue_frames` | number | BF receive queue capacity |
 | `scan.points_half` | number | Fibonacci scan grid half-count, default 100 |
 | `scan.alt_min_deg` | number | Scan minimum elevation, default 15 |
-| `scan.algorithm` | string | `mvdr_dl` (default, with per-bin CBF fallback) or `cbf` |
+| `scan.algorithm` | string | `cbf` (default) or `mvdr_dl` (with per-bin CBF fallback) |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
 | `recording.queue_frames` | number | Recording queue capacity |
+| `recording.bit_depth` | number | `16` (default, symmetric quantization) or `32` |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |
 
 When loading the configuration, out-of-range values are clamped to the valid range. Deleting `client_config.json` in AppData and restarting regenerates the default configuration.
 
-## 11. Status and Logs
+## 11. System Status and Logs
 
-The `Status` tab contains a runtime status card and a `Log` card.
+The `System status` tab contains a runtime status card and a `Log` card.
 
 The runtime status card shows:
 
@@ -477,8 +479,8 @@ Then start the client:
 
 1. Click `Local Mock`; the client automatically fills in `127.0.0.1:18080` and connects.
 2. Click `Start`.
-3. View the pushed waveform on the `BF waveform` tab.
-4. After clicking `Enable scan`, switch to the `Hemisphere energy` tab.
+3. View the pushed waveform on the `Output waveform` tab.
+4. After clicking `Enable scan`, switch to the `Spatial scan` tab.
 
 You can also connect directly from the command line:
 
@@ -510,10 +512,10 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 ### Connected successfully but there is no waveform
 
 - Click `Start` to start the beamformer.
-- Check the running and inference states in the `Status` group.
-- Check the `Log` card in the `Status` tab for error responses.
+- Check the running and inference states in the `System status` group.
+- Check the `Log` card in the `System status` tab for error responses.
 
-### No data on the hemisphere energy page
+### No data on the spatial scan page
 
 - Click `Enable scan`.
 - Confirm that the server supports scanning and has returned scan frames.

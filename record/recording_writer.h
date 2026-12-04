@@ -1,7 +1,6 @@
 #ifndef VUPRS_CLIENT_RECORDING_WRITER_H
 #define VUPRS_CLIENT_RECORDING_WRITER_H
 
-#include <atomic>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -22,8 +21,6 @@ namespace vuprs
         {
         public:
             using ErrorCallback = std::function<void(const QString &)>;
-            /** Called from the writer thread once a run has fully finalized. */
-            using FinishCallback = std::function<void(quint64 runId)>;
 
             RecordingWriter();
             ~RecordingWriter();
@@ -32,9 +29,9 @@ namespace vuprs
             RecordingWriter &operator=(const RecordingWriter &) = delete;
 
             void setErrorCallback(ErrorCallback callback);
-            void setFinishCallback(FinishCallback callback);
 
-            bool start(const QString &path, const QJsonObject &metadata, int queueFrames = 512);
+            bool start(const QString &path, const QJsonObject &metadata,
+                       int queueFrames = 512, int bitsPerSample = 16);
             void enqueue(const BeamFrame &frame);
             void stop();
 
@@ -51,11 +48,10 @@ namespace vuprs
             qint64 startedMs() const;
             /** Frames still queued when requestStop() last ran. */
             quint64 finalizeFrames() const;
-            /** Identifier of the current (or most recent) run. */
-            quint64 runId() const;
 
         private:
-            void loop(const QString &partPath, const QString &finalPath, QJsonObject metadata, quint64 runId);
+            void loop(const QString &partPath, const QString &finalPath,
+                      QJsonObject metadata, int bitsPerSample);
             void setError(const QString &error);
 
             mutable std::mutex mutex_;
@@ -71,11 +67,8 @@ namespace vuprs
             quint64 payloadBytes_ = 0;
             quint64 droppedFrames_ = 0;
             quint64 finalizeFrames_ = 0;
-            quint64 nextRunId_ = 1;
-            quint64 runId_ = 0;
             qint64 startedMs_ = 0;
             ErrorCallback errorCallback_;
-            FinishCallback finishCallback_;
         };
     }
 }

@@ -27,7 +27,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption scan_playback_option(QStringLiteral("scan-playback"), QStringLiteral("启动后打开 .vscn 扫描回放"), QStringLiteral("file"));
     const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), QStringLiteral("截图到文件后退出"), QStringLiteral("file"));
     const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), QStringLiteral("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
-    const QCommandLineOption tab_option(QStringLiteral("tab"), QStringLiteral("截图时标签页: 0=波形 1=半球 2=日志"), QStringLiteral("index"), QStringLiteral("0"));
+    const QCommandLineOption tab_option(QStringLiteral("tab"), QStringLiteral("截图时标签页: 0=输出波形 1=空间扫描 2=系统状态"), QStringLiteral("index"), QStringLiteral("0"));
     parser.addOption(host_option);
     parser.addOption(port_option);
     parser.addOption(connect_option);

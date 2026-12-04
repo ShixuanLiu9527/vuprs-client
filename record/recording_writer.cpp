@@ -1,6 +1,8 @@
 #include "record/recording_writer.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -20,14 +22,10 @@ void vuprs::client::RecordingWriter::setErrorCallback(ErrorCallback callback)
     this->errorCallback_ = std::move(callback);
 }
 
-void vuprs::client::RecordingWriter::setFinishCallback(FinishCallback callback)
+bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObject &metadata,
+                                           int queueFrames, int bitsPerSample)
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    this->finishCallback_ = std::move(callback);
-}
-
-bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObject &metadata, int queueFrames)
-{
+    const int bits = bitsPerSample == 32 ? 32 : 16;
     if (path.trimmed().isEmpty())
     {
         this->setError(QStringLiteral("录制路径为空"));
@@ -60,7 +58,6 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
     }
     const QString partPath = finalPath + QStringLiteral(".part");
 
-    quint64 run_id = 0;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         if (this->running_ || this->active_)
@@ -76,16 +73,12 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
         this->droppedFrames_ = 0;
         this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
-        this->runId_ = this->nextRunId_++;
-        if (this->runId_ == 0)
-            this->runId_ = this->nextRunId_++;
-        run_id = this->runId_;
     }
 
     try
     {
-        this->thread_ = std::thread([this, partPath, finalPath, metadata, run_id]()
-                                    { this->loop(partPath, finalPath, metadata, run_id); });
+        this->thread_ = std::thread([this, partPath, finalPath, metadata, bits]()
+                                    { this->loop(partPath, finalPath, metadata, bits); });
     }
     catch (const std::exception &e)
     {
@@ -188,12 +181,6 @@ quint64 vuprs::client::RecordingWriter::finalizeFrames() const
     return this->finalizeFrames_;
 }
 
-quint64 vuprs::client::RecordingWriter::runId() const
-{
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->runId_;
-}
-
 void vuprs::client::RecordingWriter::setError(const QString &error)
 {
     ErrorCallback callback;
@@ -208,8 +195,9 @@ void vuprs::client::RecordingWriter::setError(const QString &error)
 }
 
 void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString &finalPath,
-                                          QJsonObject metadata, quint64 runId)
+                                          QJsonObject metadata, int bitsPerSample)
 {
+    const int bits = bitsPerSample == 32 ? 32 : 16;
     QFile file(partPath);
     bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
     if (!ok)
@@ -218,9 +206,12 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
     }
 
     quint64 lastTimestampNs = 0;
+    qint32 global_min = 0;
+    qint32 global_max = 0;
+    bool has_samples = false;
     if (ok)
     {
-        const QByteArray header = makeVbfFileHeader(metadata);
+        const QByteArray header = makeVbfFileHeader(metadata, bits);
         if (file.write(header) != header.size())
         {
             this->setError(QStringLiteral("写入录制文件头失败"));
@@ -247,7 +238,8 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
         if (!has_frame)
             continue;
 
-        const QByteArray record = makeVbfRecord(frame);
+        VbfRecordInfo record_info;
+        const QByteArray record = makeVbfRecord(frame, bits, &record_info);
         if (file.write(record) != record.size())
         {
             this->setError(QStringLiteral("写入录制帧失败"));
@@ -255,10 +247,24 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
             break;
         }
         lastTimestampNs = frame.timestampNs;
+        if (!frame.samples.isEmpty())
+        {
+            if (!has_samples)
+            {
+                global_min = record_info.minSample;
+                global_max = record_info.maxSample;
+                has_samples = true;
+            }
+            else
+            {
+                global_min = std::min(global_min, record_info.minSample);
+                global_max = std::max(global_max, record_info.maxSample);
+            }
+        }
         {
             std::lock_guard<std::mutex> lock(this->mutex_);
             ++this->framesWritten_;
-            this->payloadBytes_ += static_cast<quint64>(frame.samples.size() * sizeof(qint32));
+            this->payloadBytes_ += static_cast<quint64>(frame.samples.size() * (bits / 8));
         }
     }
 
@@ -273,7 +279,15 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
         }
         if (lastTimestampNs == 0)
             lastTimestampNs = static_cast<quint64>(QDateTime::currentMSecsSinceEpoch()) * 1000000ULL;
-        const QByteArray footer = makeVbfFooter(frames, bytes, lastTimestampNs);
+        const qint64 global_max_abs = std::max<qint64>(
+            std::llabs(static_cast<qint64>(global_min)),
+            std::llabs(static_cast<qint64>(global_max)));
+        const float global_scale =
+            (bits == 16 && global_max_abs > 0)
+                ? static_cast<float>(static_cast<double>(global_max_abs) / 32767.0)
+                : 0.0f;
+        const QByteArray footer = makeVbfFooter(frames, bytes, lastTimestampNs,
+                                                global_min, global_max, global_scale);
         if (file.write(footer) != footer.size())
         {
             this->setError(QStringLiteral("写入录制文件尾失败"));
@@ -293,14 +307,10 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
             this->setError(QStringLiteral("无法完成录制文件: ") + finalPath);
     }
 
-    FinishCallback finish_callback;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         this->active_ = false;
         this->running_ = false;
-        finish_callback = this->finishCallback_;
     }
     this->condition_.notify_all();
-    if (finish_callback)
-        finish_callback(runId);
 }

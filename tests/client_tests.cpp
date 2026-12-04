@@ -1,6 +1,6 @@
 #include <QtTest>
-#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <QDir>
 #include <QHostAddress>
 #include <QJsonDocument>
@@ -321,18 +321,9 @@ private slots:
         QVERIFY(dir.isValid());
         const QString path = dir.filePath(QStringLiteral("test"));
         vuprs::client::RecordingWriter writer;
-        std::atomic<bool> finished{false};
-        quint64 finished_run = 0;
-        writer.setFinishCallback([&](quint64 runId)
-                                 {
-                                     finished_run = runId;
-                                     finished = true;
-                                 });
         QJsonObject metadata;
         metadata["sample_rate_millihz"] = 10000000;
         QVERIFY2(writer.start(path, metadata, 8), qPrintable(writer.lastError()));
-        const quint64 run_id = writer.runId();
-        QVERIFY(run_id != 0);
         vuprs::client::BeamFrame frame;
         frame.sequence = 1;
         frame.timestampNs = 111;
@@ -344,8 +335,6 @@ private slots:
         writer.enqueue(frame);
         writer.requestStop();
         writer.wait();
-        QVERIFY(finished.load());
-        QCOMPARE(finished_run, run_id);
         QVERIFY(!writer.isRunning());
         QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
         QCOMPARE(writer.framesWritten(), quint64(2));
@@ -358,6 +347,25 @@ private slots:
         QCOMPARE(all.left(8), QByteArray("VUPRSBF1"));
         QCOMPARE(static_cast<quint8>(all.at(all.size() - vuprs::client::VBF_FOOTER_SIZE)),
                  vuprs::client::VBF_RECORD_END);
+
+        vuprs::client::VbfReader reader;
+        QString error;
+        QVERIFY2(reader.open(file_path, &error), qPrintable(error));
+        QCOMPARE(reader.version(), quint16(1));
+        QCOMPARE(reader.bitsPerSample(), 16);
+        vuprs::client::BeamFrame read_frame;
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::VbfReader::Result::Frame);
+        QCOMPARE(read_frame.samples.size(), 3);
+        QVERIFY(std::abs(read_frame.samples.at(0) - 65534) <= 2);
+        QVERIFY(std::abs(read_frame.samples.at(1) + 65534) <= 2);
+        QCOMPARE(read_frame.samples.at(2), 0);
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::VbfReader::Result::Frame);
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::VbfReader::Result::End);
+        QVERIFY(reader.statistics().hasQuantizationStats);
+        QCOMPARE(reader.statistics().bitsPerSample, 16);
+        QCOMPARE(reader.statistics().minSample, -65536);
+        QCOMPARE(reader.statistics().maxSample, 65536);
+        QVERIFY(reader.statistics().quantizationScale > 1.9);
     }
 
     void hostValidation()
@@ -424,6 +432,7 @@ private slots:
         config.beamQueueFrames = 128;
         config.recordingDirectory = dir.filePath(QStringLiteral("recordings"));
         config.recordingQueueFrames = 256;
+        config.recordingBitDepth = 32;
         config.scanPointsHalf = 123;
         config.scanAltMinDeg = 20.5;
         config.scanAlgorithm = QStringLiteral("cbf");
@@ -455,9 +464,12 @@ private slots:
         QCOMPARE(loaded.beamQueueFrames, 128);
         QCOMPARE(loaded.recordingDirectory, config.recordingDirectory);
         QCOMPARE(loaded.recordingQueueFrames, 256);
+        QCOMPARE(loaded.recordingBitDepth, 32);
         QCOMPARE(loaded.scanPointsHalf, 123);
         QCOMPARE(loaded.scanAltMinDeg, 20.5);
         QCOMPARE(loaded.scanAlgorithm, QStringLiteral("cbf"));
+        QCOMPARE(vuprs::client::AppConfig().recordingBitDepth, 16);
+        QCOMPARE(vuprs::client::AppConfig().scanAlgorithm, QStringLiteral("cbf"));
 
         const QString new_path = dir.filePath(QStringLiteral("new/sub/client_config.json"));
         bool created_new = false;
@@ -510,14 +522,9 @@ private slots:
         const QString final_path = base_path + QStringLiteral(".vscn");
 
         vuprs::client::ScanRecordingWriter writer;
-        std::atomic<bool> finished{false};
-        writer.setFinishCallback([&](quint64)
-                                 { finished = true; });
         QJsonObject metadata;
         metadata["server"] = "127.0.0.1:18080";
         QVERIFY2(writer.start(base_path, metadata, 8), qPrintable(writer.lastError()));
-        const quint64 run_id = writer.runId();
-        QVERIFY(run_id != 0);
         writer.enqueue(frame);
         frame.sequence = 8;
         frame.timestampNs = 223456789;
@@ -525,7 +532,6 @@ private slots:
         writer.enqueue(frame);
         writer.requestStop();
         writer.wait();
-        QVERIFY(finished.load());
         QVERIFY(!writer.isRunning());
         QVERIFY2(writer.lastError().isEmpty(), qPrintable(writer.lastError()));
         QCOMPARE(writer.framesWritten(), quint64(2));
@@ -598,9 +604,9 @@ private slots:
 
         QFile file(vbf_path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(vuprs::client::makeVbfFileHeader(metadata));
-        file.write(vuprs::client::makeVbfRecord(first));
-        file.write(vuprs::client::makeVbfRecord(second));
+        file.write(vuprs::client::makeVbfFileHeader(metadata, 32));
+        file.write(vuprs::client::makeVbfRecord(first, 32));
+        file.write(vuprs::client::makeVbfRecord(second, 32));
         file.write(vuprs::client::makeVbfFooter(2, 16, 456));
         file.close();
 
@@ -662,9 +668,9 @@ private slots:
         const QString partial_path = dir.filePath(QStringLiteral("partial.vbf"));
         QFile partial(partial_path);
         QVERIFY(partial.open(QIODevice::WriteOnly));
-        partial.write(vuprs::client::makeVbfFileHeader(metadata));
-        partial.write(vuprs::client::makeVbfRecord(first));
-        const QByteArray second_record = vuprs::client::makeVbfRecord(second);
+        partial.write(vuprs::client::makeVbfFileHeader(metadata, 32));
+        partial.write(vuprs::client::makeVbfRecord(first, 32));
+        const QByteArray second_record = vuprs::client::makeVbfRecord(second, 32);
         partial.write(second_record.left(10));
         partial.close();
 
@@ -791,17 +797,94 @@ private slots:
 
         QJsonObject metadata;
         metadata["server"] = "127.0.0.1:18080";
-        const QByteArray header = vuprs::client::makeVbfFileHeader(metadata);
-        QCOMPARE(header.left(8), QByteArray("VUPRSBF1"));
-        const QByteArray record = vuprs::client::makeVbfRecord(frame);
-        QCOMPARE(record.size(), vuprs::client::VBF_RECORD_HEADER_SIZE + frame.samples.size() * 4);
-        QCOMPARE(static_cast<quint8>(record[0]), vuprs::client::VBF_RECORD_BF);
-        QCOMPARE(static_cast<quint8>(record[1]), quint8(1));
-        QCOMPARE(record.size() - vuprs::client::VBF_RECORD_HEADER_SIZE, 8);
-        const QByteArray footer = vuprs::client::makeVbfFooter(1, 8, 123456789);
+        const QByteArray header16 = vuprs::client::makeVbfFileHeader(metadata, 16);
+        QCOMPARE(header16.left(8), QByteArray("VUPRSBF1"));
+        QCOMPARE(static_cast<quint16>(
+                     static_cast<quint8>(header16.at(8)) |
+                     (static_cast<quint16>(static_cast<quint8>(header16.at(9))) << 8)),
+                 quint16(1));
+
+        vuprs::client::VbfRecordInfo info16;
+        const QByteArray record16 = vuprs::client::makeVbfRecord(frame, 16, &info16);
+        QCOMPARE(record16.size(), vuprs::client::VBF_RECORD_HEADER_SIZE +
+                                      frame.samples.size() * 2);
+        QCOMPARE(static_cast<quint8>(record16[0]), vuprs::client::VBF_RECORD_BF);
+        QCOMPARE(static_cast<quint8>(record16[1]), quint8(1));
+        QCOMPARE(info16.minSample, -65536);
+        QCOMPARE(info16.maxSample, 65536);
+        QVERIFY(std::abs(info16.scale - 2.0f) < 0.001f);
+
+        vuprs::client::VbfRecordInfo info32;
+        const QByteArray record32 = vuprs::client::makeVbfRecord(frame, 32, &info32);
+        QCOMPARE(record32.size(), vuprs::client::VBF_RECORD_HEADER_SIZE +
+                                      frame.samples.size() * 4);
+        QCOMPARE(info32.minSample, -65536);
+        QCOMPARE(info32.maxSample, 65536);
+        QCOMPARE(info32.scale, 0.0f);
+
+        const QByteArray footer = vuprs::client::makeVbfFooter(
+            1, 8, 123456789, -65536, 65536, 2.0f);
         QCOMPARE(footer.size(), vuprs::client::VBF_FOOTER_SIZE);
         QCOMPARE(static_cast<quint8>(footer[0]), vuprs::client::VBF_RECORD_END);
     }
+
+    void vbf16BitRoundTrip()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("quantized.vbf"));
+
+        vuprs::client::BeamFrame frame;
+        frame.sequence = 1;
+        frame.timestampNs = 1000;
+        frame.sampleRateMilliHz = 10000000;
+        frame.samples = {0, 1000, -2000, 32767, -32768, 100000, -200000};
+
+        vuprs::client::VbfRecordInfo info;
+        const QByteArray record = vuprs::client::makeVbfRecord(frame, 16, &info);
+        QCOMPARE(info.minSample, -200000);
+        QCOMPARE(info.maxSample, 100000);
+        QVERIFY(info.scale > 0.0f);
+
+        QJsonObject metadata;
+        metadata["server"] = "127.0.0.1:18080";
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(vuprs::client::makeVbfFileHeader(metadata, 16));
+        file.write(record);
+        file.write(vuprs::client::makeVbfFooter(1, record.size() - vuprs::client::VBF_RECORD_HEADER_SIZE,
+                                                1000, info.minSample, info.maxSample, info.scale));
+        file.close();
+
+        vuprs::client::VbfReader reader;
+        QString error;
+        QVERIFY2(reader.open(path, &error), qPrintable(error));
+        QCOMPARE(reader.version(), quint16(1));
+        QCOMPARE(reader.bitsPerSample(), 16);
+        QCOMPARE(reader.metadata().value("bits_per_sample").toInt(), 16);
+        QCOMPARE(reader.metadata().value("sample_format").toString(),
+                 QStringLiteral("int16_symmetric"));
+        vuprs::client::BeamFrame read_frame;
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::VbfReader::Result::Frame);
+        QCOMPARE(read_frame.samples.size(), frame.samples.size());
+        const double tolerance = static_cast<double>(info.scale) * 0.51;
+        for (int i = 0; i < frame.samples.size(); ++i)
+        {
+            QVERIFY2(std::abs(static_cast<double>(read_frame.samples.at(i) - frame.samples.at(i))) <=
+                         tolerance + 1.0,
+                     qPrintable(QStringLiteral("sample %1: %2 vs %3 (scale %4)")
+                                    .arg(i)
+                                    .arg(read_frame.samples.at(i))
+                                    .arg(frame.samples.at(i))
+                                    .arg(info.scale)));
+        }
+        QVERIFY(reader.next(&read_frame, &error) == vuprs::client::VbfReader::Result::End);
+        QVERIFY(reader.statistics().hasFooter);
+        QVERIFY(reader.statistics().hasQuantizationStats);
+        QCOMPARE(reader.statistics().minSample, -200000);
+        QCOMPARE(reader.statistics().maxSample, 100000);
+    }
+
 };
 
 QTEST_MAIN(ClientCoreTest)

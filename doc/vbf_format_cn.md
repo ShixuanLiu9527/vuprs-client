@@ -4,7 +4,7 @@
 
 <a href="./vbf_format.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-本文逐字节说明 `.vbf` 文件的结构, 数据类型, 字段含义和读取规则. 客户端实现位于 `record/vbf_format.h`, `record/vbf_format.cpp`, `record/vbf_reader.h`, `record/vbf_reader.cpp` 和 `record/vbf_csv.cpp`. 使用说明见 [usage_cn.md](usage_cn.md).
+本文逐字节说明 `.vbf` 文件的结构, 数据类型, 字段含义和读取规则. 客户端实现位于 `record/vbf_format.h`, `record/vbf_format.cpp`, `record/vbf_reader.h`, `record/vbf_reader.cpp` 和 `record/vbf_csv.cpp`. 可直接使用的 Python 和 MATLAB 读取示例见 [read_recordings_cn.md](read_recordings_cn.md). 使用说明见 [usage_cn.md](usage_cn.md).
 
 ## 1. 约定
 
@@ -24,7 +24,9 @@
 | `uint16` | 2 | 无符号 16 位整数, LE |
 | `uint32` | 4 | 无符号 32 位整数, LE |
 | `uint64` | 8 | 无符号 64 位整数, LE |
+| `int16` | 2 | 有符号 16 位整数, 二进制补码, LE |
 | `int32` | 4 | 有符号 32 位整数, 二进制补码, LE |
+| `float32` | 4 | IEEE 754 binary32, LE |
 | `char[8]` | 8 | 8 个 ASCII 字节 |
 | `bytes[N]` | N | 原始字节序列 |
 | `JSON` | N | UTF-8 编码的 JSON 文本, 无 BOM, 无结尾 NUL |
@@ -37,18 +39,18 @@
 +--------------------------------------+
 | File header (16 + N bytes)           |
 +--------------------------------------+
-| BF record 0 (48 + 4 * C0 bytes)      |
+| BF record 0 (64 + B0 * C0 bytes)     |
 +--------------------------------------+
-| BF record 1 (48 + 4 * C1 bytes)      |
+| BF record 1 (64 + B1 * C1 bytes)     |
 +--------------------------------------+
 | ...                                  |
 +--------------------------------------+
-| Footer (32 bytes)                    |
+| Footer (48 bytes)                    |
 +--------------------------------------+
 ```
 
 - `N` 是文件头 JSON 的字节数.
-- `Ck` 是第 `k` 条 BF 记录的采样数.
+- `Ck` 是第 `k` 条 BF 记录的采样数; `Bk` 在 16 bit 录制时为 2, 32 bit 录制时为 4.
 - BF 记录可以出现 0 次或多次.
 - Footer 在正常停止时写入. 异常退出或强制结束的 `.vbf.part` 可能没有 Footer, 但前面完整的 BF 记录仍然有效.
 
@@ -87,7 +89,9 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 | :--- | :--- | :--- |
 | `format` | string | 固定为 `VUPRS-BF` |
 | `version` | number | 格式版本, 当前为 `1` |
-| `sample_format` | string | 固定为 `int32_q16.16` |
+| `sample_format` | string | 16 bit 录制(默认)为 `int16_symmetric`, 32 bit 录制为 `int32_q16.16` |
+| `bits_per_sample` | number | `16` 或 `32`, 决定记录 payload 的元素宽度 |
+| `quantization` | string | 16 bit 录制为 `symmetric_per_record`, 32 bit 录制为 `none` |
 | `protocol_version` | number | 服务端控制协议版本, 当前为 `1` |
 | `client_version` | string | 客户端版本, 例如 `0.1.0` |
 | `sample_rate_millihz` | number | 录制时的采样率, `Hz * 1000` |
@@ -117,7 +121,9 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 {
   "format": "VUPRS-BF",
   "version": 1,
-  "sample_format": "int32_q16.16",
+  "sample_format": "int16_symmetric",
+  "bits_per_sample": 16,
+  "quantization": "symmetric_per_record",
   "protocol_version": 1,
   "client_version": "0.1.0",
   "sample_rate_millihz": 10000000,
@@ -141,14 +147,14 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 
 写入规则:
 
-- 客户端总是覆盖 `format`, `version` 和 `sample_format` 为固定值, 即使调用方传入了其他值.
+- 客户端总是覆盖 `format`, `version`, `sample_format`, `bits_per_sample` 和 `quantization` 为当前录制位深对应的值, 即使调用方传入了其他值.
 - 客户端保留调用方提供的其他键. 读取方应忽略未知键.
 - 实际写入时使用紧凑 JSON, 不保证缩进, 不保证键的顺序.
 - JSON 文本必须能被解析为对象. 解析失败或不是对象时, 整个文件无效.
 
 ## 5. BF 记录
 
-每条 BF 记录由 48 字节固定头和紧随其后的采样数据组成:
+每条 BF 记录由 64 字节固定头和紧随其后的采样数据组成:
 
 | 偏移 | 大小 | 类型 | 字段 | 含义 |
 | ---: | ---: | :--- | :--- | :--- |
@@ -157,13 +163,19 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 | 2 | 2 | `uint16` | `reserved` | 保留, 写入 0, 读取方忽略 |
 | 4 | 4 | `uint32` | `sample_count` | 采样数 `C` |
 | 8 | 4 | `int32` | `inference_identity` | 推理结果 ID, 无有效结果时为 `-1` |
-| 12 | 4 | `uint32` | `payload_bytes` | 采样数据字节数, 必须等于 `sample_count * 4` |
+| 12 | 4 | `uint32` | `payload_bytes` | 采样数据字节数: 16 bit 为 `C * 2`, 32 bit 为 `C * 4` |
 | 16 | 8 | `uint64` | `sequence` | 服务端 BF 帧序列号 |
 | 24 | 8 | `uint64` | `timestamp_ns` | 服务端发送时间, Unix 纳秒 |
 | 32 | 4 | `uint32` | `sample_rate_millihz` | 该帧采样率, `Hz * 1000` |
 | 36 | 4 | `uint32` | `reserved` | 保留, 写入 0, 读取方忽略 |
 | 40 | 8 | `uint64` | `arrival_ms` | 客户端接收时间, Unix 毫秒 |
-| 48 | `4 * C` | `int32[C]` | `samples` | Q16.16 采样数据, little-endian |
+| 48 | 4 | `int32` | `min_sample` | 该记录内原始 Q16.16 采样的最小值 |
+| 52 | 4 | `int32` | `max_sample` | 该记录内原始 Q16.16 采样的最大值 |
+| 56 | 4 | `float32` | `scale` | 每个 int16 LSB 对应的原始 Q16.16 单位; 32 bit 或全零记录为 `0` |
+| 60 | 4 | `uint32` | `reserved` | 保留, 写入 0, 读取方忽略 |
+| 64 | `2 * C` 或 `4 * C` | `int16[C]` / `int32[C]` | `samples` | 存储的采样数据, little-endian |
+
+`bits_per_sample` 决定 payload 是 `int16[C]` 还是 `int32[C]`; 记录头大小与位深无关.
 
 `flags` 位定义:
 
@@ -174,10 +186,11 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 
 字段说明:
 
-- `sample_count` 可以为 0. 此时 `payload_bytes` 必须为 0, 记录总长仍为 48 字节. 回放时会跳过空帧.
+- `sample_count` 可以为 0. 此时 `payload_bytes` 必须为 0, 记录总长仍为 64 字节. 回放时会跳过空帧.
 - `inference_identity` 为有符号 32 位整数. 推理无效时约定为 `-1`, 但判断是否有效应以 `flags` 的 bit 0 为准.
 - 新版服务端协议把推理结果移出 BF_DATA, 改由 `INFERENCE_DATA` 独立推送, 且不写入 `.vbf`. 因此客户端新录制的实时帧通常为 `flags=0`, `inference_identity=-1`; 这两个字段仅为 `.vbf` 格式兼容保留, 旧录制文件仍按原规则读取.
-- `payload_bytes` 是采样数据字节数, 不包含 48 字节记录头. 读取方必须校验 `payload_bytes == sample_count * 4`.
+- `payload_bytes` 是采样数据字节数, 不包含记录头. 读取方必须校验 `payload_bytes == sample_count * (bits_per_sample / 8)`.
+- `min_sample`, `max_sample` 和 `scale` 描述该记录原始 int32 Q16.16 值的统计信息; 32 bit 记录的 `scale` 为 `0`.
 - `sequence` 由服务端为每个 BF 帧递增. 录制队列丢帧或网络丢帧会造成缺口, 可用于检测丢帧.
 - `timestamp_ns` 是服务端发送时间, 不是文件写入时间.
 - `sample_rate_millihz` 是该帧的采样率. 正常录制所有帧一致; 回放时不一致的帧会被跳过.
@@ -185,11 +198,25 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 
 采样数据编码:
 
+32 bit 模式 (`sample_format = int32_q16.16`, `bits_per_sample = 32`):
+
 - 每个采样是 4 字节 little-endian 二进制补码 `int32`.
 - 数值采用 Q16.16 定点格式: `real = raw / 65536`.
 - 分辨率是 `1 / 65536 = 0.0000152587890625`.
 - 可表示范围为 `-32768.0` 到 `32767.9999847412`.
-- 典型归一化幅度范围是 `-1.0` 到 `1.0`, 但格式本身不做裁剪.
+
+16 bit 模式 (`sample_format = int16_symmetric`, `bits_per_sample = 16`, 默认):
+
+- 每条记录独立量化. 先统计该记录原始采样的最小值 `min_sample` 和最大值 `max_sample`, 然后:
+  - `max_abs = max(abs(min_sample), abs(max_sample))`
+  - `scale = max_abs / 32767`, 以 `float32` 存储 (`max_abs == 0` 时为 `0`)
+  - `q[i] = clamp(round(raw[i] / scale), -32767, 32767)`
+- `q[i]` 以 2 字节 little-endian 二进制补码 `int16` 存储.
+- `scale` 存放在记录头偏移 56, `min_sample` 和 `max_sample` 分别存放在偏移 48 和 52.
+- 还原方式: `raw'[i] = round(q[i] * scale)`; `real = raw' / 65536`.
+- 对称量化不使用 `-32768`, 量化范围为 `[-32767, 32767]`.
+- 单个采样的量化误差不超过 `scale / 2` 个原始 Q16.16 单位.
+- 回放和 CSV 导出使用文件中保存的 `scale` 还原波形.
 
 | raw (十进制) | raw (uint32 hex) | 字节 (LE) | 实际值 |
 | ---: | :--- | :--- | ---: |
@@ -203,9 +230,9 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 | 2147483647 | `0x7FFFFFFF` | `FF FF FF 7F` | 32767.9999847412 |
 | -2147483648 | `0x80000000` | `00 00 00 80` | -32768.0 |
 
-### 5.1 完整记录示例
+### 5.1 完整 32 bit 记录示例
 
-假设一条 BF 记录包含 2 个采样, 推理有效, 推理 ID 为 7, 序列号为 42, 服务端时间戳为 `1700000000000000000` ns, 采样率为 `10000000` mHz (10 kHz), 客户端接收时间为 `1700000000123` ms, 两个采样分别为 `1.0` 和 `-0.5`:
+假设一条 32 bit BF 记录包含 2 个采样, 推理有效, 推理 ID 为 7, 序列号为 42, 服务端时间戳为 `1700000000000000000` ns, 采样率为 `10000000` mHz (10 kHz), 客户端接收时间为 `1700000000123` ms, 两个采样分别为 `1.0` 和 `-0.5`:
 
 | 偏移 | 字段 | 值 | 编码字节 (hex) |
 | ---: | :--- | ---: | :--- |
@@ -220,37 +247,47 @@ JSON 是一个对象, 用于描述录制上下文. 客户端解析后作为回�
 | 32 | `sample_rate_millihz` | 10000000 | `80 96 98 00` |
 | 36 | `reserved` | 0 | `00 00 00 00` |
 | 40 | `arrival_ms` | 1700000000123 | `7B 68 E5 CF 8B 01 00 00` |
-| 48 | `samples[0]` | 1.0, raw 65536 | `00 00 01 00` |
-| 52 | `samples[1]` | -0.5, raw -32768 | `00 80 FF FF` |
+| 48 | `min_sample` | -32768 | `00 80 FF FF` |
+| 52 | `max_sample` | 65536 | `00 00 01 00` |
+| 56 | `scale` | 0.0 | `00 00 00 00` |
+| 60 | `reserved` | 0 | `00 00 00 00` |
+| 64 | `samples[0]` | 1.0, raw 65536 | `00 00 01 00` |
+| 68 | `samples[1]` | -0.5, raw -32768 | `00 80 FF FF` |
 
-整条记录共 56 字节:
+整条记录共 72 字节:
 
 ```text
 01 01 00 00 02 00 00 00 07 00 00 00 08 00 00 00
 2A 00 00 00 00 00 00 00 00 00 2A 36 FE 9C 97 17
 80 96 98 00 00 00 00 00 7B 68 E5 CF 8B 01 00 00
+00 80 FF FF 00 00 01 00 00 00 00 00 00 00 00 00
 00 00 01 00 00 80 FF FF
 ```
 
 ## 6. 文件尾
 
-正常停止录制时写入 32 字节 Footer:
+正常停止录制时写入 48 字节 Footer:
 
 | 偏移 | 大小 | 类型 | 字段 | 含义 |
 | ---: | ---: | :--- | :--- | :--- |
 | 0 | 1 | `uint8` | `type` | 结束标记, 固定为 `0xFF` |
 | 1 | 7 | `uint8[7]` | `reserved` | 保留, 写入 0, 读取方忽略 |
 | 8 | 8 | `uint64` | `frame_count` | BF 记录总数 |
-| 16 | 8 | `uint64` | `payload_bytes` | 所有 BF 记录采样数据字节数之和, 不含 48 字节记录头 |
+| 16 | 8 | `uint64` | `payload_bytes` | 所有 BF 记录存储的采样数据字节数之和, 不含记录头 |
 | 24 | 8 | `uint64` | `end_timestamp_ns` | 最后一条 BF 记录的 `timestamp_ns` |
+| 32 | 4 | `int32` | `min_sample` | 整个录制的原始 Q16.16 采样最小值 |
+| 36 | 4 | `int32` | `max_sample` | 整个录制的原始 Q16.16 采样最大值 |
+| 40 | 4 | `float32` | `scale` | 全局对称量化 scale (`全局 max_abs / 32767`); 32 bit 或空录制为 `0` |
+| 44 | 4 | `uint32` | `reserved` | 保留, 写入 0, 读取方忽略 |
 
 说明:
 
 - `frame_count` 是成功写入文件的 BF 记录数, 不是接收帧数. 录制队列丢帧不会计入.
-- `payload_bytes` 只累计采样数据, 不包含记录头和 Footer.
-- 如果录制期间没有任何 BF 记录, 客户端写入 `frame_count = 0`, `payload_bytes = 0`, 并把 `end_timestamp_ns` 设为当前 Unix 毫秒时间乘 `1e6`.
+- `payload_bytes` 只累计采样数据, 不包含记录头和 Footer, 并按实际存储宽度 (2 或 4 字节) 计算.
+- 如果录制期间没有任何 BF 记录, 客户端写入 `frame_count = 0`, `payload_bytes = 0`, `min_sample = 0`, `max_sample = 0`, `scale = 0`, 并把 `end_timestamp_ns` 设为当前 Unix 毫秒时间乘 `1e6`.
+- Footer 中的 `min_sample`, `max_sample` 和 `scale` 是全局统计信息; 解码每条 16 bit 记录时仍使用记录头中保存的逐记录 `scale`.
 - Footer 是文件的最后一个结构, 后面不应再有数据.
-- 当前客户端读取 Footer 时只检查它是否存在和是否完整, 不与实际记录数交叉校验.
+- 当前客户端读取 Footer 时不与实际记录数交叉校验.
 
 对应 5.1 节的记录, Footer 示例:
 
@@ -259,6 +296,10 @@ offset 0:  FF 00 00 00 00 00 00 00
 offset 8:  01 00 00 00 00 00 00 00   frame_count = 1
 offset 16: 08 00 00 00 00 00 00 00   payload_bytes = 8
 offset 24: 00 00 2A 36 FE 9C 97 17   end_timestamp_ns
+offset 32: 00 80 FF FF               min_sample = -32768
+offset 36: 00 00 01 00               max_sample = 65536
+offset 40: 00 00 00 00               scale = 0.0 (32 bit)
+offset 44: 00 00 00 00               reserved
 ```
 
 ## 7. 录制过程和文件命名
@@ -296,16 +337,17 @@ offset 24: 00 00 2A 36 FE 9C 97 17   end_timestamp_ns
 从文件头后开始循环:
 
 1. 读取 1 字节 `type`. 如果已到文件末尾, 正常结束, 没有 Footer 也算结束.
-2. 如果 `type == 0xFF`, 说明到达 Footer. 读取剩余 31 字节.
-   - 不足 31 字节: 标记为末尾不完整, 正常结束.
-   - 足够 31 字节: 标记为存在 Footer, 正常结束.
-3. 如果 `type == 0x01`, 读取剩余 47 字节记录头.
+2. 如果 `type == 0xFF`, 说明到达 Footer. 读取剩余 47 字节.
    - 不足 47 字节: 标记为末尾不完整, 正常结束.
+   - 足够 47 字节: 标记为存在 Footer, 解析全局 `min_sample`, `max_sample` 和 `scale`, 正常结束.
+3. 如果 `type == 0x01`, 读取剩余 63 字节记录头.
+   - 不足 63 字节: 标记为末尾不完整, 正常结束.
    - 解析 `sample_count` 和 `payload_bytes`.
-   - 如果 `sample_count > 16777216` 或 `payload_bytes != sample_count * 4`, 文件损坏, 返回错误.
+   - 如果 `sample_count > 16777216` 或 `payload_bytes != sample_count * (bits_per_sample / 8)`, 文件损坏, 返回错误.
    - 读取 `payload_bytes` 字节采样数据.
    - 不足时标记为末尾不完整, 正常结束.
-   - 否则解码为完整 BF 记录并继续循环.
+   - 16 bit 记录使用偏移 56 的逐记录 `scale` 解码; 32 bit 记录直接读取 int32.
+   - 解码为完整 BF 记录并继续循环.
 4. `type` 为其他值: 未知记录类型, 返回错误.
 
 ### 8.3 不完整文件
@@ -324,6 +366,7 @@ offset 24: 00 00 2A 36 FE 9C 97 17   end_timestamp_ns
 - `sample_rate_millihz` 非 0 且与首帧采样率不同的帧会被跳过, 跳过数量写入日志.
 - 空帧 (采样数为 0) 会被跳过.
 - 整个文件载入内存. 文件超过 512 MiB 时先提示用户确认.
+- 16 bit 录制使用每条记录保存的 `scale` 还原采样; Footer 存在时日志会显示全局 min/max/scale.
 - 不完整的末尾记录被忽略. 缺少 Footer 时记录提示, 但仍可回放完整记录.
 - 回放和 CSV 导出是只读操作, 不修改源文件.
 
@@ -345,6 +388,10 @@ require(n > 0 && n <= 4 * 1024 * 1024);
 read_exact(n, json_text);
 parse_json_object(json_text);
 
+int bits = json_bits_per_sample_or_from_sample_format(json_text);
+require(bits == 16 || bits == 32);
+int bytes_per_sample = bits / 8;
+
 for (;;)
 {
     uint8_t type;
@@ -352,28 +399,26 @@ for (;;)
         break;                          /* clean end without footer */
     if (type == 0xFF)
     {
-        uint8_t footer[31];
-        if (read_exact_or_eof(footer, 31) != 31)
+        uint8_t footer[48];
+        if (read_exact_or_eof(footer, 47) != 47)
             truncated = true;           /* incomplete footer */
         break;
     }
     if (type != 0x01)
         fail("unknown record type");
 
-    uint8_t rest[47];
-    if (read_exact_or_eof(rest, 47) != 47)
+    uint8_t record[64];
+    record[0] = type;
+    if (read_exact_or_eof(record + 1, 63) != 63)
     {
         truncated = true;               /* incomplete record header */
         break;
     }
-    uint8_t record[48];
-    record[0] = type;
-    memcpy(record + 1, rest, 47);
 
     uint32_t count = le_u32(record + 4);
     uint32_t payload_bytes = le_u32(record + 12);
     require(count <= 16777216);
-    require(payload_bytes == count * 4);
+    require(payload_bytes == count * bytes_per_sample);
 
     uint8_t *payload = malloc(payload_bytes);
     if (read_exact_or_eof(payload, payload_bytes) != payload_bytes)
@@ -382,9 +427,21 @@ for (;;)
         break;
     }
 
+    float record_scale = 0.0f;
+    memcpy(&record_scale, record + 56, 4); /* little-endian float32 on LE hosts */
+
     for (uint32_t i = 0; i < count; ++i)
     {
-        int32_t raw = (int32_t)le_u32(payload + i * 4);
+        int32_t raw;
+        if (bytes_per_sample == 2)
+        {
+            int16_t q = (int16_t)le_u16(payload + i * 2);
+            raw = (int32_t)llround(q * record_scale);
+        }
+        else
+        {
+            raw = (int32_t)le_u32(payload + i * 4);
+        }
         double value = raw / 65536.0;
         /* use value */
     }
@@ -395,10 +452,11 @@ for (;;)
 
 - 当前文件格式版本为 1. 文件头 `version` 字段决定格式, JSON 中的 `version` 是描述性字段, 应与文件头一致.
 - 当前客户端只检查文件头的 `version`. 读取方遇到其他文件头版本应拒绝整个文件, 不要猜测兼容性.
+- 支持 16 bit 对称量化 (默认) 和 32 bit Q16.16 采样; 位深由 `bits_per_sample` 决定. 每条 16 bit 记录保存自身的 `min_sample`, `max_sample` 和 `scale`, Footer 保存全局统计信息.
 - `reserved` 字段和未定义的 `flags` 位必须忽略, 不要用于其他用途.
 - 当前读取方遇到未知记录类型会报错. 如果未来需要增加新记录类型, 必须提升格式版本, 或保证旧读取方能够按长度安全跳过.
 - 新增可选的 JSON 键是兼容的, 旧读取方应忽略未知键.
-- 所有多字节整数固定为 little-endian, 与主机字节序无关.
+- 所有多字节整数和 float32 固定为 little-endian, 与主机字节序无关.
 
 ---
 

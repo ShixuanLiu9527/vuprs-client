@@ -16,7 +16,7 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout, per-pixel min/max downsampling, scientific Y labels and adaptive/fixed/zero-centered Y modes.
 - **Spatial scan** - selectable MVDR-DL / CBF scan, interpolated 1 degree hemisphere heat map on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
 - **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
-- **Recording & playback** - self-describing `.vbf` BF recording with time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
+- **Recording & playback** - self-describing `.vbf` BF recording with selectable 16-bit symmetric quantization (default) or 32-bit samples, time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
 
 ## Software Interface
 
@@ -35,6 +35,7 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 | [Usage](./doc/usage.md) | Connection, control, display, recording, playback, settings and FAQ |
 | [`.vbf` format](./doc/vbf_format.md) | Byte-level file layout, data types and read rules |
 | [`.vscn` format](./doc/scan_format.md) | Scan power recording layout and CSV columns |
+| [Reading recordings](./doc/read_recordings.md) | Python (list) and MATLAB (matrix) reader examples for `.vbf` and `.vscn` |
 | [Network protocol](./doc/protocol_cmd.md) | Control commands, error codes and frame layouts |
 | [Config template](./doc/client_config.json) | Default client configuration |
 

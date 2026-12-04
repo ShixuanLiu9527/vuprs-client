@@ -93,7 +93,7 @@ All numeric parameters still use JSON strings.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (number of elements, `0` when not ready) and `inference_format` (`"q31"`). The client should query this length before receiving inference data.
 
-The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned. `algorithm` is optional: `"mvdr_dl"` (default, with per-bin CBF fallback) or `"cbf"`.
+The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned. `algorithm` is optional: `"mvdr_dl"` (server default, with per-bin CBF fallback) or `"cbf"`. The client defaults to `"cbf"` and always sends the field explicitly. `get_status` reports the active value as `scan_algorithm`.
 
 ### 4.1 Server Limits
 

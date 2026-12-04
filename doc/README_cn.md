@@ -16,7 +16,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 - **BF 波形** - 实时绘制, 自动跟随, 冻结, 缩放平移, 光标读数, 按像素 min/max 降采样, 科学计数法纵轴和自适应/固定/零中心显示模式.
 - **空间扫描** - 可选 MVDR-DL / CBF 扫描, 左侧为 1 度插值半球热力图, 右侧为横向推理柱状图; 支持功率(dB)与线性(a.u.)显示模式.
 - **推理结果** - Q31 tensor 按帧归一化显示, 标记 argmax.
-- **录制回放** - 自描述 `.vbf` BF 录制与时间段回放; `.vscn` 扫描功率录制/回放; 三列 `alt,az,power_db` CSV 导出.
+- **录制回放** - 自描述 `.vbf` BF 录制, 可选 16 bit 对称量化(默认)或 32 bit 原始采样, 支持时间段回放; `.vscn` 扫描功率录制/回放; 三列 `alt,az,power_db` CSV 导出.
 
 ## 软件界面
 
@@ -35,6 +35,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | [使用说明](./usage_cn.md) | 连接, 控制, 显示, 录制, 回放, 设置与常见问题 |
 | [`.vbf` 格式](./vbf_format_cn.md) | 逐字节文件结构, 数据类型与读取规则 |
 | [`.vscn` 格式](./scan_format_cn.md) | 扫描功率录制结构与 CSV 列定义 |
+| [读取录制文件](./read_recordings_cn.md) | Python(list) 与 MATLAB(矩阵) 读取示例 |
 | [网络协议](./protocol_cmd_cn.md) | 控制命令, 错误码与数据帧格式 |
 | [配置模板](./client_config.json) | 客户端默认配置 |
 

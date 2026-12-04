@@ -10,6 +10,7 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSpinBox;
 class QTabWidget;
 
@@ -31,20 +32,28 @@ namespace vuprs
             AlgorithmValues algorithmValues() const { return this->algorithmValues_; }
             AlgorithmValues currentAlgorithmValues() const;
             void setCurrentTab(int index);
+            void setServerReady(bool ready);
+            bool applyChanges();
 
         public slots:
             void accept() override;
             void setAlgorithmValues(const AlgorithmValues &values);
             void setAlgorithmStatus(const QString &text);
+            void setApplyPending();
+            void setApplySuccess();
+            void setApplyFailure(const QString &message);
 
         signals:
             void readAlgorithmRequested();
             void checkAlgorithmRequested();
+            void applyRequested();
 
         private slots:
             void browseRecordingDirectory();
+            void markDirty();
 
         private:
+            void setApplyButtonText(const QString &text);
             AppConfig config_;
             AlgorithmValues algorithmValues_;
             ServerLimits serverLimits_;
@@ -68,6 +77,11 @@ namespace vuprs
             QTabWidget *tabs_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QSpinBox *recordingQueueSpin_ = nullptr;
+            QComboBox *recordingBitDepthCombo_ = nullptr;
+            QPushButton *applyButton_ = nullptr;
+            bool serverReady_ = true;
+            bool applying_ = false;
+            bool dirtyWhileApplying_ = false;
         };
     }
 }

@@ -19,12 +19,6 @@ void vuprs::client::ScanRecordingWriter::setErrorCallback(ErrorCallback callback
     this->errorCallback_ = std::move(callback);
 }
 
-void vuprs::client::ScanRecordingWriter::setFinishCallback(FinishCallback callback)
-{
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    this->finishCallback_ = std::move(callback);
-}
-
 bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonObject &metadata, int queueFrames)
 {
     if (path.trimmed().isEmpty())
@@ -59,7 +53,6 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
     }
     const QString partPath = finalPath + QStringLiteral(".part");
 
-    quint64 run_id = 0;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         if (this->running_ || this->active_)
@@ -75,16 +68,12 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
         this->droppedFrames_ = 0;
         this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
-        this->runId_ = this->nextRunId_++;
-        if (this->runId_ == 0)
-            this->runId_ = this->nextRunId_++;
-        run_id = this->runId_;
     }
 
     try
     {
-        this->thread_ = std::thread([this, partPath, finalPath, metadata, run_id]()
-                                    { this->loop(partPath, finalPath, metadata, run_id); });
+        this->thread_ = std::thread([this, partPath, finalPath, metadata]()
+                                    { this->loop(partPath, finalPath, metadata); });
     }
     catch (const std::exception &e)
     {
@@ -187,12 +176,6 @@ quint64 vuprs::client::ScanRecordingWriter::finalizeFrames() const
     return this->finalizeFrames_;
 }
 
-quint64 vuprs::client::ScanRecordingWriter::runId() const
-{
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->runId_;
-}
-
 void vuprs::client::ScanRecordingWriter::setError(const QString &error)
 {
     ErrorCallback callback;
@@ -208,8 +191,7 @@ void vuprs::client::ScanRecordingWriter::setError(const QString &error)
 
 void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
                                               const QString &finalPath,
-                                              QJsonObject metadata,
-                                              quint64 runId)
+                                              QJsonObject metadata)
 {
     QFile file(partPath);
     bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
@@ -292,14 +274,10 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
             this->setError(QStringLiteral("无法完成扫描录制文件: ") + finalPath);
     }
 
-    FinishCallback finish_callback;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         this->active_ = false;
         this->running_ = false;
-        finish_callback = this->finishCallback_;
     }
     this->condition_.notify_all();
-    if (finish_callback)
-        finish_callback(runId);
 }

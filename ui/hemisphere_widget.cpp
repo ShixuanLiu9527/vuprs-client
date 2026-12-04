@@ -148,16 +148,15 @@ void vuprs::client::HemisphereWidget::updateColorScale()
 
 QRect vuprs::client::HemisphereWidget::circleRect() const
 {
-    const int available = std::max(120, std::min(this->width() - 190, this->height() - 100));
+    const int available = std::max(120, std::min(this->width() - 146, this->height() - 92));
     const int side = std::max(100, available);
-    return QRect(28, 62, side, side);
+    return QRect(20, 58, side, side);
 }
 
 QRectF vuprs::client::HemisphereWidget::colorBarRect() const
 {
     const QRect circle = this->circleRect();
-    const double height = std::max(80.0, circle.height() * 0.74);
-    return QRectF(circle.right() + 34, circle.top(), 22.0, height);
+    return QRectF(circle.right() + 18, circle.top(), 20.0, circle.height());
 }
 
 bool vuprs::client::HemisphereWidget::pointToWidget(const GridPoint &point, QPointF *target) const
@@ -468,10 +467,10 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     }
 
     painter.setPen(kAxis);
-    painter.drawText(QRect(circle.center().x() - 20, circle.top() - 22, 40, 20), Qt::AlignCenter, "N");
-    painter.drawText(QRect(circle.right() + 2, circle.center().y() - 10, 20, 20), Qt::AlignCenter, "E");
-    painter.drawText(QRect(circle.center().x() - 20, circle.bottom() + 2, 40, 20), Qt::AlignCenter, "S");
-    painter.drawText(QRect(circle.left() - 22, circle.center().y() - 10, 20, 20), Qt::AlignCenter, "W");
+    painter.drawText(QRect(circle.center().x() - 20, circle.top() + 2, 40, 20), Qt::AlignCenter, "N");
+    painter.drawText(QRect(circle.right() - 22, circle.center().y() - 10, 20, 20), Qt::AlignCenter, "E");
+    painter.drawText(QRect(circle.center().x() - 20, circle.bottom() - 22, 40, 20), Qt::AlignCenter, "S");
+    painter.drawText(QRect(circle.left() + 2, circle.center().y() - 10, 20, 20), Qt::AlignCenter, "W");
 
     if (this->hasBeam_)
     {
@@ -526,11 +525,11 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(bar);
     painter.setPen(kAxis);
-    painter.drawText(QRectF(bar.right() + 6, bar.top() - 18, 120, 18),
+    painter.drawText(QRectF(bar.right() + 4, bar.top() - 18, 80, 18),
                      Qt::AlignLeft | Qt::AlignVCenter, this->unitLabel());
-    painter.drawText(QRectF(bar.right() + 6, bar.top() - 4, 120, 18),
+    painter.drawText(QRectF(bar.right() + 4, bar.top() - 4, 80, 18),
                      Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMaxValue()));
-    painter.drawText(QRectF(bar.right() + 6, bar.bottom() - 14, 120, 18),
+    painter.drawText(QRectF(bar.right() + 4, bar.bottom() - 14, 80, 18),
                      Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMinValue()));
 
     painter.setPen(kAxis);

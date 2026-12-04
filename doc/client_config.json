@@ -13,7 +13,8 @@
     },
     "recording": {
         "directory": "recordings",
-        "queue_frames": 512
+        "queue_frames": 512,
+        "bit_depth": 16
     },
     "heatmap": {
         "resolution": 256
@@ -21,6 +22,6 @@
     "scan": {
         "points_half": 100,
         "alt_min_deg": 15.0,
-        "algorithm": "mvdr_dl"
+        "algorithm": "cbf"
     }
 }

@@ -141,13 +141,24 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     directory_layout->addWidget(this->recordingDirectoryEdit_, 1);
     directory_layout->addWidget(browse_button);
     this->recordingQueueSpin_ = MakeSpin(32, 8192, this->config_.recordingQueueFrames);
+    this->recordingBitDepthCombo_ = new QComboBox;
+    this->recordingBitDepthCombo_->addItem(QStringLiteral("16 bit (默认)"), 16);
+    this->recordingBitDepthCombo_->addItem(QStringLiteral("32 bit"), 32);
+    const int bit_depth_index =
+        this->recordingBitDepthCombo_->findData(this->config_.recordingBitDepth);
+    this->recordingBitDepthCombo_->setCurrentIndex(bit_depth_index >= 0 ? bit_depth_index : 0);
     this->recordingDirectoryEdit_->setToolTip(
         QStringLiteral("录制文件保存目录. 每次录制会在此新建 task<任务ID>_id<序号>.vbf."));
     recording_form->addRow(QStringLiteral("录制目录"), directory_layout);
+    recording_form->addRow(QStringLiteral("录制位深"), this->recordingBitDepthCombo_);
     recording_form->addRow(QStringLiteral("录制队列帧数"), this->recordingQueueSpin_);
+    SetFieldToolTip(recording_form, this->recordingBitDepthCombo_,
+                    QStringLiteral("16 bit 对每帧做对称量化, 文件更小并记录 min/max/scale; "
+                                   "32 bit 保存完整 Q16.16 原始值. 下一次录制开始时生效."));
     SetFieldToolTip(recording_form, this->recordingQueueSpin_,
                     QStringLiteral("录制线程队列容量, 下一次录制开始时生效."));
-    auto *recording_note = MakeHint(QStringLiteral("录制队列帧数在下一次录制开始时生效."));
+    auto *recording_note = MakeHint(
+        QStringLiteral("录制位深和队列帧数在下一次录制开始时生效."));
     recording_form->addRow(recording_note);
     client_layout->addWidget(recording_panel);
 
@@ -226,8 +237,8 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     auto *scan_form = MakeFormLayout();
     scan_panel->contentLayout()->addLayout(scan_form);
     this->scanAlgorithmCombo_ = new QComboBox;
-    this->scanAlgorithmCombo_->addItem(QStringLiteral("MVDR-DL"), QStringLiteral("mvdr_dl"));
     this->scanAlgorithmCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
+    this->scanAlgorithmCombo_->addItem(QStringLiteral("MVDR-DL"), QStringLiteral("mvdr_dl"));
     const int algorithm_index = this->scanAlgorithmCombo_->findData(this->config_.scanAlgorithm);
     this->scanAlgorithmCombo_->setCurrentIndex(algorithm_index >= 0 ? algorithm_index : 0);
     this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
@@ -237,13 +248,14 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
     scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
     SetFieldToolTip(scan_form, this->scanAlgorithmCombo_,
-                    QStringLiteral("MVDR-DL 使用对角加载协方差; CBF 为常规波束形成."));
+                    QStringLiteral("CBF 为常规波束形成(默认); MVDR-DL 使用对角加载协方差, "
+                                   "求解失败时逐频点回退 CBF. 修改后重新开启扫描生效."));
     SetFieldToolTip(scan_form, this->scanPointsSpin_,
                     QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
     SetFieldToolTip(scan_form, this->scanAltMinSpin_,
                     QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
     auto *scan_note = MakeHint(
-        QStringLiteral("默认 MVDR-DL / 100 / 15 度. 重新开启扫描后生效."));
+        QStringLiteral("默认 CBF / 100 / 15 度. 扫描开启时修改并应用会自动重启扫描."));
     scan_form->addRow(scan_note);
     algorithm_layout->addWidget(scan_panel);
     algorithm_layout->addStretch(1);
@@ -252,9 +264,10 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     layout->addWidget(tabs, 1);
 
     auto *buttons = new QDialogButtonBox;
-    auto *apply_button = buttons->addButton(QStringLiteral("应用"), QDialogButtonBox::AcceptRole);
-    apply_button->setProperty("accent", true);
-    buttons->addButton(QStringLiteral("取消"), QDialogButtonBox::RejectRole);
+    this->applyButton_ = buttons->addButton(QStringLiteral("应用"), QDialogButtonBox::AcceptRole);
+    this->applyButton_->setProperty("accent", true);
+    QPushButton *close_button = buttons->addButton(QStringLiteral("关闭"), QDialogButtonBox::RejectRole);
+    close_button->setToolTip(QStringLiteral("关闭设置窗口; 未应用修改的字段会丢弃."));
     layout->addWidget(buttons);
 
     connect(read_button, &QPushButton::clicked, this, &SettingsDialog::readAlgorithmRequested);
@@ -267,8 +280,21 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     this->defaultWindowSpin_->setValue(
         std::min(this->config_.defaultWindowSeconds, this->defaultWindowSpin_->maximum()));
     connect(browse_button, &QPushButton::clicked, this, &SettingsDialog::browseRecordingDirectory);
-    connect(buttons, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, this, [this]()
+            {
+                if (!this->applying_)
+                    emit this->applyRequested();
+            });
     connect(buttons, &QDialogButtonBox::rejected, this, &SettingsDialog::reject);
+
+    for (QSpinBox *spin : this->findChildren<QSpinBox *>())
+        connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &SettingsDialog::markDirty);
+    for (QDoubleSpinBox *spin : this->findChildren<QDoubleSpinBox *>())
+        connect(spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &SettingsDialog::markDirty);
+    for (QComboBox *combo : this->findChildren<QComboBox *>())
+        connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::markDirty);
+    for (QLineEdit *edit : this->findChildren<QLineEdit *>())
+        connect(edit, &QLineEdit::textEdited, this, &SettingsDialog::markDirty);
 }
 
 void vuprs::client::SettingsDialog::browseRecordingDirectory()
@@ -310,6 +336,7 @@ void vuprs::client::SettingsDialog::setAlgorithmValues(const AlgorithmValues &va
     set_value(this->snapshotWindowSpin_, values.snapshotWindow);
     set_value(this->covarianceIndexSpin_, values.covarianceAverage);
     this->algorithmValues_ = values;
+    this->markDirty();
 }
 
 void vuprs::client::SettingsDialog::setAlgorithmStatus(const QString &text)
@@ -326,18 +353,24 @@ void vuprs::client::SettingsDialog::setCurrentTab(int index)
 
 void vuprs::client::SettingsDialog::accept()
 {
+    if (this->applyChanges())
+        QDialog::accept();
+}
+
+bool vuprs::client::SettingsDialog::applyChanges()
+{
     const QString host = this->hostEdit_->text().trimmed();
     const QString directory = QDir::cleanPath(this->recordingDirectoryEdit_->text().trimmed());
     if (!isValidHost(host))
     {
         QMessageBox::warning(this, QStringLiteral("软件设置"),
                              QStringLiteral("板卡地址格式无效"));
-        return;
+        return false;
     }
     if (directory.isEmpty() || directory == QStringLiteral("."))
     {
         QMessageBox::warning(this, QStringLiteral("软件设置"), QStringLiteral("录制目录不能为空"));
-        return;
+        return false;
     }
 
     const double fs = this->samplingFrequencySpin_->value();
@@ -353,7 +386,7 @@ void vuprs::client::SettingsDialog::accept()
             this, QStringLiteral("软件设置"),
             QStringLiteral("算法参数无效: 需要 0 < 下限 < 上限 < fs/2, 声速 > 0, "
                            "快照 >= 1, 协方差在 [0,1)."));
-        return;
+        return false;
     }
 
     this->config_.host = host;
@@ -368,7 +401,73 @@ void vuprs::client::SettingsDialog::accept()
     this->config_.scanAlgorithm = this->scanAlgorithmCombo_->currentData().toString();
     this->config_.recordingDirectory = directory;
     this->config_.recordingQueueFrames = this->recordingQueueSpin_->value();
+    this->config_.recordingBitDepth = this->recordingBitDepthCombo_->currentData().toInt();
 
     this->algorithmValues_ = this->currentAlgorithmValues();
-    QDialog::accept();
+    return true;
+}
+
+void vuprs::client::SettingsDialog::setServerReady(bool ready)
+{
+    this->serverReady_ = ready;
+    if (this->tabs_ != nullptr)
+        this->tabs_->setTabEnabled(1, ready);
+    if (this->algorithmStatusLabel_ != nullptr && !ready)
+    {
+        this->algorithmStatusLabel_->setText(
+            QStringLiteral("服务器身份未确认, 算法与扫描设置暂不可修改."));
+    }
+}
+
+void vuprs::client::SettingsDialog::setApplyButtonText(const QString &text)
+{
+    if (this->applyButton_ != nullptr)
+        this->applyButton_->setText(text);
+}
+
+void vuprs::client::SettingsDialog::setApplyPending()
+{
+    this->applying_ = true;
+    this->dirtyWhileApplying_ = false;
+    this->setApplyButtonText(QStringLiteral("应用中..."));
+    if (this->applyButton_ != nullptr)
+        this->applyButton_->setEnabled(false);
+}
+
+void vuprs::client::SettingsDialog::setApplySuccess()
+{
+    this->applying_ = false;
+    if (this->dirtyWhileApplying_)
+    {
+        this->dirtyWhileApplying_ = false;
+        this->setApplyButtonText(QStringLiteral("应用"));
+    }
+    else
+    {
+        this->setApplyButtonText(QStringLiteral("应用 ✓"));
+    }
+    if (this->applyButton_ != nullptr)
+        this->applyButton_->setEnabled(true);
+}
+
+void vuprs::client::SettingsDialog::setApplyFailure(const QString &message)
+{
+    this->applying_ = false;
+    this->dirtyWhileApplying_ = false;
+    this->setApplyButtonText(QStringLiteral("应用失败"));
+    if (this->applyButton_ != nullptr)
+        this->applyButton_->setEnabled(true);
+    if (!message.isEmpty())
+        this->setAlgorithmStatus(message);
+}
+
+void vuprs::client::SettingsDialog::markDirty()
+{
+    if (this->applying_)
+    {
+        this->dirtyWhileApplying_ = true;
+        return;
+    }
+    if (this->applyButton_ != nullptr && this->applyButton_->text() != QStringLiteral("应用"))
+        this->applyButton_->setText(QStringLiteral("应用"));
 }
