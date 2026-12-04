@@ -408,8 +408,10 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.fillRect(this->rect(), kBackground);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath background_path;
+    background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    painter.fillPath(background_path, kBackground);
 
     const QRect circle = this->circleRect();
     painter.setPen(QPen(kAxis, 1.2));
@@ -555,8 +557,11 @@ void vuprs::client::HemisphereWidget::drawOverlay(QPainter &painter) const
         return;
     const QFontMetrics metrics(this->font());
     const QRect rect(24, this->height() - 34, metrics.horizontalAdvance(text) + 18, 24);
-    painter.fillRect(rect, QColor(0, 0, 0, 160));
-    painter.setPen(QColor(230, 240, 250));
+    QPainterPath label_path;
+    label_path.addRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    painter.fillPath(label_path, QColor(0, 0, 0, 160));
+    painter.setPen(QPen(QColor(120, 200, 255), 1));
+    painter.drawPath(label_path);
     painter.drawText(rect.adjusted(9, 0, -9, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
 

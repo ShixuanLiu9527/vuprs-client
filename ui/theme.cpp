@@ -54,6 +54,21 @@ QLabel[role="hint"] {
     font-size: 12px;
 }
 
+QToolButton#panelHelp {
+    background: #eef4fb;
+    color: #2f6fd0;
+    border: 1px solid #b9cbe4;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0;
+}
+
+QToolButton#panelHelp:hover {
+    background: #dce8fa;
+    border-color: #8db3e2;
+}
+
 QLabel[role="status"] {
     color: #475569;
 }
@@ -149,6 +164,8 @@ QComboBox QAbstractItemView {
     background: #ffffff;
     color: #1e293b;
     border: 1px solid #ccd7e5;
+    border-radius: 6px;
+    padding: 4px;
     selection-background-color: #e5effc;
     selection-color: #1e293b;
     outline: 0;
@@ -256,6 +273,12 @@ QPlainTextEdit {
     border-radius: 9px;
     padding: 6px;
     selection-background-color: #cfe0f7;
+}
+
+QPlainTextEdit#logView {
+    border: none;
+    border-radius: 0;
+    padding: 2px;
 }
 
 QSlider::groove:horizontal {
@@ -394,8 +417,9 @@ QDialog {
 QToolTip {
     background: #1e293b;
     color: #f8fafc;
-    border: 1px solid #0f172a;
-    padding: 6px 8px;
+    border: 1px solid #334155;
+    padding: 2px 6px;
+    font-size: 13px;
 }
 )");
 }

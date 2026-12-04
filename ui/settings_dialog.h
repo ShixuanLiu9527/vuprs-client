@@ -10,6 +10,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QSpinBox;
+class QTabWidget;
 
 namespace vuprs
 {
@@ -28,6 +29,7 @@ namespace vuprs
             AppConfig config() const { return this->config_; }
             AlgorithmValues algorithmValues() const { return this->algorithmValues_; }
             AlgorithmValues currentAlgorithmValues() const;
+            void setCurrentTab(int index);
 
         public slots:
             void accept() override;
@@ -61,6 +63,7 @@ namespace vuprs
             QDoubleSpinBox *snapshotWindowSpin_ = nullptr;
             QDoubleSpinBox *covarianceIndexSpin_ = nullptr;
             QLabel *algorithmStatusLabel_ = nullptr;
+            QTabWidget *tabs_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QSpinBox *recordingQueueSpin_ = nullptr;
         };

@@ -2,6 +2,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 vuprs::client::PanelCard::PanelCard(const QString &title, QWidget *parent)
@@ -26,6 +27,14 @@ vuprs::client::PanelCard::PanelCard(const QString &title, QWidget *parent)
     this->titleLabel_ = new QLabel(title);
     this->titleLabel_->setObjectName(QStringLiteral("panelTitle"));
     header->addWidget(this->titleLabel_, 1);
+
+    this->helpButton_ = new QToolButton;
+    this->helpButton_->setObjectName(QStringLiteral("panelHelp"));
+    this->helpButton_->setText(QStringLiteral("?"));
+    this->helpButton_->setCursor(Qt::PointingHandCursor);
+    this->helpButton_->setFixedSize(16, 16);
+    this->helpButton_->hide();
+    header->addWidget(this->helpButton_);
     outer->addLayout(header);
 
     this->content_ = new QVBoxLayout;
@@ -37,4 +46,10 @@ vuprs::client::PanelCard::PanelCard(const QString &title, QWidget *parent)
 void vuprs::client::PanelCard::setTitle(const QString &title)
 {
     this->titleLabel_->setText(title);
+}
+
+void vuprs::client::PanelCard::setHelpText(const QString &text)
+{
+    this->helpButton_->setToolTip(text);
+    this->helpButton_->setVisible(!text.isEmpty());
 }

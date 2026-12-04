@@ -334,7 +334,11 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
-    painter.fillRect(this->rect(), kBackground);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath background_path;
+    background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    painter.fillPath(background_path, kBackground);
+    painter.setRenderHint(QPainter::Antialiasing, false);
     const QRect plot = this->plotRect();
     painter.fillRect(plot, kPlotBackground);
 
@@ -492,8 +496,11 @@ void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
     if (text_x + text_width > plot.right())
         text_x = std::max(plot.left() + 4, plot.right() - text_width - 4);
     const QRect text_rect(text_x, plot.top() + 6, text_width, 24);
-    painter.fillRect(text_rect, kOverlay);
-    painter.setPen(QColor(120, 200, 255));
+    QPainterPath label_path;
+    label_path.addRoundedRect(QRectF(text_rect).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    painter.fillPath(label_path, kOverlay);
+    painter.setPen(QPen(QColor(120, 200, 255), 1));
+    painter.drawPath(label_path);
     painter.drawText(text_rect.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
 
@@ -541,8 +548,11 @@ void vuprs::client::WaveformWidget::drawOverlay(QPainter &painter)
                              .arg(value, 0, 'f', 5);
     const QFontMetrics metrics(this->font());
     const QRect text_rect(plot.left() + 8, plot.top() + 6, metrics.horizontalAdvance(text) + 16, 24);
-    painter.fillRect(text_rect, kOverlay);
-    painter.setPen(kCursor);
+    QPainterPath label_path;
+    label_path.addRoundedRect(QRectF(text_rect).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    painter.fillPath(label_path, kOverlay);
+    painter.setPen(QPen(kCursor, 1));
+    painter.drawPath(label_path);
     painter.drawText(text_rect.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
 

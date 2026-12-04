@@ -68,6 +68,7 @@ namespace vuprs
             void onDataTimer();
             void onStatusTimer();
 
+            void onApplyAlgorithmFromMain();
             void onApplyBeamformer();
             void onStart();
             void onStop();
@@ -104,6 +105,7 @@ namespace vuprs
 
         private:
             void buildUi();
+            void showSettings(int tabIndex);
             void setupNetwork();
             void shutdownNetwork();
             void logMessage(const QString &message);
@@ -230,6 +232,10 @@ namespace vuprs
             QLabel *connectionLabel_ = nullptr;
             QLabel *serverInfoLabel_ = nullptr;
 
+            QDoubleSpinBox *fsSpin_ = nullptr;
+            QPushButton *moreAlgorithmButton_ = nullptr;
+            QPushButton *applyParametersButton_ = nullptr;
+
             QComboBox *beamformerCombo_ = nullptr;
             QPushButton *applyBeamformerButton_ = nullptr;
             QPushButton *startButton_ = nullptr;
@@ -245,11 +251,9 @@ namespace vuprs
             QPushButton *scanRecordButton_ = nullptr;
             QPushButton *scanOpenPlaybackButton_ = nullptr;
             QPushButton *scanExportCsvButton_ = nullptr;
-            QLabel *scanRecordStatusLabel_ = nullptr;
 
             QPushButton *recordButton_ = nullptr;
             QPushButton *openPlaybackButton_ = nullptr;
-            QLabel *recordStatusLabel_ = nullptr;
             QProgressDialog *recordingProgress_ = nullptr;
             SettingsDialog *settingsDialog_ = nullptr;
 

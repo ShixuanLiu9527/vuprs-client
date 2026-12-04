@@ -80,7 +80,8 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
     layout->setSpacing(8);
-    auto *tabs = new QTabWidget;
+    this->tabs_ = new QTabWidget;
+    auto *tabs = this->tabs_;
 
     auto *client_page = new QWidget;
     client_page->setObjectName(QStringLiteral("settingsPage"));
@@ -306,6 +307,12 @@ void vuprs::client::SettingsDialog::setAlgorithmStatus(const QString &text)
 {
     if (this->algorithmStatusLabel_ != nullptr)
         this->algorithmStatusLabel_->setText(text);
+}
+
+void vuprs::client::SettingsDialog::setCurrentTab(int index)
+{
+    if (this->tabs_ != nullptr)
+        this->tabs_->setCurrentIndex(index);
 }
 
 void vuprs::client::SettingsDialog::accept()
