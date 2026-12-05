@@ -255,6 +255,8 @@ void vuprs::client::MainWindow::buildUi()
     SetButtonIcon(this->boardButton_, QStringLiteral("link"), kIconOnAccent);
     this->disconnectButton_ = MakeButton(QStringLiteral("断开"));
     SetButtonIcon(this->disconnectButton_, QStringLiteral("disconnect"), kIconIdle);
+    connection_buttons->setContentsMargins(0, 0, 0, 0);
+    connection_buttons->setSpacing(8);
     connection_buttons->addWidget(this->boardButton_);
     connection_buttons->addWidget(this->disconnectButton_);
     connection_form->addRow(connection_buttons);
@@ -309,7 +311,6 @@ void vuprs::client::MainWindow::buildUi()
     this->beamformerCombo_->setMaximumWidth(110);
     this->applyBeamformerButton_ = MakeButton(QStringLiteral("应用算法"));
     this->applyBeamformerButton_->setProperty("accent", true);
-    SetButtonIcon(this->applyBeamformerButton_, QStringLiteral("algorithm"), kIconOnAccent);
     auto *beamformer_row = new QHBoxLayout;
     beamformer_row->setContentsMargins(0, 0, 0, 0);
     beamformer_row->setSpacing(8);
@@ -320,7 +321,7 @@ void vuprs::client::MainWindow::buildUi()
     beam_form->addRow(beamformer_row);
     auto *run_buttons = new QHBoxLayout;
     run_buttons->setContentsMargins(0, 0, 0, 0);
-    run_buttons->setSpacing(12);
+    run_buttons->setSpacing(8);
     this->startButton_ = MakeButton(QStringLiteral("启动"));
     SetButtonIcon(this->startButton_, QStringLiteral("play"), kIconIdle);
     this->stopButton_ = MakeButton(QStringLiteral("停止"));
@@ -348,7 +349,6 @@ void vuprs::client::MainWindow::buildUi()
     beam_form->addRow(direction_row);
     this->applyRedirectButton_ = MakeButton(QStringLiteral("应用指向"));
     this->applyRedirectButton_->setProperty("accent", true);
-    SetButtonIcon(this->applyRedirectButton_, QStringLiteral("target"), kIconOnAccent);
     beam_form->addRow(this->applyRedirectButton_);
     this->recordButton_ = MakeButton(QStringLiteral("开始录制"));
     SetButtonIcon(this->recordButton_, QStringLiteral("record"), kIconOnAccent);
@@ -842,7 +842,9 @@ void vuprs::client::MainWindow::buildUi()
             { this->hemisphereWidget_->setBeamDirection(this->altSpin_->value(), this->azSpin_->value()); });
 
     QMenu *file_menu = this->menuBar()->addMenu(QStringLiteral("文件"));
+    file_menu->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/file.svg"), kIconIdle, 16));
     QAction *open_playback_action = file_menu->addAction(QStringLiteral("打开回放..."));
+    open_playback_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
     open_playback_action->setShortcut(QKeySequence::Open);
     connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenPlayback);
     file_menu->addSeparator();
@@ -852,9 +854,11 @@ void vuprs::client::MainWindow::buildUi()
             { this->close(); });
 
     QAction *settings_action = this->menuBar()->addAction(QStringLiteral("设置"));
+    settings_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/gear.svg"), kIconIdle, 16));
     settings_action->setToolTip(QStringLiteral("软件设置"));
     settings_action->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
     connect(settings_action, &QAction::triggered, this, &MainWindow::onOpenSettings);
+
 }
 
 void vuprs::client::MainWindow::setupNetwork()
@@ -2894,26 +2898,21 @@ void vuprs::client::MainWindow::updateSpectrum()
 
     const qint64 first = buffer->firstSampleIndex();
     const qint64 last = buffer->lastSampleIndex();
-    qint64 span = this->waveformWidget_->viewSpanSamples();
-    if (span <= 0)
-        span = static_cast<qint64>(std::ceil(this->windowSecondsSpin_->value() * rate));
-    qint64 start = std::max<qint64>(first, this->waveformWidget_->viewStartSamples());
-    qint64 end = std::min<qint64>(last, start + span);
+    const qint64 view_span = this->waveformWidget_->viewSpanSamples();
+    qint64 view_end = std::min<qint64>(
+        last, this->waveformWidget_->viewStartSamples() + std::max<qint64>(1, view_span));
+    if (view_end <= first)
+        view_end = last;
+    const qint64 fft_span = std::max<qint64>(
+        16, std::min<qint64>(SpectrumWidget::kMaxInputSamples,
+                             static_cast<qint64>(std::llround(rate))));
+    const qint64 start = std::max<qint64>(first, view_end - fft_span);
+    const qint64 end = view_end;
     if (end <= start)
         return;
-    if (end - start > SpectrumWidget::kMaxInputSamples)
-    {
-        start = end - SpectrumWidget::kMaxInputSamples;
-    }
 
     QVector<float> samples;
-    samples.reserve(static_cast<int>(end - start));
-    for (qint64 index = start; index < end; ++index)
-    {
-        float value = 0.0f;
-        if (buffer->sampleAt(index, &value))
-            samples.append(value);
-    }
+    buffer->copyRange(start, end, &samples);
     if (samples.size() < 16)
         return;
     this->spectrumWidget_->setInput(samples, rate);
@@ -3057,8 +3056,9 @@ void vuprs::client::MainWindow::updateScanControlsUi()
         return;
     this->scanToggleButton_->setText(this->scanEnabled_ ? QStringLiteral("关闭扫描")
                                                         : QStringLiteral("开启扫描"));
-    SetButtonAccent(this->scanToggleButton_, true);
-    SetButtonIcon(this->scanToggleButton_, QStringLiteral("radar"), kIconOnAccent);
+    SetButtonAccent(this->scanToggleButton_, this->scanEnabled_);
+    SetButtonIcon(this->scanToggleButton_, QStringLiteral("radar"),
+                  this->scanEnabled_ ? kIconOnAccent : kIconIdle);
     this->scanToggleButton_->setEnabled(this->serverReady());
     this->scanToggleButton_->setToolTip(
         this->scanEnabled_

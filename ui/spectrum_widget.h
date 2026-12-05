@@ -51,7 +51,8 @@ namespace vuprs
             };
 
             void workerLoop();
-            static Result compute(const QVector<float> &samples, double sampleRateHz);
+            Result compute(const QVector<float> &samples, double sampleRateHz);
+            void destroyPlan();
 
             std::thread worker_;
             std::mutex mutex_;
@@ -65,6 +66,10 @@ namespace vuprs
             Result result_;
             QTimer *refreshTimer_ = nullptr;
             bool hasData_ = false;
+            void *plan_ = nullptr;
+            double *planInput_ = nullptr;
+            void *planOutput_ = nullptr;
+            int planSize_ = 0;
         };
     }
 }

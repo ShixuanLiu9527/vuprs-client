@@ -355,19 +355,6 @@ QMenuBar {
     padding: 2px 4px;
 }
 
-QMenuBar::item {
-    background: transparent;
-    color: #334155;
-    border-radius: 6px;
-    padding: 4px 10px;
-    margin: 1px 2px;
-}
-
-QMenuBar::item:selected {
-    background: #edf2f7;
-    color: #2f5f95;
-}
-
 QMenu {
     background: #ffffff;
     border: 1px solid #d8e1ec;

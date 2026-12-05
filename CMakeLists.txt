@@ -9,6 +9,13 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Test Svg)
 
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ENABLE_THREADS OFF CACHE BOOL "" FORCE)
+set(ENABLE_OPENMP OFF CACHE BOOL "" FORCE)
+set(DISABLE_FORTRAN ON CACHE BOOL "" FORCE)
+add_subdirectory(3rdparty/fftw3 EXCLUDE_FROM_ALL)
+
 add_library(vuprs_client_core STATIC
     core/frame_protocol.cpp
     core/fibonacci.cpp
@@ -47,7 +54,8 @@ add_executable(vuprs_client
     ui/theme.cpp
     ui/icons.qrc
 )
-target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets Qt6::Svg)
+target_include_directories(vuprs_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3/api)
+target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets Qt6::Svg fftw3)
 if(WIN32)
     set_target_properties(vuprs_client PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()

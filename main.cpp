@@ -3,12 +3,78 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QFont>
+#include <QFontMetrics>
 #include <QIcon>
+#include <QPainter>
 #include <QPixmap>
+#include <QProxyStyle>
+#include <QStyleOptionMenuItem>
 #include <QTimer>
 #include "ui/app_icon.h"
 #include "ui/main_window.h"
 #include "ui/theme.h"
+
+namespace
+{
+    class EdgeMenuStyle : public QProxyStyle
+    {
+    public:
+        EdgeMenuStyle() : QProxyStyle(QStringLiteral("Fusion")) {}
+
+        QSize sizeFromContents(ContentsType type, const QStyleOption *option,
+                               const QSize &size, const QWidget *widget) const override
+        {
+            QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
+            if (type == CT_MenuBarItem)
+            {
+                if (const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option))
+                {
+                    if (!item->icon.isNull())
+                    {
+                        const int text_width =
+                            QFontMetrics(item->font).horizontalAdvance(item->text);
+                        const int required = 8 + 16 + 6 + text_width + 8;
+                        result.setWidth(std::max(result.width(), required));
+                    }
+                }
+            }
+            return result;
+        }
+
+        void drawControl(ControlElement element, const QStyleOption *option,
+                         QPainter *painter, const QWidget *widget) const override
+        {
+            if (element != CE_MenuBarItem)
+            {
+                QProxyStyle::drawControl(element, option, painter, widget);
+                return;
+            }
+            const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
+            if (item == nullptr || item->icon.isNull())
+            {
+                QProxyStyle::drawControl(element, option, painter, widget);
+                return;
+            }
+
+            painter->save();
+            const bool selected = (item->state & State_Selected) != 0;
+            if (selected)
+                painter->fillRect(item->rect, item->palette.highlight());
+
+            const int icon_side = 16;
+            const QRect icon_rect(item->rect.left() + 8,
+                                  item->rect.center().y() - icon_side / 2,
+                                  icon_side, icon_side);
+            item->icon.paint(painter, icon_rect, Qt::AlignCenter,
+                             selected ? QIcon::Selected : QIcon::Normal);
+            const QRect text_rect = item->rect.adjusted(8 + icon_side + 6, 0, -8, 0);
+            painter->setPen(selected ? item->palette.color(QPalette::HighlightedText)
+                                     : item->palette.color(QPalette::WindowText));
+            painter->drawText(text_rect, Qt::AlignLeft | Qt::AlignVCenter, item->text);
+            painter->restore();
+        }
+    };
+}
 
 int main(int argc, char *argv[])
 {
@@ -16,13 +82,15 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("VUPRS"));
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
-    QApplication::setStyle(QStringLiteral("Fusion"));
+    QApplication::setStyle(new EdgeMenuStyle);
     QFont app_font;
-    app_font.setFamilies({QStringLiteral("Microsoft YaHei UI"),
+    app_font.setFamilies({QStringLiteral("Segoe UI Variable Text"),
                           QStringLiteral("Segoe UI"),
-                          QStringLiteral("Microsoft YaHei")});
+                          QStringLiteral("Microsoft YaHei UI")});
     app_font.setPointSize(10);
     app_font.setStyleHint(QFont::SansSerif);
+    app_font.setHintingPreference(QFont::PreferFullHinting);
+    app_font.setStyleStrategy(QFont::PreferAntialias);
     QApplication::setFont(app_font);
     app.setWindowIcon(vuprs::client::makeAppIcon());
     app.setStyleSheet(vuprs::client::appStyleSheet());

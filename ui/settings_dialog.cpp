@@ -77,7 +77,8 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     : QDialog(parent), config_(config), algorithmValues_(algorithm), serverLimits_(limits)
 {
     this->setWindowTitle(QStringLiteral("软件设置"));
-    this->setWindowIcon(makeAppIcon());
+    this->setWindowIcon(vuprs::client::makeSvgIcon(
+        QStringLiteral(":/icons/action/gear.svg"), QColor(63, 111, 168), 24));
     this->setObjectName(QStringLiteral("settingsDialog"));
     this->setMinimumWidth(520);
 

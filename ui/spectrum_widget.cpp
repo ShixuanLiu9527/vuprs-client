@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <complex>
 #include <limits>
 #include <vector>
+#include <fftw3.h>
 #include <QFontMetrics>
 #include <QPainter>
 #include <QPainterPath>
@@ -19,48 +19,6 @@ namespace
     const QColor kText(225, 235, 245);
     const QColor kCurve(70, 210, 180);
     constexpr double kPi = 3.14159265358979323846;
-
-    void Fft(std::vector<double> *real, std::vector<double> *imag)
-    {
-        const size_t n = real->size();
-        for (size_t i = 1, j = 0; i < n; ++i)
-        {
-            size_t bit = n >> 1;
-            for (; j & bit; bit >>= 1)
-                j ^= bit;
-            j ^= bit;
-            if (i < j)
-            {
-                std::swap((*real)[i], (*real)[j]);
-                std::swap((*imag)[i], (*imag)[j]);
-            }
-        }
-        for (size_t length = 2; length <= n; length <<= 1)
-        {
-            const double angle = -2.0 * kPi / static_cast<double>(length);
-            const double w_len_real = std::cos(angle);
-            const double w_len_imag = std::sin(angle);
-            for (size_t i = 0; i < n; i += length)
-            {
-                double w_real = 1.0;
-                double w_imag = 0.0;
-                for (size_t j = 0; j < length / 2; ++j)
-                {
-                    const size_t even = i + j;
-                    const size_t odd = i + j + length / 2;
-                    const double odd_real = (*real)[odd] * w_real - (*imag)[odd] * w_imag;
-                    const double odd_imag = (*real)[odd] * w_imag + (*imag)[odd] * w_real;
-                    (*real)[odd] = (*real)[even] - odd_real;
-                    (*imag)[odd] = (*imag)[even] - odd_imag;
-                    (*real)[even] += odd_real;
-                    (*imag)[even] += odd_imag;
-                    const double next_real = w_real * w_len_real - w_imag * w_len_imag;
-                    w_imag = w_real * w_len_imag + w_imag * w_len_real;
-                    w_real = next_real;
-                }
-            }
-        }
-    }
 
     QString FormatFrequency(double hz)
     {
@@ -102,6 +60,7 @@ vuprs::client::SpectrumWidget::~SpectrumWidget()
     this->condition_.notify_all();
     if (this->worker_.joinable())
         this->worker_.join();
+    this->destroyPlan();
 }
 
 void vuprs::client::SpectrumWidget::setInput(const QVector<float> &samples, double sampleRateHz)
@@ -163,6 +122,26 @@ void vuprs::client::SpectrumWidget::workerLoop()
     }
 }
 
+void vuprs::client::SpectrumWidget::destroyPlan()
+{
+    if (this->plan_ != nullptr)
+    {
+        fftw_destroy_plan(static_cast<fftw_plan>(this->plan_));
+        this->plan_ = nullptr;
+    }
+    if (this->planInput_ != nullptr)
+    {
+        fftw_free(this->planInput_);
+        this->planInput_ = nullptr;
+    }
+    if (this->planOutput_ != nullptr)
+    {
+        fftw_free(this->planOutput_);
+        this->planOutput_ = nullptr;
+    }
+    this->planSize_ = 0;
+}
+
 vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     const QVector<float> &samples, double sampleRateHz)
 {
@@ -175,35 +154,56 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     const int available = static_cast<int>(samples.size());
     int source = std::min(available, kMaxInputSamples);
     const int offset = available - source;
-    int fft_size = 1;
-    while (fft_size < source)
-        fft_size <<= 1;
-    fft_size = std::max(2, fft_size);
+    const int fft_size = source;
+    if (fft_size < 2)
+        return result;
     result.fftSize = fft_size;
 
-    std::vector<double> real(fft_size, 0.0);
-    std::vector<double> imag(fft_size, 0.0);
+    if (this->planSize_ != fft_size || this->plan_ == nullptr)
+    {
+        this->destroyPlan();
+        this->planInput_ = static_cast<double *>(
+            fftw_malloc(sizeof(double) * static_cast<size_t>(fft_size)));
+        this->planOutput_ = fftw_malloc(
+            sizeof(fftw_complex) * static_cast<size_t>(fft_size / 2 + 1));
+        if (this->planInput_ == nullptr || this->planOutput_ == nullptr)
+        {
+            this->destroyPlan();
+            return result;
+        }
+        this->plan_ = fftw_plan_dft_r2c_1d(
+            fft_size, this->planInput_,
+            static_cast<fftw_complex *>(this->planOutput_), FFTW_ESTIMATE);
+        if (this->plan_ == nullptr)
+        {
+            this->destroyPlan();
+            return result;
+        }
+        this->planSize_ = fft_size;
+    }
+
     double window_sum = 0.0;
     for (int i = 0; i < source; ++i)
     {
         const double window = source > 1
                                   ? 0.5 * (1.0 - std::cos(2.0 * kPi * i / (source - 1)))
                                   : 1.0;
-        real[i] = static_cast<double>(samples.at(offset + i)) * window;
+        this->planInput_[i] = static_cast<double>(samples.at(offset + i)) * window;
         window_sum += window;
     }
     if (window_sum <= 0.0)
         window_sum = 1.0;
+    fftw_execute(static_cast<fftw_plan>(this->plan_));
 
-    Fft(&real, &imag);
-
+    const fftw_complex *spectrum = static_cast<const fftw_complex *>(this->planOutput_);
     const int bins = fft_size / 2 + 1;
     result.frequencies.resize(bins);
     result.magnitudes.resize(bins);
     for (int k = 0; k < bins; ++k)
     {
-        const double magnitude = std::sqrt(real[k] * real[k] + imag[k] * imag[k]) /
-                                 (window_sum * 0.5);
+        const double magnitude =
+            std::sqrt(spectrum[k][0] * spectrum[k][0] + spectrum[k][1] * spectrum[k][1]) /
+            (window_sum * 0.5);
         const double gain = (k == 0 || k == fft_size / 2) ? 1.0 : 2.0;
         result.frequencies[k] = static_cast<double>(k) * sampleRateHz / fft_size;
         result.magnitudes[k] = magnitude * gain;
@@ -293,13 +293,27 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     }
 
     const double value_span = std::max(1e-12, max_value - min_value);
+    const int bins = result.magnitudes.size();
+    const int columns = std::max(1, plot.width());
     QPainterPath curve;
     bool started = false;
-    for (int i = 0; i < result.magnitudes.size(); ++i)
+    for (int column = 0; column < columns; ++column)
     {
+        const int bin_begin = static_cast<int>(
+            static_cast<qint64>(column) * bins / columns);
+        if (bin_begin >= bins)
+            break;
+        const int bin_end = std::max<int>(
+            bin_begin + 1,
+            static_cast<int>(static_cast<qint64>(column + 1) * bins / columns));
+        double peak = 0.0;
+        for (int bin = bin_begin; bin < std::min(bin_end, bins); ++bin)
+            peak = std::max(peak, result.magnitudes[bin]);
+        const double frequency = (bin_begin + std::min(bin_end, bins) - 1) * 0.5 *
+                                 result.sampleRateHz / std::max(1, result.fftSize);
         const double x = plot.left() +
-                         plot.width() * result.frequencies[i] / std::max(1.0, nyquist);
-        const double clamped = std::max(min_value, std::min(max_value, result.magnitudes[i]));
+                         plot.width() * frequency / std::max(1.0, nyquist);
+        const double clamped = std::max(min_value, std::min(max_value, peak));
         const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;
         if (!started)
         {

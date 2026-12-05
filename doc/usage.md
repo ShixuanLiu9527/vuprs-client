@@ -242,7 +242,7 @@ The default for both live display and `.vbf` playback is `Zero-center adaptive`.
 
 ### 7.3 Spectrum
 
-The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the current display window (the same time range shown in the waveform); the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. Changing the display length changes the FFT window after the new length is applied. At most 262144 samples from the end of the display window are used for one FFT update, so very long windows stay responsive.
+The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of a fixed 1-second window ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. The FFT window is independent of the display length, so changing the display length does not slow the analysis.
 
 The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
