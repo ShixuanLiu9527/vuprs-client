@@ -59,6 +59,16 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 默认 Release 构建, 构建后运行测试, 产物为 `build/vuprs_client.exe`. Qt/MinGW 路径可通过 `QT_ROOT` 和 `MINGW_BIN` 覆盖.
 
+## 打包
+
+生成可拷贝到其它 Windows 电脑的绿色版目录和 zip (包含 Qt DLL, 平台插件和 MinGW 运行库):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
+```
+
+产物为 `build-portable/VUPRS-Client/` 和 `build-portable/VUPRS-Client-portable.zip`. 目标电脑无需安装 Qt, 拷贝或解压整个目录后运行 `vuprs_client.exe` 即可. 加 `-SkipBuild` 可直接打包当前 exe; `-BuildDir`, `-OutDir`, `-NoZip` 可覆盖默认路径或跳过压缩.
+
 ## 运行
 
 ```bash
@@ -90,6 +100,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | `ui/dialogs/` | 设置与时间段对话框 |
 | `3rdparty/fftw3/` | 频谱使用的 FFTW 源码 |
 | `tests/` | 协议, 网格, 缓冲, 配置, 录制与回放测试 |
+| `scripts/` | 打包脚本 |
 | `doc/` | 使用说明, 协议与文件格式文档 |
 | `build.sh` | 构建脚本 |
 | `CMakeLists.txt` | 构建定义 |

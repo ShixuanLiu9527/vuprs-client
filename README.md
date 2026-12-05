@@ -59,6 +59,16 @@ Run in Git Bash:
 
 Release build by default; tests run after the build and the output is `build/vuprs_client.exe`. Override the Qt/MinGW paths with `QT_ROOT` and `MINGW_BIN`.
 
+## Package
+
+Build a portable Windows folder and zip (Qt DLLs, platform plugins and the MinGW runtime included):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
+```
+
+The result is `build-portable/VUPRS-Client/` and `build-portable/VUPRS-Client-portable.zip`. Copy or unzip the whole folder on the target PC; Qt does not need to be installed. Use `-SkipBuild` to package the current executable, and `-BuildDir`, `-OutDir` or `-NoZip` to override the defaults.
+
 ## Run
 
 ```bash
@@ -90,6 +100,7 @@ See [Usage](./doc/usage.md) for details.
 | `ui/dialogs/` | Settings and time-range dialogs |
 | `3rdparty/fftw3/` | Vendored FFTW source used by the spectrum panel |
 | `tests/` | Protocol, grid, buffer, configuration, recording and playback tests |
+| `scripts/` | Packaging scripts |
 | `doc/` | Usage, protocol and file-format documents |
 | `build.sh` | Build script |
 | `CMakeLists.txt` | Build definition |
