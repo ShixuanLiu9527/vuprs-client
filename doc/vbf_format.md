@@ -99,7 +99,7 @@ The JSON is an object describing the recording context. The client parses it as 
 | `start_utc` | string | Recording start time, ISO 8601 UTC with milliseconds, e.g. `2023-11-14T22:13:20.000Z` |
 | `task_id` | string | Task ID, 4 decimal digits, left-padded with zeros |
 | `recording_index` | number | Recording index within this task, starting from `1` |
-| `beamformer` | string | Beamforming algorithm selected at recording time: `dcrcb`, `mvdr` or `cbf` |
+| `beamformer` | string | Beamforming algorithm selected at recording time: `dcrcb`, `mvdr`, `cbf` or `no_bf` |
 | `target_alt_deg` | number | Target elevation angle at recording time, in degrees |
 | `target_az_deg` | number | Target azimuth angle at recording time, in degrees |
 | `algorithm` | object | Algorithm parameters at recording time, see the table below |
