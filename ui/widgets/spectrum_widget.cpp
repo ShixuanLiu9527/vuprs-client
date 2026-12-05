@@ -1,4 +1,4 @@
-#include "ui/spectrum_widget.h"
+#include "ui/widgets/spectrum_widget.h"
 
 #include <algorithm>
 #include <cmath>
@@ -238,8 +238,8 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         has_data = this->hasData_;
     }
 
-    const QRect plot(58, 48, std::max(80, this->width() - 88),
-                     std::max(40, this->height() - 88));
+    const QRect plot(50, 34, std::max(80, this->width() - 70),
+                     std::max(40, this->height() - 64));
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.fillRect(plot, kPlotBackground);
 
@@ -266,12 +266,10 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         painter.setPen(kAxis);
         painter.drawText(QRect(2, y - 9, plot.left() - 8, 18),
                          Qt::AlignRight | Qt::AlignVCenter,
-                         QString::number(value, 'g', 2));
+                         QString::number(value, 'e', 1));
         painter.setPen(QPen(kGrid, 1));
     }
     painter.setPen(kAxis);
-    painter.drawText(QRect(2, plot.top() - 18, plot.left() - 8, 16),
-                     Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("幅度"));
 
     const double nyquist = result.sampleRateHz > 0.0 ? result.sampleRateHz / 2.0 : 0.0;
     for (int i = 0; i <= 4; ++i)

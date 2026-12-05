@@ -21,6 +21,7 @@ void vuprs::client::ScanRecordingWriter::setErrorCallback(ErrorCallback callback
 
 bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonObject &metadata, int queueFrames)
 {
+    Q_UNUSED(queueFrames);
     if (path.trimmed().isEmpty())
     {
         this->setError(QStringLiteral("扫描录制路径为空"));
@@ -58,7 +59,6 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
         if (this->running_.load() || this->active_.load())
             return false;
         this->queue_.clear();
-        this->queueCapacity_ = queueFrames <= 0 ? 1 : queueFrames;
         this->active_.store(true);
         this->stopRequested_.store(false);
         this->running_.store(true);
@@ -67,7 +67,6 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
         this->framesWritten_.store(0);
         this->payloadBytes_.store(0);
         this->droppedFrames_.store(0);
-        this->droppedOnContention_.store(0);
         this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
     }
@@ -93,20 +92,10 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
 
 void vuprs::client::ScanRecordingWriter::enqueue(const ScanFrame &frame)
 {
-    // Never block the network thread on the writer mutex; drop instead.
-    std::unique_lock<std::mutex> lock(this->mutex_, std::try_to_lock);
-    if (!lock.owns_lock())
-    {
-        this->droppedOnContention_.fetch_add(1);
-        return;
-    }
+    // Dedicated recording queue: never drop frames once recording started.
+    std::lock_guard<std::mutex> lock(this->mutex_);
     if (!this->active_.load())
         return;
-    while (this->queue_.size() >= this->queueCapacity_)
-    {
-        this->queue_.dequeue();
-        this->droppedFrames_.fetch_add(1);
-    }
     this->queue_.enqueue(frame);
     this->condition_.notify_one();
 }
@@ -167,7 +156,7 @@ quint64 vuprs::client::ScanRecordingWriter::payloadBytes() const
 
 quint64 vuprs::client::ScanRecordingWriter::droppedFrames() const
 {
-    return this->droppedFrames_.load() + this->droppedOnContention_.load();
+    return this->droppedFrames_.load();
 }
 
 qint64 vuprs::client::ScanRecordingWriter::startedMs() const

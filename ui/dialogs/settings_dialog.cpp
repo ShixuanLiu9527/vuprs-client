@@ -1,4 +1,4 @@
-#include "ui/settings_dialog.h"
+#include "ui/dialogs/settings_dialog.h"
 
 #include <algorithm>
 #include <QComboBox>
@@ -18,7 +18,7 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include "ui/app_icon.h"
-#include "ui/panel_card.h"
+#include "ui/widgets/panel_card.h"
 
 namespace
 {
@@ -144,7 +144,6 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     auto *browse_button = new QPushButton(QStringLiteral("选择目录..."));
     directory_layout->addWidget(this->recordingDirectoryEdit_, 1);
     directory_layout->addWidget(browse_button);
-    this->recordingQueueSpin_ = MakeSpin(32, 8192, this->config_.recordingQueueFrames);
     this->recordingBitDepthCombo_ = new QComboBox;
     this->recordingBitDepthCombo_->addItem(QStringLiteral("16 bit (默认)"), 16);
     this->recordingBitDepthCombo_->addItem(QStringLiteral("32 bit"), 32);
@@ -155,14 +154,11 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
         QStringLiteral("录制文件保存目录. 每次录制会在此新建 task<任务ID>_id<序号>.vbf."));
     recording_form->addRow(QStringLiteral("录制目录"), directory_layout);
     recording_form->addRow(QStringLiteral("录制位深"), this->recordingBitDepthCombo_);
-    recording_form->addRow(QStringLiteral("录制队列帧数"), this->recordingQueueSpin_);
     SetFieldToolTip(recording_form, this->recordingBitDepthCombo_,
                     QStringLiteral("16 bit 对每帧做对称量化, 文件更小并记录 min/max/scale; "
                                    "32 bit 保存完整 Q16.16 原始值. 下一次录制开始时生效."));
-    SetFieldToolTip(recording_form, this->recordingQueueSpin_,
-                    QStringLiteral("录制线程队列容量, 下一次录制开始时生效."));
     auto *recording_note = MakeHint(
-        QStringLiteral("录制位深和队列帧数在下一次录制开始时生效."));
+        QStringLiteral("录制位深在下一次录制开始时生效; 录制帧不丢弃."));
     recording_form->addRow(recording_note);
     client_layout->addWidget(recording_panel);
 
@@ -426,7 +422,6 @@ bool vuprs::client::SettingsDialog::applyChanges()
     this->config_.scanAltMinDeg = this->scanAltMinSpin_->value();
     this->config_.scanAlgorithm = this->scanAlgorithmCombo_->currentData().toString();
     this->config_.recordingDirectory = directory;
-    this->config_.recordingQueueFrames = this->recordingQueueSpin_->value();
     this->config_.recordingBitDepth = this->recordingBitDepthCombo_->currentData().toInt();
 
     this->algorithmValues_ = this->currentAlgorithmValues();

@@ -1,4 +1,4 @@
-#include "ui/waveform_widget.h"
+#include "ui/widgets/waveform_widget.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,7 +174,7 @@ void vuprs::client::WaveformWidget::setYZeroRange(double amplitude)
 
 QRect vuprs::client::WaveformWidget::plotRect() const
 {
-    return QRect(118, 28, std::max(50, this->width() - 138), std::max(50, this->height() - 62));
+    return QRect(76, 28, std::max(50, this->width() - 96), std::max(50, this->height() - 62));
 }
 
 qint64 vuprs::client::WaveformWidget::currentSpanSamples() const
@@ -384,7 +384,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
         const double value = maximum - (maximum - minimum) * i / 4.0;
         painter.setPen(kAxis);
         painter.drawText(QRect(0, y - 9, plot.left() - 8, 18), Qt::AlignRight | Qt::AlignVCenter,
-                         QString::number(value, 'e', 2));
+                         QString::number(value, 'e', 1));
         painter.setPen(QPen(kGrid, 1));
     }
     if (minimum < 0.0f && maximum > 0.0f)

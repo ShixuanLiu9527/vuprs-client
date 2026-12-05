@@ -272,7 +272,7 @@ A server connection is required before recording. When not connected, clicking `
 3. Recording progress and any writer errors are written to the `Log` card in the `System status` tab.
 4. After clicking `Stop recording`, the client finalizes the file in the background. The button shows `Saving...`, while the status bar and the `Background saving` row in the `System status` tab show written/pending frames; the live display stays responsive. When finished, the saved path is written to the log and status bar, with no modal dialog.
 
-Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the UI polls the writer state on its status timer (about every 500 ms), so receiving and rendering continue while the file is completed and the UI thread never joins the writer during normal saving. There is another queue between the network receive queue and the writer thread; when it is full, the oldest frames are dropped and counted. Dropped frames cause `sequence` gaps in the recording file, but the written records remain valid.
+Recording writes continuously in a separate writer thread. Finalization after `Stop recording` runs in the background as well; the UI polls the writer state on its status timer (about every 500 ms), so receiving and rendering continue while the file is completed and the UI thread never joins the writer during normal saving. The display queue and the recording queue are separate. The display queue drops old frames when the renderer falls behind; the recording queue never drops frames once recording starts, and a dedicated writer thread saves them continuously. This keeps the display responsive without losing recorded frames.
 
 The recording bit depth is configured in Settings -> `Client` -> `Recording` and applies to the next recording. The default is 16 bit: each record is symmetrically quantized to int16, and the record header stores the original minimum, maximum and quantization scale; the footer stores global min/max/scale. Select 32 bit to store the full Q16.16 int32 samples. Playback and CSV export reconstruct the waveform using the stored scale. See [vbf_format.md](vbf_format.md) for the binary fields.
 
@@ -290,7 +290,7 @@ Only BF waveforms are recorded in `.vbf`. Spatial scan power is stored separatel
 
 Playback can be opened through the following entry points:
 
-- Menu `File -> Open playback...`, shortcut `Ctrl+O`.
+- Top-bar `File` button -> `Open playback...`, shortcut `Ctrl+O`.
 - `Open playback...` next to `Start recording` in the `Beam control` group.
 - Command line `--playback <file>`.
 
@@ -386,7 +386,7 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has three tabs:
+Open the `Software settings` dialog via the top-bar `Settings` button or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has three tabs:
 
 - `Client`: server address and timeouts, waveform, and recording.
 - `Algorithm & scan`: algorithm parameters and scan parameters.
@@ -403,7 +403,6 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 | Client | Waveform | Receive queue frames | 256 | 32 to 4096 | Next startup |
 | Client | Recording | Recording directory | `recordings` | Non-empty | After `Apply`, used by recordings and playback dialogs |
 | Client | Recording | Recording bit depth | 16 bit | 16 or 32 bit | Next recording start |
-| Client | Recording | Recording queue frames | 512 | 32 to 8192 | Next recording start |
 | Algorithm & scan | Algorithm | Sampling rate fs | 10000 Hz | Server-limited, default 10 to 120000 | On `Apply` |
 | Algorithm & scan | Algorithm | Speed of sound | 346 m/s | 1 to 100000 | On `Apply` |
 | Algorithm & scan | Algorithm | Passband lower limit | 500 Hz | 0.1 to 60000, less than the upper limit | On `Apply` |
@@ -440,7 +439,6 @@ Configuration file fields:
 | `scan.alt_min_deg` | number | Scan minimum elevation, default 15 |
 | `scan.algorithm` | string | `cbf` (default) or `mvdr_dl` (with per-bin CBF fallback) |
 | `recording.directory` | string | Recording directory; relative paths are resolved against the `Documents` folder |
-| `recording.queue_frames` | number | Recording queue capacity |
 | `recording.bit_depth` | number | `16` (default, symmetric quantization) or `32` |
 | `heatmap.resolution` | number | Heat map interpolation resolution, default 256, range 64 to 1024 |
 

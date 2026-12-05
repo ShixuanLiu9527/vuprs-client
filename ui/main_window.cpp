@@ -29,7 +29,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProgressDialog>
@@ -58,13 +57,13 @@
 #include "record/vbf_csv.h"
 #include "record/vbf_reader.h"
 #include "ui/app_icon.h"
-#include "ui/hemisphere_widget.h"
-#include "ui/inference_bar_widget.h"
-#include "ui/panel_card.h"
-#include "ui/settings_dialog.h"
-#include "ui/spectrum_widget.h"
-#include "ui/time_range_dialog.h"
-#include "ui/waveform_widget.h"
+#include "ui/widgets/hemisphere_widget.h"
+#include "ui/widgets/inference_bar_widget.h"
+#include "ui/widgets/panel_card.h"
+#include "ui/dialogs/settings_dialog.h"
+#include "ui/widgets/spectrum_widget.h"
+#include "ui/dialogs/time_range_dialog.h"
+#include "ui/widgets/waveform_widget.h"
 
 namespace
 {
@@ -237,8 +236,24 @@ void vuprs::client::MainWindow::buildUi()
     this->setWindowIcon(makeAppIcon());
     auto *central = new QWidget(this);
     central->setObjectName(QStringLiteral("appRoot"));
-    auto *central_layout = new QHBoxLayout(central);
+    auto *central_layout = new QVBoxLayout(central);
     central_layout->setContentsMargins(8, 8, 8, 8);
+    central_layout->setSpacing(8);
+
+    // Top bar actions use the same accent buttons as "应用" so size and font match exactly.
+    auto *top_bar = new QHBoxLayout;
+    top_bar->setContentsMargins(0, 0, 0, 0);
+    top_bar->setSpacing(8);
+    auto *file_button = MakeButton(QStringLiteral("文件"));
+    file_button->setProperty("accent", true);
+    file_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/file.svg"), kIconOnAccent, 16));
+    auto *settings_button = MakeButton(QStringLiteral("设置"));
+    settings_button->setProperty("accent", true);
+    settings_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/gear.svg"), kIconOnAccent, 16));
+    top_bar->addWidget(file_button);
+    top_bar->addWidget(settings_button);
+    top_bar->addStretch(1);
+    central_layout->addLayout(top_bar);
 
     auto *left = new QWidget;
     auto *left_layout = new QVBoxLayout(left);
@@ -761,7 +776,7 @@ void vuprs::client::MainWindow::buildUi()
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({300, 900});
-    central_layout->addWidget(splitter);
+    central_layout->addWidget(splitter, 1);
     this->setCentralWidget(central);
 
     connect(this->boardButton_, &QPushButton::clicked, this, &MainWindow::onBoardConnectClicked);
@@ -841,23 +856,26 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->azSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double)
             { this->hemisphereWidget_->setBeamDirection(this->altSpin_->value(), this->azSpin_->value()); });
 
-    QMenu *file_menu = this->menuBar()->addMenu(QStringLiteral("文件"));
-    file_menu->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/file.svg"), kIconIdle, 16));
+    auto *file_menu = new QMenu(this);
     QAction *open_playback_action = file_menu->addAction(QStringLiteral("打开回放..."));
     open_playback_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
     open_playback_action->setShortcut(QKeySequence::Open);
+    this->addAction(open_playback_action);
     connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenPlayback);
     file_menu->addSeparator();
     QAction *quit_action = file_menu->addAction(QStringLiteral("退出"));
     quit_action->setShortcut(QKeySequence::Quit);
+    this->addAction(quit_action);
     connect(quit_action, &QAction::triggered, this, [this]()
             { this->close(); });
+    connect(file_button, &QPushButton::clicked, this, [this, file_button, file_menu]()
+            { file_menu->exec(file_button->mapToGlobal(QPoint(0, file_button->height()))); });
 
-    QAction *settings_action = this->menuBar()->addAction(QStringLiteral("设置"));
-    settings_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/gear.svg"), kIconIdle, 16));
-    settings_action->setToolTip(QStringLiteral("软件设置"));
+    auto *settings_action = new QAction(this);
     settings_action->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));
+    this->addAction(settings_action);
     connect(settings_action, &QAction::triggered, this, &MainWindow::onOpenSettings);
+    connect(settings_button, &QPushButton::clicked, this, &MainWindow::onOpenSettings);
 
 }
 
@@ -1557,7 +1575,7 @@ void vuprs::client::MainWindow::onRecordClicked()
     const QString path = recordingFilePath(directory, this->taskId_, index);
     const QJsonObject metadata = this->recordingMetadata(index);
     const int bits = this->config_.recordingBitDepth == 32 ? 32 : 16;
-    if (!this->recorder_->start(path, metadata, this->config_.recordingQueueFrames, bits))
+    if (!this->recorder_->start(path, metadata, 0, bits))
     {
         const QString message = QStringLiteral("录制启动失败: ") + this->recorder_->lastError();
         this->logMessage(message);
@@ -3298,7 +3316,7 @@ void vuprs::client::MainWindow::onScanRecordClicked()
     const int index = nextScanRecordingIndex(directory, this->taskId_, this->nextScanRecordingIndex_);
     const QString path = scanRecordingFilePath(directory, this->taskId_, index);
     const QJsonObject metadata = this->scanRecordingMetadata(index);
-    if (!this->scanRecorder_->start(path, metadata, this->config_.recordingQueueFrames))
+    if (!this->scanRecorder_->start(path, metadata, 0))
     {
         const QString message = QStringLiteral("扫描录制启动失败: ") + this->scanRecorder_->lastError();
         this->logMessage(message);

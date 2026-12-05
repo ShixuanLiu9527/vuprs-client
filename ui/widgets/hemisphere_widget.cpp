@@ -1,4 +1,4 @@
-#include "ui/hemisphere_widget.h"
+#include "ui/widgets/hemisphere_widget.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,4 +1,4 @@
-#include "ui/inference_bar_widget.h"
+#include "ui/widgets/inference_bar_widget.h"
 
 #include <algorithm>
 #include <QMouseEvent>

@@ -1,4 +1,4 @@
-#include "ui/panel_card.h"
+#include "ui/widgets/panel_card.h"
 
 #include <QHBoxLayout>
 #include <QLabel>

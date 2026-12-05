@@ -41,16 +41,16 @@ if(NOT MSVC)
 endif()
 
 add_executable(vuprs_client
-    main.cpp
+    app/main.cpp
     ui/main_window.cpp
     ui/app_icon.cpp
-    ui/settings_dialog.cpp
-    ui/time_range_dialog.cpp
-    ui/waveform_widget.cpp
-    ui/spectrum_widget.cpp
-    ui/hemisphere_widget.cpp
-    ui/inference_bar_widget.cpp
-    ui/panel_card.cpp
+    ui/dialogs/settings_dialog.cpp
+    ui/dialogs/time_range_dialog.cpp
+    ui/widgets/waveform_widget.cpp
+    ui/widgets/spectrum_widget.cpp
+    ui/widgets/hemisphere_widget.cpp
+    ui/widgets/inference_bar_widget.cpp
+    ui/widgets/panel_card.cpp
     ui/theme.cpp
     ui/icons.qrc
 )

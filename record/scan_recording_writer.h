@@ -61,7 +61,6 @@ namespace vuprs
             std::condition_variable condition_;
             std::thread thread_;
             QQueue<ScanFrame> queue_;
-            int queueCapacity_ = 64;
             std::atomic<bool> active_{false};
             std::atomic<bool> stopRequested_{false};
             std::atomic<bool> running_{false};
@@ -70,7 +69,6 @@ namespace vuprs
             std::atomic<quint64> framesWritten_{0};
             std::atomic<quint64> payloadBytes_{0};
             std::atomic<quint64> droppedFrames_{0};
-            std::atomic<quint64> droppedOnContention_{0};
             quint64 finalizeFrames_ = 0;
             qint64 startedMs_ = 0;
             ErrorCallback errorCallback_;

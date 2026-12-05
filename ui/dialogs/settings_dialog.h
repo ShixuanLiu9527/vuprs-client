@@ -77,7 +77,6 @@ namespace vuprs
             QLabel *algorithmStatusLabel_ = nullptr;
             QTabWidget *tabs_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
-            QSpinBox *recordingQueueSpin_ = nullptr;
             QComboBox *recordingBitDepthCombo_ = nullptr;
             QPushButton *applyButton_ = nullptr;
             bool serverReady_ = true;

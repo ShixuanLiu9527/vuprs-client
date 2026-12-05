@@ -26,6 +26,7 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
                                            int queueFrames, int bitsPerSample)
 {
     const int bits = bitsPerSample == 32 ? 32 : 16;
+    Q_UNUSED(queueFrames);
     if (path.trimmed().isEmpty())
     {
         this->setError(QStringLiteral("录制路径为空"));
@@ -63,7 +64,6 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
         if (this->running_.load() || this->active_.load())
             return false;
         this->queue_.clear();
-        this->queueCapacity_ = queueFrames <= 0 ? 1 : queueFrames;
         this->active_.store(true);
         this->stopRequested_.store(false);
         this->running_.store(true);
@@ -72,7 +72,6 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
         this->framesWritten_.store(0);
         this->payloadBytes_.store(0);
         this->droppedFrames_.store(0);
-        this->droppedOnContention_.store(0);
         this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
     }
@@ -98,20 +97,10 @@ bool vuprs::client::RecordingWriter::start(const QString &path, const QJsonObjec
 
 void vuprs::client::RecordingWriter::enqueue(const BeamFrame &frame)
 {
-    // Never block the network thread on the writer mutex; drop instead.
-    std::unique_lock<std::mutex> lock(this->mutex_, std::try_to_lock);
-    if (!lock.owns_lock())
-    {
-        this->droppedOnContention_.fetch_add(1);
-        return;
-    }
+    // Dedicated recording queue: never drop frames once recording started.
+    std::lock_guard<std::mutex> lock(this->mutex_);
     if (!this->active_.load())
         return;
-    while (this->queue_.size() >= this->queueCapacity_)
-    {
-        this->queue_.dequeue();
-        this->droppedFrames_.fetch_add(1);
-    }
     this->queue_.enqueue(frame);
     this->condition_.notify_one();
 }
@@ -172,7 +161,7 @@ quint64 vuprs::client::RecordingWriter::payloadBytes() const
 
 quint64 vuprs::client::RecordingWriter::droppedFrames() const
 {
-    return this->droppedFrames_.load() + this->droppedOnContention_.load();
+    return this->droppedFrames_.load();
 }
 
 qint64 vuprs::client::RecordingWriter::startedMs() const

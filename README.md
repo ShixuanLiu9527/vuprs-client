@@ -81,10 +81,14 @@ See [Usage](./doc/usage.md) for details.
 
 | Path | Content |
 | :--- | :--- |
+| `app/` | Application entry point |
 | `core/` | Frame codec, Fibonacci grid, waveform ring buffer, configuration |
 | `net/` | TCP control/data client and command queue |
 | `record/` | `.vbf`/`.vscn` read/write, CSV export and recording threads |
-| `ui/` | Main window, settings dialog, waveform and hemisphere widgets |
+| `ui/` | Main window, theme, application icon and resources |
+| `ui/widgets/` | Waveform, spectrum, hemisphere and inference widgets |
+| `ui/dialogs/` | Settings and time-range dialogs |
+| `3rdparty/fftw3/` | Vendored FFTW source used by the spectrum panel |
 | `tests/` | Protocol, grid, buffer, configuration, recording and playback tests |
 | `doc/` | Usage, protocol and file-format documents |
 | `build.sh` | Build script |

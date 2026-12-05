@@ -22,7 +22,6 @@ namespace vuprs
             int defaultWindowSeconds = 10;
             int beamQueueFrames = 256;
             QString recordingDirectory = QStringLiteral("recordings");
-            int recordingQueueFrames = 512;
             int recordingBitDepth = 16;
             int heatmapResolution = 256;
             int scanPointsHalf = 100;

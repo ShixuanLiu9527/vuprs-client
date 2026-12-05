@@ -1,4 +1,4 @@
-#include "ui/time_range_dialog.h"
+#include "ui/dialogs/time_range_dialog.h"
 
 #include <algorithm>
 #include <QDialogButtonBox>
