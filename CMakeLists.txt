@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Test Svg)
 
 add_library(vuprs_client_core STATIC
     core/frame_protocol.cpp
@@ -36,16 +36,18 @@ endif()
 add_executable(vuprs_client
     main.cpp
     ui/main_window.cpp
+    ui/app_icon.cpp
     ui/settings_dialog.cpp
     ui/time_range_dialog.cpp
     ui/waveform_widget.cpp
+    ui/spectrum_widget.cpp
     ui/hemisphere_widget.cpp
     ui/inference_bar_widget.cpp
     ui/panel_card.cpp
     ui/theme.cpp
     ui/icons.qrc
 )
-target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets)
+target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets Qt6::Svg)
 if(WIN32)
     set_target_properties(vuprs_client PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()

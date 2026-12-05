@@ -2,8 +2,11 @@
 #include <algorithm>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QFont>
+#include <QIcon>
 #include <QPixmap>
 #include <QTimer>
+#include "ui/app_icon.h"
 #include "ui/main_window.h"
 #include "ui/theme.h"
 
@@ -14,6 +17,14 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setStyle(QStringLiteral("Fusion"));
+    QFont app_font;
+    app_font.setFamilies({QStringLiteral("Microsoft YaHei UI"),
+                          QStringLiteral("Segoe UI"),
+                          QStringLiteral("Microsoft YaHei")});
+    app_font.setPointSize(10);
+    app_font.setStyleHint(QFont::SansSerif);
+    QApplication::setFont(app_font);
+    app.setWindowIcon(vuprs::client::makeAppIcon());
     app.setStyleSheet(vuprs::client::appStyleSheet());
 
     QCommandLineParser parser;

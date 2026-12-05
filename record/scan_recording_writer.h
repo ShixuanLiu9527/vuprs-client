@@ -1,6 +1,7 @@
 #ifndef VUPRS_CLIENT_SCAN_RECORDING_WRITER_H
 #define VUPRS_CLIENT_SCAN_RECORDING_WRITER_H
 
+#include <atomic>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -42,6 +43,8 @@ namespace vuprs
             void wait();
             bool isActive() const;
             bool isRunning() const;
+            /** True while the writer accepts frames without blocking the caller. */
+            bool acceptsFrames() const { return this->accepting_.load(); }
             QString lastError() const;
             quint64 framesWritten() const;
             quint64 payloadBytes() const;
@@ -59,13 +62,15 @@ namespace vuprs
             std::thread thread_;
             QQueue<ScanFrame> queue_;
             int queueCapacity_ = 64;
-            bool active_ = false;
-            bool stopRequested_ = false;
-            bool running_ = false;
+            std::atomic<bool> active_{false};
+            std::atomic<bool> stopRequested_{false};
+            std::atomic<bool> running_{false};
+            std::atomic<bool> accepting_{false};
             QString lastError_;
-            quint64 framesWritten_ = 0;
-            quint64 payloadBytes_ = 0;
-            quint64 droppedFrames_ = 0;
+            std::atomic<quint64> framesWritten_{0};
+            std::atomic<quint64> payloadBytes_{0};
+            std::atomic<quint64> droppedFrames_{0};
+            std::atomic<quint64> droppedOnContention_{0};
             quint64 finalizeFrames_ = 0;
             qint64 startedMs_ = 0;
             ErrorCallback errorCallback_;

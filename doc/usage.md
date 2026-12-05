@@ -53,10 +53,10 @@ Note: when `--connect` is passed on the command line without `--host`, the mock 
 
 The left side is the operation area. From top to bottom:
 
-- `Connect`: connect board, Local Mock, disconnect, and connection status.
+- `Connect`: connect board, disconnect, and connection status. Local Mock is in Settings -> `Developer`.
 - `Algorithm parameters`: sampling rate `fs`, `Other algorithm parameters` and a blue `Apply` button.
 - `Beam control`: beamforming algorithm, apply algorithm, start/stop/reset, pointing angles, apply pointing, BF recording and playback.
-- `Spatial scan`: enable/disable scan, scan recording, and scan playback.
+- `Spatial scan`: a scan toggle, scan recording, and scan playback.
 
 The `?` help icon in the `Beam control` and `Spatial scan` headers shows the corresponding hint when hovered.
 
@@ -81,13 +81,13 @@ Operations:
 
 1. Confirm that the Windows Ethernet adapter uses automatic DHCP. You can use `ipconfig /all` to check whether the DHCP server is `192.168.50.10`.
 2. Start the client. The board address and port are stored in `client_config.json` and edited through Settings; the default is `192.168.50.10:8080`.
-3. Click `Connect board` or `Local Mock` to connect.
+3. Click `Connect board` to connect. For a board-less test, open Settings -> `Developer` and click `Local Mock`.
 4. After the TCP connection is established, the client sends `ack` first to confirm the server identity. Until the server replies successfully, all parameter controls and actions remain disabled, and no other command is sent. Once the identity is confirmed, the connected button shows a `✓` and the client sends `read_algorithm_parameters` and `get_status` to fill the algorithm and running state.
 5. Click `Disconnect` to disconnect actively. If recording is in progress when disconnecting, the client stops recording and keeps the data already written.
 
 If the board IP has been changed, or the address was modified with `setup_all.sh --ip`, update the board address/port in Settings. The port is determined by the board's `configs/server_config.json` and defaults to `8080`.
 
-The `Local Mock` button connects to `127.0.0.1:18080` immediately. This is suitable for debugging without a board.
+The `Local Mock` button is in Settings -> `Developer`; it connects to `127.0.0.1:18080`. This is suitable for debugging without a board.
 
 The server maintains only one client connection at a time. A new connection replaces the old one.
 
@@ -170,14 +170,13 @@ Modifying these two values immediately updates the beam-pointing marker on the h
 
 Operations:
 
-- `Enable scan`: sends `enable_scan` with `points`, `alt_min` and `algorithm`. The button is blue while scanning is off.
-- `Disable scan`: sends `disable_scan`. The button turns blue once scanning is enabled, highlighting the currently available action.
+- `Spatial scan` toggle: a single blue button. It reads `Enable scan` while scanning is off and sends `enable_scan` with `points`, `alt_min` and `algorithm`; once scanning is enabled it reads `Disable scan` and sends `disable_scan`.
 - Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Spatial scan` tab.
 
 Heat map notes:
 
 - The center is near the zenith and the outer ring is at low elevation. North `N` is up, east `E` is right, south `S` is down, and west `W` is left.
-- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan algorithm, points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are CBF, 100 and 15 degrees. Changes take effect on the next `Enable scan`; if scanning is already enabled when Settings is applied, the client automatically restarts it.
+- The sparse Fibonacci samples are interpolated onto a regular 1 degree grid before display. Scan algorithm, points and minimum elevation are in Settings -> `Algorithm & scan`; defaults are CBF, 100 and 15 degrees. Changes take effect the next time scanning is enabled; if scanning is already enabled when Settings is applied, the client automatically restarts it.
 - Colors are normalized by the server-provided minimum/maximum power to `uint16`; the client restores dB values using `min_power_mdb` and `max_power_mdb`.
 - Hovering the mouse shows the nearest `alt`, `az` and dB value.
 - The map marks the peak energy point and the current beam pointing.
@@ -211,8 +210,9 @@ The `Spatial scan` page is split into two columns: scan data on the left and inf
 
 - `Auto-follow`: the view scrolls with the latest data. Enabled by default.
 - `Freeze`: freezes the current view; data continues to be received and buffered in the background.
-- `Window`: length of the displayed time window, range `0.5` to `120` seconds.
+- `Display length`: length of the displayed time window, range `0.5` to `120` seconds. Enter a value and click `Apply`; it does not take effect while typing.
 - `Reset view`: restores auto-follow and the default window; during playback, restores the full recording view.
+- `Spectrum`: toggles the FFT panel below the waveform; see Section 7.3.
 
 ### 7.2 Mouse Operations
 
@@ -237,6 +237,12 @@ The upper-left corner of the waveform shows the current sample rate, display win
 - `Zero-center adaptive`: keeps the zero line centered while following the largest absolute amplitude.
 
 The default for both live display and `.vbf` playback is `Zero-center adaptive`. Y-axis tick labels use scientific notation, and `Ctrl + wheel` switches to a fixed range that is reflected in the controls.
+
+`Fixed range` and `Zero-center fixed` show an `Apply` button: edit the range values and click `Apply`; the Y axis does not change while typing. The two adaptive modes take effect immediately and do not show an Apply button.
+
+### 7.3 Spectrum
+
+The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the current display window (the same time range shown in the waveform); the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. Changing the display length changes the FFT window after the new length is applied. At most 262144 samples from the end of the display window are used for one FFT update, so very long windows stay responsive.
 
 The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
@@ -380,10 +386,11 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has two tabs:
+Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has three tabs:
 
 - `Client`: server address and timeouts, waveform, and recording.
 - `Algorithm & scan`: algorithm parameters and scan parameters.
+- `Developer`: local Mock connection for board-less debugging.
 
 | Tab | Group | Field | Default | Range | Takes effect |
 | :--- | :--- | :--- | ---: | ---: | :--- |
@@ -403,9 +410,9 @@ Open the `Software settings` dialog via the `Settings` menu or the `Ctrl+,` shor
 | Algorithm & scan | Algorithm | Passband upper limit | 3000 Hz | 0.1 to 60000, greater than the lower limit | On `Apply` |
 | Algorithm & scan | Algorithm | Snapshot window | 200 | 1 to 1000000 | On `Apply` |
 | Algorithm & scan | Algorithm | Covariance averaging | 0.8 | 0 to 0.9 | On `Apply` |
-| Algorithm & scan | Scan | Scan algorithm | CBF | CBF or MVDR-DL | Next `Enable scan`, or auto-restart if scan is enabled |
-| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next `Enable scan`, or auto-restart if scan is enabled |
-| Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next `Enable scan`, or auto-restart if scan is enabled |
+| Algorithm & scan | Scan | Scan algorithm | CBF | CBF or MVDR-DL | Next scan enable, or auto-restart if scan is enabled |
+| Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next scan enable, or auto-restart if scan is enabled |
+| Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next scan enable, or auto-restart if scan is enabled |
 
 Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting. Clicking `Apply` sends them to the server only when the client is connected and the values changed; unchanged values do not restart the beamformer. When scan settings changed and scan is enabled, `Apply` sends a new `enable_scan` with the updated parameters to restart scanning.
 
@@ -477,10 +484,10 @@ cmake --build build --target vuprs_mock_server -j
 
 Then start the client:
 
-1. Click `Local Mock`; the client automatically fills in `127.0.0.1:18080` and connects.
+1. Open Settings -> `Developer` and click `Local Mock`; the client connects to `127.0.0.1:18080`.
 2. Click `Start`.
 3. View the pushed waveform on the `Output waveform` tab.
-4. After clicking `Enable scan`, switch to the `Spatial scan` tab.
+4. After enabling scanning, switch to the `Spatial scan` tab.
 
 You can also connect directly from the command line:
 
@@ -507,7 +514,7 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 - Use `Test-NetConnection 192.168.50.10 -Port 8080` to check TCP port 8080.
 - Confirm the board address and port in Settings; update them if the board IP or port has changed.
 - Confirm that the Windows firewall allows the port.
-- Without a board, start `vuprs_mock_server` first, then click `Local Mock`.
+- Without a board, start `vuprs_mock_server` first, then use Settings -> `Developer` -> `Local Mock`.
 
 ### Connected successfully but there is no waveform
 
@@ -517,7 +524,7 @@ Or add `D:/QT6.11/6.11.0/mingw_64/bin` to the system `PATH`.
 
 ### No data on the spatial scan page
 
-- Click `Enable scan`.
+- Click the scan toggle (it reads `Enable scan` while scanning is off).
 - Confirm that the server supports scanning and has returned scan frames.
 - Check the `Log` card for `enable_scan` failure messages.
 

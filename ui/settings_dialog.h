@@ -47,6 +47,7 @@ namespace vuprs
             void readAlgorithmRequested();
             void checkAlgorithmRequested();
             void applyRequested();
+            void mockConnectRequested();
 
         private slots:
             void browseRecordingDirectory();

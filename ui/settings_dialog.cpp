@@ -8,6 +8,7 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -16,6 +17,7 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QVBoxLayout>
+#include "ui/app_icon.h"
 #include "ui/panel_card.h"
 
 namespace
@@ -75,6 +77,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     : QDialog(parent), config_(config), algorithmValues_(algorithm), serverLimits_(limits)
 {
     this->setWindowTitle(QStringLiteral("软件设置"));
+    this->setWindowIcon(makeAppIcon());
     this->setObjectName(QStringLiteral("settingsDialog"));
     this->setMinimumWidth(520);
 
@@ -260,6 +263,28 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     algorithm_layout->addWidget(scan_panel);
     algorithm_layout->addStretch(1);
     tabs->addTab(algorithm_page, QStringLiteral("算法与扫描"));
+
+    auto *developer_page = new QWidget;
+    developer_page->setObjectName(QStringLiteral("settingsPage"));
+    auto *developer_layout = new QVBoxLayout(developer_page);
+    developer_layout->setContentsMargins(10, 10, 10, 10);
+    developer_layout->setSpacing(8);
+    auto *developer_panel = new PanelCard(QStringLiteral("开发者"));
+    auto *developer_form = MakeFormLayout();
+    developer_panel->contentLayout()->addLayout(developer_form);
+    auto *mock_button = new QPushButton(QStringLiteral("本地 Mock"));
+    mock_button->setProperty("accent", true);
+    mock_button->setIcon(vuprs::client::makeSvgIcon(
+        QStringLiteral(":/icons/action/mock.svg"), QColor(255, 255, 255), 16));
+    mock_button->setIconSize(QSize(16, 16));
+    mock_button->setToolTip(QStringLiteral("连接本地 mock 127.0.0.1:18080, 用于无板卡联调."));
+    developer_form->addRow(QStringLiteral("本地联调"), mock_button);
+    developer_form->addRow(MakeHint(
+        QStringLiteral("本地 Mock 连接 127.0.0.1:18080. 需要先启动 vuprs mock 服务.")));
+    developer_layout->addWidget(developer_panel);
+    developer_layout->addStretch(1);
+    tabs->addTab(developer_page, QStringLiteral("开发者"));
+    connect(mock_button, &QPushButton::clicked, this, &SettingsDialog::mockConnectRequested);
 
     layout->addWidget(tabs, 1);
 

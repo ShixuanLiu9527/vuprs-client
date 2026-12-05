@@ -117,13 +117,13 @@ QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
 }
 
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
-    image: url(:/icons/spin_up.png);
+    image: url(:/icons/spin_up.svg);
     width: 8px;
     height: 8px;
 }
 
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
-    image: url(:/icons/spin_down.png);
+    image: url(:/icons/spin_down.svg);
     width: 8px;
     height: 8px;
 }
@@ -155,7 +155,7 @@ QComboBox::drop-down:hover {
 }
 
 QComboBox::down-arrow {
-    image: url(:/icons/spin_down.png);
+    image: url(:/icons/spin_down.svg);
     width: 8px;
     height: 8px;
 }
