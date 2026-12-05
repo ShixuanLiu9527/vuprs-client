@@ -88,7 +88,6 @@ namespace
 
         const QJsonObject recording = root.value(QStringLiteral("recording")).toObject();
         config.recordingDirectory = ReadString(recording, QStringLiteral("directory"), config.recordingDirectory);
-        config.recordingQueueFrames = ReadInt(recording, QStringLiteral("queue_frames"), config.recordingQueueFrames);
         config.recordingBitDepth = ReadInt(recording, QStringLiteral("bit_depth"), config.recordingBitDepth);
 
         const QJsonObject heatmap = root.value(QStringLiteral("heatmap")).toObject();
@@ -112,7 +111,6 @@ namespace
         config.historySeconds = qBound(5, config.historySeconds, 300);
         config.defaultWindowSeconds = qBound(1, config.defaultWindowSeconds, config.historySeconds);
         config.beamQueueFrames = qBound(32, config.beamQueueFrames, 4096);
-        config.recordingQueueFrames = qBound(32, config.recordingQueueFrames, 8192);
         if (config.recordingBitDepth != 16 && config.recordingBitDepth != 32)
             config.recordingBitDepth = 16;
         config.heatmapResolution = qBound(64, config.heatmapResolution, 1024);
@@ -140,7 +138,6 @@ namespace
 
         QJsonObject recording;
         recording["directory"] = config.recordingDirectory;
-        recording["queue_frames"] = config.recordingQueueFrames;
         recording["bit_depth"] = config.recordingBitDepth;
 
         QJsonObject heatmap;

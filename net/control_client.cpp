@@ -278,7 +278,7 @@ void vuprs::client::ControlClient::onFrame(const FrameHeader &header, const QByt
             std::lock_guard<std::mutex> lock(this->recorderMutex_);
             recorder = this->recorder_;
         }
-        if (recorder && recorder->isActive())
+        if (recorder && recorder->acceptsFrames())
             recorder->enqueue(frame);
     }
     else if (header.type == MessageType::ScanData)
@@ -295,7 +295,7 @@ void vuprs::client::ControlClient::onFrame(const FrameHeader &header, const QByt
             std::lock_guard<std::mutex> lock(this->recorderMutex_);
             scan_recorder = this->scanRecorder_;
         }
-        if (scan_recorder && scan_recorder->isActive())
+        if (scan_recorder && scan_recorder->acceptsFrames())
             scan_recorder->enqueue(frame);
     }
     else if (header.type == MessageType::InferenceData)

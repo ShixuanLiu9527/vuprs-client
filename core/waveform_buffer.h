@@ -33,6 +33,8 @@ namespace vuprs
 
             bool sampleAt(qint64 absoluteIndex, float *value) const;
             bool minMax(qint64 begin, qint64 end, float *minimum, float *maximum) const;
+            /** Copy [begin, end) into out; returns the number of copied samples. */
+            qint64 copyRange(qint64 begin, qint64 end, QVector<float> *out) const;
 
         private:
             QVector<float> data_;

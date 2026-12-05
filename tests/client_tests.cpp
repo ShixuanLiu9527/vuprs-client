@@ -431,7 +431,6 @@ private slots:
         config.defaultWindowSeconds = 20;
         config.beamQueueFrames = 128;
         config.recordingDirectory = dir.filePath(QStringLiteral("recordings"));
-        config.recordingQueueFrames = 256;
         config.recordingBitDepth = 32;
         config.scanPointsHalf = 123;
         config.scanAltMinDeg = 20.5;
@@ -463,7 +462,6 @@ private slots:
         QCOMPARE(loaded.defaultWindowSeconds, 20);
         QCOMPARE(loaded.beamQueueFrames, 128);
         QCOMPARE(loaded.recordingDirectory, config.recordingDirectory);
-        QCOMPARE(loaded.recordingQueueFrames, 256);
         QCOMPARE(loaded.recordingBitDepth, 32);
         QCOMPARE(loaded.scanPointsHalf, 123);
         QCOMPARE(loaded.scanAltMinDeg, 20.5);

@@ -13,7 +13,6 @@
     },
     "recording": {
         "directory": "recordings",
-        "queue_frames": 512,
         "bit_depth": 16
     },
     "heatmap": {

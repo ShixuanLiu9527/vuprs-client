@@ -91,6 +91,37 @@ bool vuprs::client::WaveformBuffer::sampleAt(qint64 absoluteIndex, float *value)
     return true;
 }
 
+qint64 vuprs::client::WaveformBuffer::copyRange(qint64 begin, qint64 end,
+                                                QVector<float> *out) const
+{
+    if (out == nullptr)
+        return 0;
+    out->clear();
+    if (this->count_ <= 0)
+        return 0;
+    begin = std::max(begin, this->firstSampleIndex());
+    end = std::min(end, this->lastSampleIndex());
+    if (end <= begin)
+        return 0;
+
+    const qint64 total = end - begin;
+    const int capacity = this->data_.size();
+    int offset = static_cast<int>((this->head_ + (begin - this->firstSampleIndex())) % capacity);
+    out->resize(static_cast<int>(total));
+    int copied = 0;
+    qint64 remaining = total;
+    while (remaining > 0)
+    {
+        const int chunk = static_cast<int>(
+            std::min<qint64>(remaining, capacity - offset));
+        std::copy_n(this->data_.constData() + offset, chunk, out->data() + copied);
+        copied += chunk;
+        remaining -= chunk;
+        offset = 0;
+    }
+    return total;
+}
+
 bool vuprs::client::WaveformBuffer::minMax(qint64 begin, qint64 end, float *minimum, float *maximum) const
 {
     if (minimum == nullptr || maximum == nullptr || this->count_ <= 0)

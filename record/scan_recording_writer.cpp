@@ -1,9 +1,11 @@
 #include "record/scan_recording_writer.h"
 
+#include <chrono>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include "record/recording_file.h"
 #include "record/scan_format.h"
 
 vuprs::client::ScanRecordingWriter::ScanRecordingWriter() = default;
@@ -21,6 +23,7 @@ void vuprs::client::ScanRecordingWriter::setErrorCallback(ErrorCallback callback
 
 bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonObject &metadata, int queueFrames)
 {
+    Q_UNUSED(queueFrames);
     if (path.trimmed().isEmpty())
     {
         this->setError(QStringLiteral("扫描录制路径为空"));
@@ -28,7 +31,7 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
     }
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
-        if (this->running_)
+        if (this->running_.load())
         {
             this->lastError_ = QStringLiteral("上一段扫描录制仍在后台保存, 请稍后开始新录制");
             return false;
@@ -55,17 +58,17 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
 
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
-        if (this->running_ || this->active_)
+        if (this->running_.load() || this->active_.load())
             return false;
         this->queue_.clear();
-        this->queueCapacity_ = queueFrames <= 0 ? 1 : queueFrames;
-        this->active_ = true;
-        this->stopRequested_ = false;
-        this->running_ = true;
+        this->active_.store(true);
+        this->stopRequested_.store(false);
+        this->running_.store(true);
+        this->accepting_.store(true);
         this->lastError_.clear();
-        this->framesWritten_ = 0;
-        this->payloadBytes_ = 0;
-        this->droppedFrames_ = 0;
+        this->framesWritten_.store(0);
+        this->payloadBytes_.store(0);
+        this->droppedFrames_.store(0);
         this->finalizeFrames_ = 0;
         this->startedMs_ = QDateTime::currentMSecsSinceEpoch();
     }
@@ -79,8 +82,9 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
     {
         {
             std::lock_guard<std::mutex> lock(this->mutex_);
-            this->active_ = false;
-            this->running_ = false;
+            this->active_.store(false);
+            this->running_.store(false);
+            this->accepting_.store(false);
         }
         this->setError(QStringLiteral("无法启动扫描录制线程: ") + QString::fromUtf8(e.what()));
         return false;
@@ -90,14 +94,10 @@ bool vuprs::client::ScanRecordingWriter::start(const QString &path, const QJsonO
 
 void vuprs::client::ScanRecordingWriter::enqueue(const ScanFrame &frame)
 {
+    // Dedicated recording queue: never drop frames once recording started.
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (!this->active_)
+    if (!this->active_.load())
         return;
-    while (this->queue_.size() >= this->queueCapacity_)
-    {
-        this->queue_.dequeue();
-        ++this->droppedFrames_;
-    }
     this->queue_.enqueue(frame);
     this->condition_.notify_one();
 }
@@ -105,11 +105,13 @@ void vuprs::client::ScanRecordingWriter::enqueue(const ScanFrame &frame)
 void vuprs::client::ScanRecordingWriter::requestStop()
 {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (!this->running_ && !this->active_)
+    if (!this->running_.load() && !this->active_.load())
         return;
-    this->finalizeFrames_ = this->framesWritten_ + static_cast<quint64>(this->queue_.size());
-    this->active_ = false;
-    this->stopRequested_ = true;
+    this->accepting_.store(false);
+    this->finalizeFrames_ = this->framesWritten_.load() +
+                            static_cast<quint64>(this->queue_.size());
+    this->active_.store(false);
+    this->stopRequested_.store(true);
     this->condition_.notify_all();
 }
 
@@ -117,9 +119,9 @@ void vuprs::client::ScanRecordingWriter::wait()
 {
     if (this->thread_.joinable())
         this->thread_.join();
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    this->active_ = false;
-    this->running_ = false;
+    this->active_.store(false);
+    this->running_.store(false);
+    this->accepting_.store(false);
 }
 
 void vuprs::client::ScanRecordingWriter::stop()
@@ -130,14 +132,12 @@ void vuprs::client::ScanRecordingWriter::stop()
 
 bool vuprs::client::ScanRecordingWriter::isActive() const
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->active_;
+    return this->active_.load();
 }
 
 bool vuprs::client::ScanRecordingWriter::isRunning() const
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->running_;
+    return this->running_.load();
 }
 
 QString vuprs::client::ScanRecordingWriter::lastError() const
@@ -148,20 +148,17 @@ QString vuprs::client::ScanRecordingWriter::lastError() const
 
 quint64 vuprs::client::ScanRecordingWriter::framesWritten() const
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->framesWritten_;
+    return this->framesWritten_.load();
 }
 
 quint64 vuprs::client::ScanRecordingWriter::payloadBytes() const
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->payloadBytes_;
+    return this->payloadBytes_.load();
 }
 
 quint64 vuprs::client::ScanRecordingWriter::droppedFrames() const
 {
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    return this->droppedFrames_;
+    return this->droppedFrames_.load();
 }
 
 qint64 vuprs::client::ScanRecordingWriter::startedMs() const
@@ -193,8 +190,8 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
                                               const QString &finalPath,
                                               QJsonObject metadata)
 {
-    QFile file(partPath);
-    bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    RecordingFile file;
+    bool ok = file.open(partPath);
     if (!ok)
         this->setError(QStringLiteral("无法打开扫描录制文件: ") + partPath);
 
@@ -202,7 +199,7 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
     if (ok)
     {
         const QByteArray header = makeScanFileHeader(metadata);
-        if (file.write(header) != header.size())
+        if (!file.write(header))
         {
             this->setError(QStringLiteral("写入扫描录制文件头失败"));
             ok = false;
@@ -216,8 +213,8 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
         {
             std::unique_lock<std::mutex> lock(this->mutex_);
             this->condition_.wait(lock, [this]()
-                                  { return !this->active_ || !this->queue_.isEmpty(); });
-            if (!this->active_ && this->queue_.isEmpty())
+                                  { return !this->active_.load() || !this->queue_.isEmpty(); });
+            if (!this->active_.load() && this->queue_.isEmpty())
                 break;
             if (!this->queue_.isEmpty())
             {
@@ -229,33 +226,30 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
             continue;
 
         const QByteArray record = makeScanRecord(frame);
-        if (file.write(record) != record.size())
+        if (!file.write(record))
         {
             this->setError(QStringLiteral("写入扫描记录失败"));
             ok = false;
             break;
         }
         lastTimestampNs = frame.timestampNs;
-        {
-            std::lock_guard<std::mutex> lock(this->mutex_);
-            ++this->framesWritten_;
-            this->payloadBytes_ += static_cast<quint64>(frame.values.size() * sizeof(qint32));
-        }
+        this->framesWritten_.fetch_add(1);
+        this->payloadBytes_.fetch_add(
+            static_cast<quint64>(frame.values.size() * sizeof(qint32)));
     }
 
     if (ok)
     {
-        quint64 frames = 0;
-        quint64 bytes = 0;
-        {
-            std::lock_guard<std::mutex> lock(this->mutex_);
-            frames = this->framesWritten_;
-            bytes = this->payloadBytes_;
-        }
+        const quint64 frames = this->framesWritten_.load();
+        const quint64 bytes = this->payloadBytes_.load();
         if (lastTimestampNs == 0)
-            lastTimestampNs = static_cast<quint64>(QDateTime::currentMSecsSinceEpoch()) * 1000000ULL;
+        {
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            lastTimestampNs = static_cast<quint64>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+        }
         const QByteArray footer = makeScanFooter(frames, bytes, lastTimestampNs);
-        if (file.write(footer) != footer.size())
+        if (!file.write(footer))
         {
             this->setError(QStringLiteral("写入扫描文件尾失败"));
             ok = false;
@@ -269,15 +263,12 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
     }
     if (ok)
     {
-        QFile::remove(finalPath);
-        if (!QFile::rename(partPath, finalPath))
+        if (!RecordingFile::replaceFile(partPath, finalPath))
             this->setError(QStringLiteral("无法完成扫描录制文件: ") + finalPath);
     }
 
-    {
-        std::lock_guard<std::mutex> lock(this->mutex_);
-        this->active_ = false;
-        this->running_ = false;
-    }
+    this->active_.store(false);
+    this->running_.store(false);
+    this->accepting_.store(false);
     this->condition_.notify_all();
 }

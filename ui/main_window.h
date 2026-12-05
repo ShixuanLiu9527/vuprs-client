@@ -21,6 +21,7 @@ class QProgressDialog;
 class QPushButton;
 class QSlider;
 class QSpinBox;
+class QSplitter;
 class QTabWidget;
 class QThread;
 class QTimer;
@@ -34,6 +35,7 @@ namespace vuprs
         class ScanRecordingWriter;
         class SettingsDialog;
         class WaveformWidget;
+        class SpectrumWidget;
         class HemisphereWidget;
         class InferenceBarWidget;
 
@@ -74,8 +76,7 @@ namespace vuprs
             void onStop();
             void onReset();
             void onApplyRedirect();
-            void onEnableScan();
-            void onDisableScan();
+            void onScanToggleClicked();
             void onScanRecordClicked();
             void onOpenScanPlayback();
             void onExportScanCsv();
@@ -101,7 +102,12 @@ namespace vuprs
             void onYRangeChanged();
             void onYViewChanged(int mode, double minimum, double maximum);
             void onResetView();
-            void onWindowSecondsChanged(double seconds);
+            void onWindowSecondsEdited(double seconds);
+            void onApplyWindowSeconds();
+            void onApplyYAxis();
+            void onSpectrumToggled(bool enabled);
+            void updateWaveformApplyFeedback();
+            void updateSpectrum();
 
         private:
             void buildUi();
@@ -262,7 +268,6 @@ namespace vuprs
             QTimer *scanPlaybackTimer_ = nullptr;
 
             QPushButton *disconnectButton_ = nullptr;
-            QPushButton *mockButton_ = nullptr;
             QPushButton *boardButton_ = nullptr;
             QLabel *connectionLabel_ = nullptr;
             QLabel *serverInfoLabel_ = nullptr;
@@ -280,8 +285,7 @@ namespace vuprs
             QDoubleSpinBox *azSpin_ = nullptr;
             QPushButton *applyRedirectButton_ = nullptr;
 
-            QPushButton *enableScanButton_ = nullptr;
-            QPushButton *disableScanButton_ = nullptr;
+            QPushButton *scanToggleButton_ = nullptr;
             QLabel *scanStatusLabel_ = nullptr;
             QPushButton *scanRecordButton_ = nullptr;
             QPushButton *scanOpenPlaybackButton_ = nullptr;
@@ -300,6 +304,17 @@ namespace vuprs
             QCheckBox *autoFollowCheck_ = nullptr;
             QCheckBox *freezeCheck_ = nullptr;
             QDoubleSpinBox *windowSecondsSpin_ = nullptr;
+            QPushButton *windowApplyButton_ = nullptr;
+            QPushButton *yApplyButton_ = nullptr;
+            QPushButton *spectrumToggleButton_ = nullptr;
+            double appliedWindowSeconds_ = 0.0;
+            bool windowApplyValid_ = false;
+            int appliedYMode_ = 3;
+            double appliedYMin_ = -1.0;
+            double appliedYMax_ = 1.0;
+            double appliedYZero_ = 1.0;
+            bool yApplyValid_ = false;
+            qint64 lastSpectrumUpdateMs_ = 0;
             QComboBox *yModeCombo_ = nullptr;
             QWidget *yFixedRangePanel_ = nullptr;
             QWidget *yZeroRangePanel_ = nullptr;
@@ -326,6 +341,9 @@ namespace vuprs
             QSlider *scanPlaybackSlider_ = nullptr;
             QLabel *scanPlaybackTimeLabel_ = nullptr;
             WaveformWidget *waveformWidget_ = nullptr;
+            SpectrumWidget *spectrumWidget_ = nullptr;
+            QWidget *spectrumCard_ = nullptr;
+            QSplitter *wavePlotSplitter_ = nullptr;
             HemisphereWidget *hemisphereWidget_ = nullptr;
             InferenceBarWidget *inferenceBarWidget_ = nullptr;
             QPlainTextEdit *logView_ = nullptr;

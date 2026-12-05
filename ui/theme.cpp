@@ -117,13 +117,13 @@ QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
 }
 
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
-    image: url(:/icons/spin_up.png);
+    image: url(:/icons/spin_up.svg);
     width: 8px;
     height: 8px;
 }
 
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
-    image: url(:/icons/spin_down.png);
+    image: url(:/icons/spin_down.svg);
     width: 8px;
     height: 8px;
 }
@@ -155,7 +155,7 @@ QComboBox::drop-down:hover {
 }
 
 QComboBox::down-arrow {
-    image: url(:/icons/spin_down.png);
+    image: url(:/icons/spin_down.svg);
     width: 8px;
     height: 8px;
 }
@@ -353,19 +353,6 @@ QMenuBar {
     background: #ffffff;
     border-bottom: 1px solid #d8e1ec;
     padding: 2px 4px;
-}
-
-QMenuBar::item {
-    background: transparent;
-    color: #334155;
-    border-radius: 6px;
-    padding: 4px 10px;
-    margin: 1px 2px;
-}
-
-QMenuBar::item:selected {
-    background: #edf2f7;
-    color: #2f5f95;
 }
 
 QMenu {

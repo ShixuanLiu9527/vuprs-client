@@ -7,7 +7,14 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Test Svg)
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ENABLE_THREADS OFF CACHE BOOL "" FORCE)
+set(ENABLE_OPENMP OFF CACHE BOOL "" FORCE)
+set(DISABLE_FORTRAN ON CACHE BOOL "" FORCE)
+add_subdirectory(3rdparty/fftw3 EXCLUDE_FROM_ALL)
 
 add_library(vuprs_client_core STATIC
     core/frame_protocol.cpp
@@ -34,18 +41,21 @@ if(NOT MSVC)
 endif()
 
 add_executable(vuprs_client
-    main.cpp
+    app/main.cpp
     ui/main_window.cpp
-    ui/settings_dialog.cpp
-    ui/time_range_dialog.cpp
-    ui/waveform_widget.cpp
-    ui/hemisphere_widget.cpp
-    ui/inference_bar_widget.cpp
-    ui/panel_card.cpp
+    ui/app_icon.cpp
+    ui/dialogs/settings_dialog.cpp
+    ui/dialogs/time_range_dialog.cpp
+    ui/widgets/waveform_widget.cpp
+    ui/widgets/spectrum_widget.cpp
+    ui/widgets/hemisphere_widget.cpp
+    ui/widgets/inference_bar_widget.cpp
+    ui/widgets/panel_card.cpp
     ui/theme.cpp
     ui/icons.qrc
 )
-target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets)
+target_include_directories(vuprs_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3/api)
+target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets Qt6::Svg fftw3)
 if(WIN32)
     set_target_properties(vuprs_client PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
