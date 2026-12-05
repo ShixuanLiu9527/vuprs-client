@@ -322,6 +322,7 @@ void vuprs::client::MainWindow::buildUi()
     this->beamformerCombo_->addItem(QStringLiteral("DCRCB"), QStringLiteral("dcrcb"));
     this->beamformerCombo_->addItem(QStringLiteral("MVDR"), QStringLiteral("mvdr"));
     this->beamformerCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
+    this->beamformerCombo_->addItem(QStringLiteral("No BF"), QStringLiteral("no_bf"));
     this->beamformerCombo_->setMinimumWidth(92);
     this->beamformerCombo_->setMaximumWidth(110);
     this->applyBeamformerButton_ = MakeButton(QStringLiteral("应用算法"));
@@ -381,7 +382,8 @@ void vuprs::client::MainWindow::buildUi()
     const auto update_beamformer_tooltip = [this](const QString &name)
     {
         this->beamformerCombo_->setToolTip(
-            QStringLiteral("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF.")
+            QStringLiteral("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF, No BF; "
+                           "No BF 跳过波束求解并直通输出通道 0 的原始采样.")
                 .arg(name, this->beamformerCombo_->currentData().toString()));
     };
     connect(this->beamformerCombo_, &QComboBox::currentTextChanged,

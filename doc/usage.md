@@ -144,6 +144,7 @@ The `Beamforming algorithm` drop-down provides:
 - `dcrcb`
 - `mvdr`
 - `cbf`
+- `no_bf` (`No BF`): skips the beamforming weight solve and sets the FIR bank to a delta on channel 0, so the output is the raw channel 0 samples.
 
 Click `Apply algorithm` to send `change_beamformer`. Switching algorithms restarts the beamformer.
 
