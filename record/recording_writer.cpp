@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include "record/recording_file.h"
 #include "record/vbf_format.h"
 
 vuprs::client::RecordingWriter::RecordingWriter() = default;
@@ -193,8 +194,8 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
                                           QJsonObject metadata, int bitsPerSample)
 {
     const int bits = bitsPerSample == 32 ? 32 : 16;
-    QFile file(partPath);
-    bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    RecordingFile file;
+    bool ok = file.open(partPath);
     if (!ok)
     {
         this->setError(QStringLiteral("无法打开录制文件: ") + partPath);
@@ -207,7 +208,7 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
     if (ok)
     {
         const QByteArray header = makeVbfFileHeader(metadata, bits);
-        if (file.write(header) != header.size())
+        if (!file.write(header))
         {
             this->setError(QStringLiteral("写入录制文件头失败"));
             ok = false;
@@ -235,7 +236,7 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
 
         VbfRecordInfo record_info;
         const QByteArray record = makeVbfRecord(frame, bits, &record_info);
-        if (file.write(record) != record.size())
+        if (!file.write(record))
         {
             this->setError(QStringLiteral("写入录制帧失败"));
             ok = false;
@@ -266,7 +267,11 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
         const quint64 frames = this->framesWritten_.load();
         const quint64 bytes = this->payloadBytes_.load();
         if (lastTimestampNs == 0)
-            lastTimestampNs = static_cast<quint64>(QDateTime::currentMSecsSinceEpoch()) * 1000000ULL;
+        {
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            lastTimestampNs = static_cast<quint64>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+        }
         const qint64 global_max_abs = std::max<qint64>(
             std::llabs(static_cast<qint64>(global_min)),
             std::llabs(static_cast<qint64>(global_max)));
@@ -276,7 +281,7 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
                 : 0.0f;
         const QByteArray footer = makeVbfFooter(frames, bytes, lastTimestampNs,
                                                 global_min, global_max, global_scale);
-        if (file.write(footer) != footer.size())
+        if (!file.write(footer))
         {
             this->setError(QStringLiteral("写入录制文件尾失败"));
             ok = false;
@@ -290,8 +295,7 @@ void vuprs::client::RecordingWriter::loop(const QString &partPath, const QString
     }
     if (ok)
     {
-        QFile::remove(finalPath);
-        if (!QFile::rename(partPath, finalPath))
+        if (!RecordingFile::replaceFile(partPath, finalPath))
             this->setError(QStringLiteral("无法完成录制文件: ") + finalPath);
     }
 

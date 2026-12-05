@@ -1,9 +1,11 @@
 #include "record/scan_recording_writer.h"
 
+#include <chrono>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include "record/recording_file.h"
 #include "record/scan_format.h"
 
 vuprs::client::ScanRecordingWriter::ScanRecordingWriter() = default;
@@ -188,8 +190,8 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
                                               const QString &finalPath,
                                               QJsonObject metadata)
 {
-    QFile file(partPath);
-    bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    RecordingFile file;
+    bool ok = file.open(partPath);
     if (!ok)
         this->setError(QStringLiteral("无法打开扫描录制文件: ") + partPath);
 
@@ -197,7 +199,7 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
     if (ok)
     {
         const QByteArray header = makeScanFileHeader(metadata);
-        if (file.write(header) != header.size())
+        if (!file.write(header))
         {
             this->setError(QStringLiteral("写入扫描录制文件头失败"));
             ok = false;
@@ -224,7 +226,7 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
             continue;
 
         const QByteArray record = makeScanRecord(frame);
-        if (file.write(record) != record.size())
+        if (!file.write(record))
         {
             this->setError(QStringLiteral("写入扫描记录失败"));
             ok = false;
@@ -241,9 +243,13 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
         const quint64 frames = this->framesWritten_.load();
         const quint64 bytes = this->payloadBytes_.load();
         if (lastTimestampNs == 0)
-            lastTimestampNs = static_cast<quint64>(QDateTime::currentMSecsSinceEpoch()) * 1000000ULL;
+        {
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            lastTimestampNs = static_cast<quint64>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+        }
         const QByteArray footer = makeScanFooter(frames, bytes, lastTimestampNs);
-        if (file.write(footer) != footer.size())
+        if (!file.write(footer))
         {
             this->setError(QStringLiteral("写入扫描文件尾失败"));
             ok = false;
@@ -257,8 +263,7 @@ void vuprs::client::ScanRecordingWriter::loop(const QString &partPath,
     }
     if (ok)
     {
-        QFile::remove(finalPath);
-        if (!QFile::rename(partPath, finalPath))
+        if (!RecordingFile::replaceFile(partPath, finalPath))
             this->setError(QStringLiteral("无法完成扫描录制文件: ") + finalPath);
     }
 
