@@ -61,6 +61,8 @@ Run in Git Bash:
 
 Release build by default; tests run after the build and the output is `build/vuprs_client.exe`. Override the Qt/MinGW paths with `QT_ROOT` and `MINGW_BIN`.
 
+See [Build and packaging flow](docs/build.md) for the complete Windows pipeline from CMake to installer.
+
 ## Package
 
 Build a portable Windows folder and zip (Qt DLLs, platform plugins and the MinGW runtime included):

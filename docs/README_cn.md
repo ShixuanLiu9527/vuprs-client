@@ -61,6 +61,8 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 默认 Release 构建, 构建后运行测试, 产物为 `build/vuprs_client.exe`. Qt/MinGW 路径可通过 `QT_ROOT` 和 `MINGW_BIN` 覆盖.
 
+完整流程见 [构建与打包流程](build_cn.md).
+
 ## 打包
 
 生成可拷贝到其它 Windows 电脑的绿色版目录和 zip (包含 Qt DLL, 平台插件和 MinGW 运行库):
