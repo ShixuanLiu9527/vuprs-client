@@ -210,6 +210,7 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                               config_created ? LOG("(已创建)") : QString()));
     if (!config_error.isEmpty())
         this->logMessage(LOG("配置读取: ") + config_error);
+    this->statusBar()->showMessage(I18N("就绪"));
     this->resize(1220, 820);
 
     const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
@@ -765,7 +766,13 @@ void vuprs::client::MainWindow::buildUi()
     status_grid->addWidget(this->scanStatusLabel_, 1, 1);
     status_grid->addWidget(this->dataStatusLabel_, 2, 0, 1, 2);
     status_grid->addWidget(this->saveStatusLabel_, 3, 0, 1, 2);
-    status_panel->contentLayout()->addLayout(status_grid);
+    this->systemStatusContent_ = new QWidget;
+    auto *status_content_layout = new QVBoxLayout(this->systemStatusContent_);
+    status_content_layout->setContentsMargins(0, 0, 0, 0);
+    status_content_layout->setSpacing(6);
+    status_content_layout->addWidget(MakeHint(I18N("运行状态")));
+    status_content_layout->addLayout(status_grid);
+    status_content_layout->addWidget(MakeHint(I18N("日志")));
 
     this->logView_ = new QPlainTextEdit;
     this->logView_->setObjectName(QStringLiteral("logView"));
@@ -778,18 +785,22 @@ void vuprs::client::MainWindow::buildUi()
     this->logView_->document()->setDocumentMargin(0);
     this->logView_->setMinimumHeight(140);
     this->logView_->setMaximumHeight(240);
-    this->logView_->setVisible(false);
+    status_content_layout->addWidget(this->logView_);
+    status_panel->contentLayout()->addWidget(this->systemStatusContent_);
 
-    this->logToggleButton_ = MakeButton(I18N("日志"));
-    this->logToggleButton_->setCheckable(true);
-    this->logToggleButton_->setToolTip(I18N("展开/收起日志"));
-    SetButtonIcon(this->logToggleButton_, QStringLiteral("chevron_down"), kIconIdle);
-    auto *log_toggle_row = new QHBoxLayout;
-    log_toggle_row->setContentsMargins(0, 0, 0, 0);
-    log_toggle_row->addWidget(this->logToggleButton_);
-    log_toggle_row->addStretch(1);
-    status_panel->contentLayout()->addLayout(log_toggle_row);
-    status_panel->contentLayout()->addWidget(this->logView_);
+    this->collapseStatusButton_ = MakeButton(I18N("收起"));
+    SetButtonIcon(this->collapseStatusButton_, QStringLiteral("chevron_up"), kIconIdle);
+    this->expandStatusButton_ = MakeButton(I18N("展开"));
+    SetButtonIcon(this->expandStatusButton_, QStringLiteral("chevron_down"), kIconIdle);
+    auto *status_buttons = new QHBoxLayout;
+    status_buttons->setContentsMargins(0, 0, 0, 0);
+    status_buttons->addWidget(this->collapseStatusButton_);
+    status_buttons->addWidget(this->expandStatusButton_);
+    status_buttons->addStretch(1);
+    status_panel->contentLayout()->addLayout(status_buttons);
+    this->systemStatusContent_->setVisible(false);
+    this->collapseStatusButton_->setEnabled(false);
+    this->expandStatusButton_->setEnabled(true);
 
     auto *left_column = new QWidget;
     auto *left_column_layout = new QVBoxLayout(left_column);
@@ -800,10 +811,16 @@ void vuprs::client::MainWindow::buildUi()
     left_column->setMinimumWidth(300);
     left_column->setMaximumWidth(380);
 
+    auto *tabs_card = new QFrame;
+    tabs_card->setObjectName(QStringLiteral("mainTabsCard"));
+    auto *tabs_card_layout = new QVBoxLayout(tabs_card);
+    tabs_card_layout->setContentsMargins(8, 8, 8, 8);
+    tabs_card_layout->addWidget(this->tabs_);
+
     auto *splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(2);
     splitter->addWidget(left_column);
-    splitter->addWidget(this->tabs_);
+    splitter->addWidget(tabs_card);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({340, 880});
@@ -836,12 +853,17 @@ void vuprs::client::MainWindow::buildUi()
                 if (this->inferenceCard_ != nullptr)
                     this->inferenceCard_->setVisible(enabled);
             });
-    connect(this->logToggleButton_, &QPushButton::toggled, this, [this](bool expanded)
+    connect(this->expandStatusButton_, &QPushButton::clicked, this, [this]()
             {
-                this->logView_->setVisible(expanded);
-                SetButtonIcon(this->logToggleButton_,
-                              expanded ? QStringLiteral("chevron_up") : QStringLiteral("chevron_down"),
-                              kIconIdle);
+                this->systemStatusContent_->setVisible(true);
+                this->collapseStatusButton_->setEnabled(true);
+                this->expandStatusButton_->setEnabled(false);
+            });
+    connect(this->collapseStatusButton_, &QPushButton::clicked, this, [this]()
+            {
+                this->systemStatusContent_->setVisible(false);
+                this->collapseStatusButton_->setEnabled(false);
+                this->expandStatusButton_->setEnabled(true);
             });
     connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
             { this->pauseScanPlayback(); });

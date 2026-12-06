@@ -356,7 +356,9 @@ namespace vuprs
             HemisphereWidget *hemisphereWidget_ = nullptr;
             InferenceBarWidget *inferenceBarWidget_ = nullptr;
             QPlainTextEdit *logView_ = nullptr;
-            QPushButton *logToggleButton_ = nullptr;
+            QWidget *systemStatusContent_ = nullptr;
+            QPushButton *collapseStatusButton_ = nullptr;
+            QPushButton *expandStatusButton_ = nullptr;
             QTabWidget *tabs_ = nullptr;
         };
     }
