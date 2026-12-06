@@ -108,6 +108,8 @@ namespace vuprs
             void onSpectrumToggled(bool enabled);
             void updateWaveformApplyFeedback();
             void updateSpectrum();
+            void applySpectrumSettings();
+            void updateSpectrumControls();
 
         private:
             void buildUi();
@@ -312,6 +314,16 @@ namespace vuprs
             QPushButton *windowApplyButton_ = nullptr;
             QPushButton *yApplyButton_ = nullptr;
             QPushButton *spectrumToggleButton_ = nullptr;
+            QComboBox *spectrumWindowCombo_ = nullptr;
+            QWidget *spectrumPlaybackControls_ = nullptr;
+            QPushButton *spectrumRemoveDcButton_ = nullptr;
+            QDoubleSpinBox *spectrumResampleSpin_ = nullptr;
+            QPushButton *spectrumResampleApplyButton_ = nullptr;
+            QPushButton *spectrumStftButton_ = nullptr;
+            QLabel *spectrumStftIntervalLabel_ = nullptr;
+            QSpinBox *spectrumStftIntervalSpin_ = nullptr;
+            double spectrumResampleRateHz_ = 0.0;
+            double playbackSpectrumMaxHz_ = 0.0;
             double appliedWindowSeconds_ = 0.0;
             bool windowApplyValid_ = false;
             int appliedYMode_ = 3;

@@ -21,12 +21,99 @@ namespace
     const QColor kText(225, 235, 245);
     const QColor kCurve(70, 210, 180);
     constexpr double kPi = 3.14159265358979323846;
+    constexpr int kStftFrameSize = 1024;
+    constexpr int kMaxStftFrames = 2000;
 
     QString FormatFrequency(double hz)
     {
         if (hz >= 1000.0)
             return QStringLiteral("%1k").arg(hz / 1000.0, 0, 'f', hz >= 10000.0 ? 0 : 1);
         return QStringLiteral("%1").arg(hz, 0, 'f', hz >= 100.0 ? 0 : 1);
+    }
+
+    double WindowValue(vuprs::client::SpectrumWindow window, int index, int count)
+    {
+        if (count <= 1)
+            return 1.0;
+        const double phase = 2.0 * kPi * static_cast<double>(index) /
+                             static_cast<double>(count - 1);
+        switch (window)
+        {
+        case vuprs::client::SpectrumWindow::Rectangular:
+            return 1.0;
+        case vuprs::client::SpectrumWindow::Hamming:
+            return 0.54 - 0.46 * std::cos(phase);
+        case vuprs::client::SpectrumWindow::Blackman:
+            return 0.42 - 0.5 * std::cos(phase) + 0.08 * std::cos(2.0 * phase);
+        case vuprs::client::SpectrumWindow::Hann:
+        default:
+            return 0.5 * (1.0 - std::cos(phase));
+        }
+    }
+
+    QColor StftColor(double value)
+    {
+        struct Stop
+        {
+            double t;
+            int r;
+            int g;
+            int b;
+        };
+        static const Stop stops[] = {
+            {0.00, 68, 1, 84},
+            {0.25, 59, 82, 139},
+            {0.50, 33, 145, 140},
+            {0.75, 94, 201, 98},
+            {1.00, 253, 231, 37},
+        };
+        value = std::max(0.0, std::min(1.0, value));
+        for (size_t i = 1; i < sizeof(stops) / sizeof(stops[0]); ++i)
+        {
+            if (value <= stops[i].t)
+            {
+                const Stop &a = stops[i - 1];
+                const Stop &b = stops[i];
+                const double ratio = (value - a.t) / std::max(1e-9, b.t - a.t);
+                return QColor(static_cast<int>(a.r + (b.r - a.r) * ratio),
+                              static_cast<int>(a.g + (b.g - a.g) * ratio),
+                              static_cast<int>(a.b + (b.b - a.b) * ratio));
+            }
+        }
+        return QColor(stops[4].r, stops[4].g, stops[4].b);
+    }
+
+    std::vector<double> ResampleSamples(const QVector<float> &samples,
+                                        double sourceRate, double targetRate,
+                                        double *effectiveRate)
+    {
+        if (targetRate <= 0.0 || std::abs(targetRate - sourceRate) <= 1e-9 * sourceRate)
+        {
+            *effectiveRate = sourceRate;
+            std::vector<double> copy(static_cast<size_t>(samples.size()));
+            for (int i = 0; i < samples.size(); ++i)
+                copy[static_cast<size_t>(i)] = static_cast<double>(samples[i]);
+            return copy;
+        }
+
+        *effectiveRate = targetRate;
+        const int last = std::max(0, static_cast<int>(samples.size()) - 1);
+        const int requested = std::max(2, static_cast<int>(std::llround(
+            static_cast<double>(last) * targetRate / sourceRate)) + 1);
+        const int count = std::min(vuprs::client::SpectrumWidget::kMaxInputSamples, requested);
+        std::vector<double> result(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i)
+        {
+            const double position = static_cast<double>(i) * sourceRate / targetRate;
+            const int index = std::max(0, std::min(last,
+                                                   static_cast<int>(std::floor(position))));
+            const int next = std::min(last, index + 1);
+            const double fraction = position - std::floor(position);
+            result[static_cast<size_t>(i)] =
+                static_cast<double>(samples[index]) * (1.0 - fraction) +
+                static_cast<double>(samples[next]) * fraction;
+        }
+        return result;
     }
 }
 
@@ -115,12 +202,55 @@ void vuprs::client::SpectrumWidget::clear()
     this->update();
 }
 
+void vuprs::client::SpectrumWidget::setWindow(SpectrumWindow window)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.window = window;
+}
+
+void vuprs::client::SpectrumWidget::setRemoveDc(bool enabled)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.removeDc = enabled;
+}
+
+void vuprs::client::SpectrumWidget::setResampleRate(double targetRateHz)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.resampleRateHz = std::isfinite(targetRateHz) && targetRateHz > 0.0
+                                         ? targetRateHz
+                                         : 0.0;
+}
+
+void vuprs::client::SpectrumWidget::setDisplayMode(SpectrumDisplayMode mode)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.displayMode = mode;
+}
+
+void vuprs::client::SpectrumWidget::setStftIntervalSeconds(double seconds)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.stftIntervalSeconds = std::isfinite(seconds) && seconds > 0.0
+                                              ? seconds
+                                              : 0.02;
+}
+
+void vuprs::client::SpectrumWidget::setFrequencyLimit(double maxFrequencyHz)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.frequencyLimitHz = std::isfinite(maxFrequencyHz) && maxFrequencyHz > 0.0
+                                           ? maxFrequencyHz
+                                           : 0.0;
+}
+
 void vuprs::client::SpectrumWidget::workerLoop()
 {
     while (true)
     {
         QVector<float> samples;
         double sample_rate = 0.0;
+        Settings settings;
         {
             std::unique_lock<std::mutex> lock(this->mutex_);
             this->condition_.wait(lock, [this]() { return this->stop_ || this->pending_; });
@@ -128,17 +258,20 @@ void vuprs::client::SpectrumWidget::workerLoop()
                 return;
             samples = this->pendingSamples_;
             sample_rate = this->pendingRate_;
+            settings = this->settings_;
             this->pending_ = false;
         }
         if (samples.isEmpty() || sample_rate <= 0.0)
             continue;
-        Result result = compute(samples, sample_rate);
+        Result result = compute(samples, sample_rate, settings);
         {
             std::lock_guard<std::mutex> lock(this->mutex_);
             if (!this->stop_)
             {
                 this->result_ = std::move(result);
-                this->hasData_ = !this->result_.magnitudes.isEmpty();
+                this->hasData_ = this->result_.stft
+                                     ? (this->result_.stftFrames > 0 && this->result_.stftBins > 0)
+                                     : !this->result_.magnitudes.isEmpty();
                 ++this->resultGeneration_;
             }
         }
@@ -166,7 +299,7 @@ void vuprs::client::SpectrumWidget::destroyPlan()
 }
 
 vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
-    const QVector<float> &samples, double sampleRateHz)
+    const QVector<float> &samples, double sampleRateHz, const Settings &settings)
 {
     Result result;
     result.sampleRateHz = sampleRateHz;
@@ -174,10 +307,31 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     if (samples.isEmpty() || sampleRateHz <= 0.0)
         return result;
 
-    const int available = static_cast<int>(samples.size());
-    int source = std::min(available, kMaxInputSamples);
-    const int offset = available - source;
-    const int fft_size = source;
+    double effectiveRate = sampleRateHz;
+    std::vector<double> data = ResampleSamples(samples, sampleRateHz,
+                                               settings.resampleRateHz, &effectiveRate);
+    if (static_cast<int>(data.size()) > kMaxInputSamples)
+    {
+        data.erase(data.begin(),
+                   data.begin() + (static_cast<int>(data.size()) - kMaxInputSamples));
+    }
+    if (data.size() < 2)
+        return result;
+
+    result.sampleRateHz = effectiveRate;
+    result.sourceSamples = static_cast<int>(data.size());
+    if (settings.displayMode == SpectrumDisplayMode::Stft)
+        return this->computeStft(data, effectiveRate, settings);
+    return this->computeSpectrum(data, effectiveRate, settings);
+}
+
+vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeSpectrum(
+    const std::vector<double> &samples, double sampleRateHz, const Settings &settings)
+{
+    Result result;
+    result.sampleRateHz = sampleRateHz;
+    result.sourceSamples = static_cast<int>(samples.size());
+    const int fft_size = static_cast<int>(samples.size());
     if (fft_size < 2)
         return result;
     result.fftSize = fft_size;
@@ -205,13 +359,26 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
         this->planSize_ = fft_size;
     }
 
-    double window_sum = 0.0;
-    for (int i = 0; i < source; ++i)
+    if (settings.removeDc)
     {
-        const double window = source > 1
-                                  ? 0.5 * (1.0 - std::cos(2.0 * kPi * i / (source - 1)))
-                                  : 1.0;
-        this->planInput_[i] = static_cast<double>(samples.at(offset + i)) * window;
+        double mean = 0.0;
+        for (double value : samples)
+            mean += value;
+        mean /= std::max<size_t>(1, samples.size());
+        for (int i = 0; i < fft_size; ++i)
+            this->planInput_[i] = samples[static_cast<size_t>(i)] - mean;
+    }
+    else
+    {
+        for (int i = 0; i < fft_size; ++i)
+            this->planInput_[i] = samples[static_cast<size_t>(i)];
+    }
+
+    double window_sum = 0.0;
+    for (int i = 0; i < fft_size; ++i)
+    {
+        const double window = WindowValue(settings.window, i, fft_size);
+        this->planInput_[i] *= window;
         window_sum += window;
     }
     if (window_sum <= 0.0)
@@ -219,18 +386,131 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     fftw_execute(static_cast<fftw_plan>(this->plan_));
 
     const fftw_complex *spectrum = static_cast<const fftw_complex *>(this->planOutput_);
-    const int bins = fft_size / 2 + 1;
-    result.frequencies.resize(bins);
-    result.magnitudes.resize(bins);
-    for (int k = 0; k < bins; ++k)
+    const int all_bins = fft_size / 2 + 1;
+    const double nyquist = sampleRateHz / 2.0;
+    const double max_hz = settings.frequencyLimitHz > 0.0
+                              ? std::min(settings.frequencyLimitHz, nyquist)
+                              : nyquist;
+    int last_bin = static_cast<int>(std::floor(max_hz * fft_size / sampleRateHz));
+    last_bin = std::max(1, std::min(all_bins - 1, last_bin));
+
+    result.frequencies.reserve(last_bin + 1);
+    result.magnitudes.reserve(last_bin + 1);
+    for (int k = 0; k <= last_bin; ++k)
     {
         const double magnitude =
             std::sqrt(spectrum[k][0] * spectrum[k][0] + spectrum[k][1] * spectrum[k][1]) /
             (window_sum * 0.5);
         const double gain = (k == 0 || k == fft_size / 2) ? 1.0 : 2.0;
-        result.frequencies[k] = static_cast<double>(k) * sampleRateHz / fft_size;
-        result.magnitudes[k] = magnitude * gain;
+        result.frequencies.push_back(static_cast<double>(k) * sampleRateHz / fft_size);
+        result.magnitudes.push_back(magnitude * gain);
     }
+    result.displayMaxHz = result.frequencies.isEmpty() ? 0.0 : result.frequencies.last();
+    return result;
+}
+
+vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft(
+    const std::vector<double> &samples, double sampleRateHz, const Settings &settings)
+{
+    Result result;
+    result.stft = true;
+    result.sampleRateHz = sampleRateHz;
+    result.sourceSamples = static_cast<int>(samples.size());
+    if (samples.size() < 16)
+        return result;
+
+    const int frame_size = std::min<int>(kStftFrameSize, static_cast<int>(samples.size()));
+    if (frame_size < 16)
+        return result;
+    result.fftSize = frame_size;
+    result.stftDurationSeconds = static_cast<double>(samples.size()) / sampleRateHz;
+
+    const double nyquist = sampleRateHz / 2.0;
+    const double max_hz = settings.frequencyLimitHz > 0.0
+                              ? std::min(settings.frequencyLimitHz, nyquist)
+                              : nyquist;
+    int bins = static_cast<int>(std::floor(max_hz * frame_size / sampleRateHz)) + 1;
+    bins = std::max(2, std::min(frame_size / 2 + 1, bins));
+    result.stftBins = bins;
+    result.stftFrequencies.resize(bins);
+    for (int k = 0; k < bins; ++k)
+        result.stftFrequencies[k] = static_cast<double>(k) * sampleRateHz / frame_size;
+    result.displayMaxHz = result.stftFrequencies.last();
+
+    int hop = std::max(1, static_cast<int>(std::llround(
+        std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
+    int frames = 1 + static_cast<int>((samples.size() - frame_size) / static_cast<size_t>(hop));
+    if (frames > kMaxStftFrames)
+    {
+        hop = std::max(hop, static_cast<int>(std::ceil(
+            static_cast<double>(samples.size() - frame_size) /
+            std::max(1, kMaxStftFrames - 1))));
+        frames = 1 + static_cast<int>((samples.size() - frame_size) / static_cast<size_t>(hop));
+    }
+    frames = std::max(1, frames);
+    result.stftFrames = frames;
+    result.stftTimes.reserve(frames);
+    result.stftMagnitudes.resize(frames * bins);
+
+    double *input = static_cast<double *>(fftw_malloc(sizeof(double) * frame_size));
+    fftw_complex *output = static_cast<fftw_complex *>(
+        fftw_malloc(sizeof(fftw_complex) * (frame_size / 2 + 1)));
+    if (input == nullptr || output == nullptr)
+    {
+        fftw_free(input);
+        fftw_free(output);
+        result.stftFrames = 0;
+        result.stftBins = 0;
+        result.stftMagnitudes.clear();
+        return result;
+    }
+    fftw_plan plan = fftw_plan_dft_r2c_1d(frame_size, input, output, FFTW_ESTIMATE);
+    if (plan == nullptr)
+    {
+        fftw_free(input);
+        fftw_free(output);
+        result.stftFrames = 0;
+        result.stftBins = 0;
+        result.stftMagnitudes.clear();
+        return result;
+    }
+
+    for (int frame = 0; frame < frames; ++frame)
+    {
+        const size_t start = static_cast<size_t>(frame) * static_cast<size_t>(hop);
+        double mean = 0.0;
+        if (settings.removeDc)
+        {
+            for (int i = 0; i < frame_size; ++i)
+                mean += samples[start + static_cast<size_t>(i)];
+            mean /= frame_size;
+        }
+        double window_sum = 0.0;
+        for (int i = 0; i < frame_size; ++i)
+        {
+            const double window = WindowValue(settings.window, i, frame_size);
+            input[i] = (samples[start + static_cast<size_t>(i)] - mean) * window;
+            window_sum += window;
+        }
+        if (window_sum <= 0.0)
+            window_sum = 1.0;
+        fftw_execute(plan);
+        result.stftTimes.push_back((static_cast<double>(start) + frame_size * 0.5) / sampleRateHz);
+        for (int k = 0; k < bins; ++k)
+        {
+            const double magnitude =
+                std::sqrt(output[k][0] * output[k][0] + output[k][1] * output[k][1]) /
+                (window_sum * 0.5);
+            const double gain = (k == 0 || k == frame_size / 2) ? 1.0 : 2.0;
+            const float value = static_cast<float>(magnitude * gain);
+            result.stftMagnitudes[frame * bins + k] = value;
+            result.stftMaxMagnitude = std::max(result.stftMaxMagnitude, static_cast<double>(value));
+        }
+    }
+
+    fftw_destroy_plan(plan);
+    fftw_free(input);
+    fftw_free(output);
     return result;
 }
 
@@ -325,23 +605,100 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     Result result;
     bool has_data = false;
     QString status_message;
+    SpectrumDisplayMode mode = SpectrumDisplayMode::Spectrum;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         result = this->result_;
         has_data = this->hasData_;
         status_message = this->statusMessage_;
+        mode = this->settings_.displayMode;
     }
 
     painter.setPen(kText);
     painter.drawText(QRect(16, 8, this->width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
-                     I18N("频谱"));
+                     mode == SpectrumDisplayMode::Stft ? I18N("时频图") : I18N("频谱"));
 
-    if (!has_data || result.magnitudes.isEmpty())
+    if (!has_data ||
+        (mode == SpectrumDisplayMode::Stft
+             ? (!result.stft || result.stftFrames <= 0 || result.stftBins <= 0)
+             : result.magnitudes.isEmpty()))
     {
         painter.setPen(kAxis);
         painter.drawText(QRect(0, 36, this->width(), this->height() - 36),
                          Qt::AlignCenter,
                          status_message.isEmpty() ? I18N("等待波形数据...") : status_message);
+        return;
+    }
+
+    if (mode == SpectrumDisplayMode::Stft && result.stft)
+    {
+        const QRect plot = this->plotRect();
+        QRect heat = plot;
+        const bool show_bar = plot.width() > 180;
+        if (show_bar)
+            heat.setWidth(plot.width() - 68);
+
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.fillRect(heat, kPlotBackground);
+
+        const int cols = std::max(1, result.stftFrames);
+        const int rows = std::max(1, result.stftBins);
+        const double maximum = result.stftMaxMagnitude > 0.0
+                                   ? result.stftMaxMagnitude
+                                   : 1.0;
+        QImage image(cols, rows, QImage::Format_RGB32);
+        for (int frame = 0; frame < cols; ++frame)
+        {
+            for (int bin = 0; bin < rows; ++bin)
+            {
+                const float value = result.stftMagnitudes.value(frame * rows + bin, 0.0f);
+                const double normalized = std::max(0.0, std::min(1.0, value / maximum));
+                image.setPixelColor(frame, rows - 1 - bin, StftColor(normalized));
+            }
+        }
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawImage(heat, image);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+
+        const double max_frequency = result.displayMaxHz > 0.0
+                                         ? result.displayMaxHz
+                                         : result.sampleRateHz / 2.0;
+        painter.setPen(QPen(kGrid, 1));
+        painter.drawRect(heat);
+        for (int i = 0; i <= 4; ++i)
+        {
+            const int y = heat.top() + heat.height() * i / 4;
+            painter.setPen(kAxis);
+            painter.drawText(QRect(2, y - 9, heat.left() - 8, 18),
+                             Qt::AlignRight | Qt::AlignVCenter,
+                             FormatFrequency(max_frequency * (4 - i) / 4.0));
+            const int x = heat.left() + heat.width() * i / 4;
+            painter.drawText(QRect(x - 36, heat.bottom() + 4, 72, 16),
+                             Qt::AlignHCenter | Qt::AlignTop,
+                             QStringLiteral("%1 s").arg(
+                                 result.stftDurationSeconds * i / 4.0, 0, 'f', 2));
+        }
+
+        if (show_bar)
+        {
+            const QRect bar(heat.right() + 12, heat.top(), 14, heat.height());
+            for (int y = 0; y < bar.height(); ++y)
+            {
+                const double t = 1.0 - static_cast<double>(y) /
+                                           std::max(1, bar.height() - 1);
+                painter.setPen(StftColor(t));
+                painter.drawLine(bar.left(), bar.top() + y, bar.right() - 1, bar.top() + y);
+            }
+            painter.setPen(QPen(kGrid, 1));
+            painter.drawRect(bar);
+            painter.setPen(kAxis);
+            painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 60, 16),
+                             Qt::AlignLeft | Qt::AlignVCenter,
+                             QString::number(maximum, 'e', 1));
+            painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
+                             Qt::AlignLeft | Qt::AlignVCenter,
+                             QStringLiteral("0"));
+        }
         return;
     }
 
@@ -370,7 +727,9 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     }
     painter.setPen(kAxis);
 
-    const double nyquist = result.sampleRateHz / 2.0;
+    const double max_frequency = result.displayMaxHz > 0.0
+                                     ? result.displayMaxHz
+                                     : result.sampleRateHz / 2.0;
     for (int i = 0; i <= 4; ++i)
     {
         const int x = plot.left() + plot.width() * i / 4;
@@ -379,7 +738,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         painter.setPen(kAxis);
         painter.drawText(QRect(x - 30, plot.bottom() + 4, 60, 16),
                          Qt::AlignHCenter | Qt::AlignTop,
-                         FormatFrequency(nyquist * i / 4.0));
+                         FormatFrequency(max_frequency * i / 4.0));
     }
 
     const int bins = result.magnitudes.size();
@@ -398,10 +757,10 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         double peak = 0.0;
         for (int bin = bin_begin; bin < std::min(bin_end, bins); ++bin)
             peak = std::max(peak, result.magnitudes[bin]);
-        const double frequency = (bin_begin + std::min(bin_end, bins) - 1) * 0.5 *
-                                 result.sampleRateHz / std::max(1, result.fftSize);
+        const double frequency = result.frequencies.value(
+            std::min(bin_end - 1, bins - 1), 0.0);
         const double x = plot.left() +
-                         plot.width() * frequency / std::max(1.0, nyquist);
+                         plot.width() * frequency / std::max(1.0, max_frequency);
         const double clamped = std::max(min_value, std::min(max_value, peak));
         const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;
         if (!started)
@@ -421,9 +780,9 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     if (this->cursorVisible_ && this->cursorX_ >= plot.left() && this->cursorX_ <= plot.right())
     {
         const double frequency = static_cast<double>(this->cursorX_ - plot.left()) /
-                                 std::max(1, plot.width()) * nyquist;
+                                 std::max(1, plot.width()) * max_frequency;
         const int bin = std::max(0, std::min(
-            bins - 1, static_cast<int>(std::lround(frequency / std::max(1.0, nyquist) * (bins - 1)))));
+            bins - 1, static_cast<int>(std::lround(frequency / std::max(1.0, max_frequency) * (bins - 1)))));
         const double magnitude = result.magnitudes[bin];
         const double clamped = std::max(min_value, std::min(max_value, magnitude));
         const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;
@@ -437,7 +796,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         painter.setBrush(Qt::NoBrush);
 
         const QString text = QStringLiteral("f=%1 Hz  A=%2")
-                                 .arg(FormatFrequency(result.frequencies[bin]))
+                                 .arg(FormatFrequency(result.frequencies.value(bin, 0.0)))
                                  .arg(QString::number(magnitude, 'e', 2));
         const QFontMetrics metrics(this->font());
         const int text_width = metrics.horizontalAdvance(text) + 14;
