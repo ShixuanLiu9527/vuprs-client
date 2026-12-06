@@ -38,7 +38,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.11.0"
+          version: "6.8.3"
           arch: "win64_mingw"
           tools: "tools_mingw1310"
           cache: true
