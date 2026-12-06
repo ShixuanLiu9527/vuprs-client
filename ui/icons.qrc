@@ -4,6 +4,7 @@
         <file alias="spin_down.png">icons/spin_down.png</file>
         <file alias="spin_up.svg">icons/spin_up.svg</file>
         <file alias="spin_down.svg">icons/spin_down.svg</file>
+        <file alias="check.svg">icons/check.svg</file>
         <file alias="app_icon.png">icons/app_icon.png</file>
         <file alias="app_icon.svg">icons/app_icon.svg</file>
         <file alias="action/link.svg">icons/actions/link.svg</file>
@@ -22,5 +23,8 @@
         <file alias="action/sliders.svg">icons/actions/sliders.svg</file>
         <file alias="action/file.svg">icons/actions/file.svg</file>
         <file alias="action/gear.svg">icons/actions/gear.svg</file>
+    </qresource>
+    <qresource prefix="/i18n">
+        <file alias="en.json">i18n_en.json</file>
     </qresource>
 </RCC>

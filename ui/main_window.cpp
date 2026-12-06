@@ -64,6 +64,7 @@
 #include "ui/widgets/spectrum_widget.h"
 #include "ui/dialogs/time_range_dialog.h"
 #include "ui/widgets/waveform_widget.h"
+#include "ui/i18n.h"
 
 namespace
 {
@@ -120,7 +121,7 @@ namespace
                1e-6 * std::max(1.0, std::max(std::abs(a), std::abs(b)));
     }
 
-    const QColor kIconIdle(63, 111, 168);
+    const QColor kIconIdle(196, 210, 223);
     const QColor kIconOnAccent(255, 255, 255);
 
     void SetButtonIcon(QPushButton *button, const QString &action, const QColor &color)
@@ -153,7 +154,7 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                       {
                                           QMetaObject::invokeMethod(this, [this, error]()
                                                                     {
-                                                                        this->logMessage(QStringLiteral("录制错误: ") + error);
+                                                                        this->logMessage(I18N("录制错误: ") + error);
                                                                     }, Qt::QueuedConnection);
                                       });
     this->scanRecorder_ = std::make_shared<ScanRecordingWriter>();
@@ -161,7 +162,7 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                           {
                                               QMetaObject::invokeMethod(this, [this, error]()
                                                                         {
-                                                                            this->logMessage(QStringLiteral("扫描录制错误: ") + error);
+                                                                            this->logMessage(I18N("扫描录制错误: ") + error);
                                                                         }, Qt::QueuedConnection);
                                           });
     this->buildUi();
@@ -198,16 +199,16 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
 
     this->setupNetwork();
     this->setConnectedUi(false);
-    this->updateConnectionStatus(QStringLiteral("未连接"));
+    this->updateConnectionStatus(I18N("未连接"));
     this->updateStatusLabels();
-    this->logMessage(QStringLiteral("VUPRS 上位机已启动;协议版本 1,单连接控制 + 数据推送."));
-    this->logMessage(QStringLiteral("任务ID: task%1,录制目录: %2")
+    this->logMessage(I18N("VUPRS 上位机已启动;协议版本 1,单连接控制 + 数据推送."));
+    this->logMessage(I18N("任务ID: task%1,录制目录: %2")
                          .arg(this->taskId_, this->recordingDirectoryPath()));
-    this->logMessage(QStringLiteral("配置文件: %1%2")
+    this->logMessage(I18N("配置文件: %1%2")
                          .arg(appConfigFilePath(),
-                              config_created ? QStringLiteral("(已创建)") : QString()));
+                              config_created ? I18N("(已创建)") : QString()));
     if (!config_error.isEmpty())
-        this->logMessage(QStringLiteral("配置读取: ") + config_error);
+        this->logMessage(I18N("配置读取: ") + config_error);
     this->resize(1220, 820);
 
     const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
@@ -244,10 +245,10 @@ void vuprs::client::MainWindow::buildUi()
     auto *top_bar = new QHBoxLayout;
     top_bar->setContentsMargins(0, 0, 0, 0);
     top_bar->setSpacing(8);
-    auto *file_button = MakeButton(QStringLiteral("文件"));
+    auto *file_button = MakeButton(I18N("文件"));
     file_button->setProperty("accent", true);
     file_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/file.svg"), kIconOnAccent, 16));
-    auto *settings_button = MakeButton(QStringLiteral("设置"));
+    auto *settings_button = MakeButton(I18N("设置"));
     settings_button->setProperty("accent", true);
     settings_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/gear.svg"), kIconOnAccent, 16));
     top_bar->addWidget(file_button);
@@ -261,44 +262,44 @@ void vuprs::client::MainWindow::buildUi()
     left_layout->setSpacing(8);
 
     /* Connection */
-    auto *connection_panel = new PanelCard(QStringLiteral("连接"));
+    auto *connection_panel = new PanelCard(I18N("连接"));
     auto *connection_form = MakeFormLayout();
     connection_panel->contentLayout()->addLayout(connection_form);
     auto *connection_buttons = new QHBoxLayout;
-    this->boardButton_ = MakeButton(QStringLiteral("连接板卡"));
+    this->boardButton_ = MakeButton(I18N("连接板卡"));
     this->boardButton_->setProperty("accent", true);
     SetButtonIcon(this->boardButton_, QStringLiteral("link"), kIconOnAccent);
-    this->disconnectButton_ = MakeButton(QStringLiteral("断开"));
+    this->disconnectButton_ = MakeButton(I18N("断开"));
     SetButtonIcon(this->disconnectButton_, QStringLiteral("disconnect"), kIconIdle);
     connection_buttons->setContentsMargins(0, 0, 0, 0);
     connection_buttons->setSpacing(8);
     connection_buttons->addWidget(this->boardButton_);
     connection_buttons->addWidget(this->disconnectButton_);
     connection_form->addRow(connection_buttons);
-    this->connectionLabel_ = new QLabel(QStringLiteral("未连接"));
-    this->serverInfoLabel_ = new QLabel(QStringLiteral("协议版本 1"));
+    this->connectionLabel_ = new QLabel(I18N("未连接"));
+    this->serverInfoLabel_ = new QLabel(I18N("协议版本 1"));
     this->serverInfoLabel_->setWordWrap(true);
     connection_form->addRow(this->connectionLabel_);
     connection_form->addRow(this->serverInfoLabel_);
     this->disconnectButton_->setEnabled(false);
     this->boardButton_->setToolTip(
-        QStringLiteral("使用设置中保存的板卡地址/端口连接; "
+        I18N("使用设置中保存的板卡地址/端口连接; "
                        "地址和端口保存在 client_config.json."));
-    this->disconnectButton_->setToolTip(QStringLiteral("断开当前服务器连接."));
+    this->disconnectButton_->setToolTip(I18N("断开当前服务器连接."));
     left_layout->addWidget(connection_panel);
 
     /* Sampling frequency */
-    auto *algorithm_panel = new PanelCard(QStringLiteral("算法参数"));
+    auto *algorithm_panel = new PanelCard(I18N("算法参数"));
     auto *algorithm_form = MakeFormLayout();
     algorithm_panel->contentLayout()->addLayout(algorithm_form);
     this->fsSpin_ = MakeDoubleSpin(10.0, 120000.0, this->algorithmValues_.samplingFrequency,
                                    QStringLiteral(" Hz"));
-    algorithm_form->addRow(QStringLiteral("采样率 fs"), this->fsSpin_);
-    this->moreAlgorithmButton_ = MakeButton(QStringLiteral("其他算法参数"));
+    algorithm_form->addRow(I18N("采样率 fs"), this->fsSpin_);
+    this->moreAlgorithmButton_ = MakeButton(I18N("其他算法参数"));
     SetButtonIcon(this->moreAlgorithmButton_, QStringLiteral("sliders"), kIconIdle);
     this->moreAlgorithmButton_->setToolTip(
-        QStringLiteral("打开设置中的算法与扫描标签页."));
-    this->applyParametersButton_ = MakeButton(QStringLiteral("应用"));
+        I18N("打开设置中的算法与扫描标签页."));
+    this->applyParametersButton_ = MakeButton(I18N("应用"));
     this->applyParametersButton_->setProperty("accent", true);
     SetButtonIcon(this->applyParametersButton_, QStringLiteral("apply"), kIconOnAccent);
     auto *algorithm_apply_row = new QHBoxLayout;
@@ -309,13 +310,13 @@ void vuprs::client::MainWindow::buildUi()
     algorithm_apply_row->addStretch(1);
     algorithm_form->addRow(algorithm_apply_row);
     this->applyParametersButton_->setToolTip(
-        QStringLiteral("把当前采样率和设置中的其他算法参数下发到服务器."));
+        I18N("把当前采样率和设置中的其他算法参数下发到服务器."));
     this->fsSpin_->setToolTip(
-        QStringLiteral("波束形成器采样率, 单位 Hz. 范围由服务端能力决定."));
+        I18N("波束形成器采样率, 单位 Hz. 范围由服务端能力决定."));
     left_layout->addWidget(algorithm_panel);
 
     /* Beam control */
-    auto *beam_panel = new PanelCard(QStringLiteral("波束控制"));
+    auto *beam_panel = new PanelCard(I18N("波束控制"));
     auto *beam_form = MakeFormLayout();
     beam_panel->contentLayout()->addLayout(beam_form);
     this->beamformerCombo_ = new QComboBox;
@@ -324,13 +325,13 @@ void vuprs::client::MainWindow::buildUi()
     this->beamformerCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
     this->beamformerCombo_->addItem(QStringLiteral("No BF"), QStringLiteral("no_bf"));
     this->beamformerCombo_->setMinimumWidth(92);
-    this->beamformerCombo_->setMaximumWidth(110);
-    this->applyBeamformerButton_ = MakeButton(QStringLiteral("应用算法"));
+    this->beamformerCombo_->setMaximumWidth(120);
+    this->applyBeamformerButton_ = MakeButton(I18N("应用算法"));
     this->applyBeamformerButton_->setProperty("accent", true);
     auto *beamformer_row = new QHBoxLayout;
     beamformer_row->setContentsMargins(0, 0, 0, 0);
     beamformer_row->setSpacing(8);
-    beamformer_row->addWidget(new QLabel(QStringLiteral("波束算法")));
+    beamformer_row->addWidget(new QLabel(I18N("波束算法")));
     beamformer_row->addWidget(this->beamformerCombo_);
     beamformer_row->addWidget(this->applyBeamformerButton_);
     beamformer_row->addStretch(1);
@@ -338,11 +339,11 @@ void vuprs::client::MainWindow::buildUi()
     auto *run_buttons = new QHBoxLayout;
     run_buttons->setContentsMargins(0, 0, 0, 0);
     run_buttons->setSpacing(8);
-    this->startButton_ = MakeButton(QStringLiteral("启动"));
+    this->startButton_ = MakeButton(I18N("启动"));
     SetButtonIcon(this->startButton_, QStringLiteral("play"), kIconIdle);
-    this->stopButton_ = MakeButton(QStringLiteral("停止"));
+    this->stopButton_ = MakeButton(I18N("停止"));
     SetButtonIcon(this->stopButton_, QStringLiteral("stop"), kIconIdle);
-    this->resetButton_ = MakeButton(QStringLiteral("复位"));
+    this->resetButton_ = MakeButton(I18N("复位"));
     SetButtonIcon(this->resetButton_, QStringLiteral("reset"), kIconIdle);
     run_buttons->addWidget(this->startButton_);
     run_buttons->addWidget(this->stopButton_);
@@ -357,22 +358,22 @@ void vuprs::client::MainWindow::buildUi()
     auto *direction_row = new QHBoxLayout;
     direction_row->setContentsMargins(0, 0, 0, 0);
     direction_row->setSpacing(8);
-    direction_row->addWidget(new QLabel(QStringLiteral("指向")));
+    direction_row->addWidget(new QLabel(I18N("指向")));
     direction_row->addWidget(new QLabel(QStringLiteral("alt")));
     direction_row->addWidget(this->altSpin_, 1);
     direction_row->addWidget(new QLabel(QStringLiteral("az")));
     direction_row->addWidget(this->azSpin_, 1);
     beam_form->addRow(direction_row);
-    this->applyRedirectButton_ = MakeButton(QStringLiteral("应用指向"));
+    this->applyRedirectButton_ = MakeButton(I18N("应用指向"));
     this->applyRedirectButton_->setProperty("accent", true);
     beam_form->addRow(this->applyRedirectButton_);
-    this->recordButton_ = MakeButton(QStringLiteral("开始录制"));
+    this->recordButton_ = MakeButton(I18N("开始录制"));
     SetButtonIcon(this->recordButton_, QStringLiteral("record"), kIconOnAccent);
     this->recordButton_->setToolTip(
-        QStringLiteral("开始/停止录制 BF 数据;文件名为 task<任务ID>_id<序号>.vbf."));
-    this->openPlaybackButton_ = MakeButton(QStringLiteral("打开回放..."));
+        I18N("开始/停止录制 BF 数据;文件名为 task<任务ID>_id<序号>.vbf."));
+    this->openPlaybackButton_ = MakeButton(I18N("打开回放..."));
     SetButtonIcon(this->openPlaybackButton_, QStringLiteral("open"), kIconIdle);
-    this->openPlaybackButton_->setToolTip(QStringLiteral("载入 .vbf 录制文件并在波形页回放."));
+    this->openPlaybackButton_->setToolTip(I18N("载入 .vbf 录制文件并在波形页回放."));
     auto *record_row = new QHBoxLayout;
     record_row->setContentsMargins(0, 0, 0, 0);
     record_row->setSpacing(8);
@@ -382,7 +383,7 @@ void vuprs::client::MainWindow::buildUi()
     const auto update_beamformer_tooltip = [this](const QString &name)
     {
         this->beamformerCombo_->setToolTip(
-            QStringLiteral("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF, No BF; "
+            I18N("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF, No BF; "
                            "No BF 跳过波束求解并直通输出通道 0 的原始采样.")
                 .arg(name, this->beamformerCombo_->currentData().toString()));
     };
@@ -402,41 +403,41 @@ void vuprs::client::MainWindow::buildUi()
             { this->updateApplyFeedback(); });
     update_beamformer_tooltip(this->beamformerCombo_->currentText());
     this->altSpin_->setToolTip(
-        QStringLiteral("波束期望指向的俯仰角,范围 -90°..90°;90° 表示天顶."));
+        I18N("波束期望指向的俯仰角,范围 -90°..90°;90° 表示天顶."));
     this->azSpin_->setToolTip(
-        QStringLiteral("波束期望指向的方位角,范围 -180°..180°."));
+        I18N("波束期望指向的方位角,范围 -180°..180°."));
     beam_panel->setHelpText(
-        QStringLiteral("修改后需点击对应按钮下发, 不会自动生效."));
+        I18N("修改后需点击对应按钮下发, 不会自动生效."));
     left_layout->addWidget(beam_panel);
 
     /* Scan */
-    auto *scan_panel = new PanelCard(QStringLiteral("空间扫描"));
+    auto *scan_panel = new PanelCard(I18N("空间扫描"));
     auto *scan_form = MakeFormLayout();
     scan_panel->contentLayout()->addLayout(scan_form);
     auto *scan_buttons = new QHBoxLayout;
     scan_buttons->setContentsMargins(0, 0, 0, 0);
     scan_buttons->setSpacing(8);
-    this->scanToggleButton_ = MakeButton(QStringLiteral("开启扫描"));
+    this->scanToggleButton_ = MakeButton(I18N("开启扫描"));
     SetButtonIcon(this->scanToggleButton_, QStringLiteral("radar"), kIconOnAccent);
-    this->scanToggleButton_->setToolTip(QStringLiteral("开启或关闭空间扫描."));
+    this->scanToggleButton_->setToolTip(I18N("开启或关闭空间扫描."));
     scan_buttons->addWidget(this->scanToggleButton_);
     scan_form->addRow(scan_buttons);
     auto *scan_file_buttons = new QHBoxLayout;
     scan_file_buttons->setContentsMargins(0, 0, 0, 0);
     scan_file_buttons->setSpacing(8);
-    this->scanRecordButton_ = MakeButton(QStringLiteral("开始录制"));
+    this->scanRecordButton_ = MakeButton(I18N("开始录制"));
     SetButtonIcon(this->scanRecordButton_, QStringLiteral("record"), kIconOnAccent);
     this->scanRecordButton_->setToolTip(
-        QStringLiteral("录制服务器扫描功率(dB),文件名为 task<任务ID>_scan<序号>.vscn."));
-    this->scanOpenPlaybackButton_ = MakeButton(QStringLiteral("打开回放..."));
+        I18N("录制服务器扫描功率(dB),文件名为 task<任务ID>_scan<序号>.vscn."));
+    this->scanOpenPlaybackButton_ = MakeButton(I18N("打开回放..."));
     SetButtonIcon(this->scanOpenPlaybackButton_, QStringLiteral("open"), kIconIdle);
     this->scanOpenPlaybackButton_->setToolTip(
-        QStringLiteral("打开 .vscn 扫描录制并在半球图上回放."));
+        I18N("打开 .vscn 扫描录制并在半球图上回放."));
     scan_file_buttons->addWidget(this->scanRecordButton_);
     scan_file_buttons->addWidget(this->scanOpenPlaybackButton_);
     scan_form->addRow(scan_file_buttons);
     scan_panel->setHelpText(
-        QStringLiteral("扫描参数在 设置 中修改, 重新开启扫描后生效."));
+        I18N("扫描参数在 设置 中修改, 重新开启扫描后生效."));
     left_layout->addWidget(scan_panel);
     left_layout->addStretch(1);
 
@@ -463,24 +464,24 @@ void vuprs::client::MainWindow::buildUi()
     wave_controls_layout->setContentsMargins(10, 8, 10, 8);
     wave_controls_layout->setSpacing(6);
     auto *wave_toolbar = new QHBoxLayout;
-    this->autoFollowCheck_ = new QCheckBox(QStringLiteral("自动跟随"));
+    this->autoFollowCheck_ = new QCheckBox(I18N("自动跟随"));
     this->autoFollowCheck_->setChecked(true);
-    this->freezeCheck_ = new QCheckBox(QStringLiteral("冻结"));
-    auto *window_label = new QLabel(QStringLiteral("显示长度"));
+    this->freezeCheck_ = new QCheckBox(I18N("冻结"));
+    auto *window_label = new QLabel(I18N("显示长度"));
     this->windowSecondsSpin_ = MakeDoubleSpin(0.5, 120.0, this->config_.defaultWindowSeconds, QStringLiteral(" s"));
-    this->windowApplyButton_ = MakeButton(QStringLiteral("应用"));
+    this->windowApplyButton_ = MakeButton(I18N("应用"));
     this->windowApplyButton_->setProperty("accent", true);
     SetButtonIcon(this->windowApplyButton_, QStringLiteral("apply"), kIconOnAccent);
-    auto *reset_view_button = MakeButton(QStringLiteral("重置视图"));
+    auto *reset_view_button = MakeButton(I18N("重置视图"));
     SetButtonIcon(reset_view_button, QStringLiteral("reset"), kIconIdle);
-    this->autoFollowCheck_->setToolTip(QStringLiteral("实时波形自动滚动到最新数据;回放时该选项禁用."));
-    this->freezeCheck_->setToolTip(QStringLiteral("冻结当前视图,后台仍继续接收数据;回放时冻结自动跟随."));
+    this->autoFollowCheck_->setToolTip(I18N("实时波形自动滚动到最新数据;回放时该选项禁用."));
+    this->freezeCheck_->setToolTip(I18N("冻结当前视图,后台仍继续接收数据;回放时冻结自动跟随."));
     this->windowSecondsSpin_->setToolTip(
-        QStringLiteral("输入显示时间长度后点击应用;回放时应用会取消时间段选择."));
+        I18N("输入显示时间长度后点击应用;回放时应用会取消时间段选择."));
     this->windowApplyButton_->setToolTip(
-        QStringLiteral("应用输入框中的显示长度;与算法参数的应用按钮相同."));
+        I18N("应用输入框中的显示长度;与算法参数的应用按钮相同."));
     reset_view_button->setToolTip(
-        QStringLiteral("实时模式恢复自动跟随;回放模式恢复完整录制视图并清除已选时间段."));
+        I18N("实时模式恢复自动跟随;回放模式恢复完整录制视图并清除已选时间段."));
     wave_toolbar->addWidget(this->autoFollowCheck_);
     wave_toolbar->addWidget(this->freezeCheck_);
     wave_toolbar->addSpacing(16);
@@ -492,15 +493,15 @@ void vuprs::client::MainWindow::buildUi()
     wave_controls_layout->addLayout(wave_toolbar);
 
     auto *y_toolbar = new QHBoxLayout;
-    auto *y_label = new QLabel(QStringLiteral("Y轴"));
+    auto *y_label = new QLabel(I18N("Y轴"));
     this->yModeCombo_ = new QComboBox;
-    this->yModeCombo_->addItems({QStringLiteral("自适应"),
-                                 QStringLiteral("固定范围"),
-                                 QStringLiteral("零中心固定"),
-                                 QStringLiteral("零中心自适应")});
+    this->yModeCombo_->addItems({I18N("自适应"),
+                                 I18N("固定范围"),
+                                 I18N("零中心固定"),
+                                 I18N("零中心自适应")});
     this->yModeCombo_->setCurrentIndex(3);
     this->yModeCombo_->setToolTip(
-        QStringLiteral("自适应跟随数据; 固定范围使用 a..b; 零中心模式让 0 幅度线保持在窗口中间."));
+        I18N("自适应跟随数据; 固定范围使用 a..b; 零中心模式让 0 幅度线保持在窗口中间."));
     y_label->setToolTip(this->yModeCombo_->toolTip());
 
     auto make_y_spin = [](double minimum, double maximum, double value)
@@ -532,19 +533,19 @@ void vuprs::client::MainWindow::buildUi()
     zero_layout->addWidget(this->yZeroRangeSpin_);
     this->yZeroRangePanel_->setVisible(false);
 
-    this->yMinSpin_->setToolTip(QStringLiteral("固定 Y 轴下限."));
-    this->yMaxSpin_->setToolTip(QStringLiteral("固定 Y 轴上限, 必须大于下限."));
-    this->yZeroRangeSpin_->setToolTip(QStringLiteral("零中心固定模式的幅度范围 +/-a."));
-    this->yApplyButton_ = MakeButton(QStringLiteral("应用"));
+    this->yMinSpin_->setToolTip(I18N("固定 Y 轴下限."));
+    this->yMaxSpin_->setToolTip(I18N("固定 Y 轴上限, 必须大于下限."));
+    this->yZeroRangeSpin_->setToolTip(I18N("零中心固定模式的幅度范围 +/-a."));
+    this->yApplyButton_ = MakeButton(I18N("应用"));
     this->yApplyButton_->setProperty("accent", true);
     SetButtonIcon(this->yApplyButton_, QStringLiteral("apply"), kIconOnAccent);
     this->yApplyButton_->setToolTip(
-        QStringLiteral("应用当前 Y 轴模式与范围;修改后需要重新点击应用."));
-    this->spectrumToggleButton_ = MakeButton(QStringLiteral("频谱"));
+        I18N("应用当前 Y 轴模式与范围;修改后需要重新点击应用."));
+    this->spectrumToggleButton_ = MakeButton(I18N("频谱"));
     this->spectrumToggleButton_->setCheckable(true);
     SetButtonIcon(this->spectrumToggleButton_, QStringLiteral("spectrum"), kIconIdle);
     this->spectrumToggleButton_->setToolTip(
-        QStringLiteral("开启后在下方显示当前显示窗口的频谱;FFT 在后台线程计算."));
+        I18N("开启后在下方显示当前显示窗口的频谱;FFT 在后台线程计算."));
     y_toolbar->addWidget(y_label);
     y_toolbar->addWidget(this->yModeCombo_);
     y_toolbar->addWidget(this->yFixedRangePanel_);
@@ -557,41 +558,41 @@ void vuprs::client::MainWindow::buildUi()
     this->playbackBar_ = new QWidget;
     auto *playback_layout = new QHBoxLayout(this->playbackBar_);
     playback_layout->setContentsMargins(0, 0, 0, 0);
-    this->playbackToggleButton_ = MakeButton(QStringLiteral("播放"));
+    this->playbackToggleButton_ = MakeButton(I18N("播放"));
     this->playbackToggleButton_->setToolTip(
-        QStringLiteral("播放/暂停当前回放;已选择时间段时只播放该段."));
-    this->playbackRangeButton_ = MakeButton(QStringLiteral("时间段..."));
-    this->playbackRangeButton_->setToolTip(QStringLiteral("输入开始/结束时刻,或直接在波形上拖动选择"));
-    this->playbackCloseButton_ = MakeButton(QStringLiteral("退出回放"));
-    this->playbackCloseButton_->setToolTip(QStringLiteral("退出回放并返回实时波形."));
-    this->playbackExportButton_ = MakeButton(QStringLiteral("导出 CSV..."));
-    this->playbackExportButton_->setToolTip(QStringLiteral("将当前回放的 .vbf 逐采样导出为 CSV"));
+        I18N("播放/暂停当前回放;已选择时间段时只播放该段."));
+    this->playbackRangeButton_ = MakeButton(I18N("时间段..."));
+    this->playbackRangeButton_->setToolTip(I18N("输入开始/结束时刻,或直接在波形上拖动选择"));
+    this->playbackCloseButton_ = MakeButton(I18N("退出回放"));
+    this->playbackCloseButton_->setToolTip(I18N("退出回放并返回实时波形."));
+    this->playbackExportButton_ = MakeButton(I18N("导出 CSV..."));
+    this->playbackExportButton_->setToolTip(I18N("将当前回放的 .vbf 逐采样导出为 CSV"));
     this->playbackZoomOutButton_ = new QPushButton(QStringLiteral("-"));
     this->playbackZoomOutButton_->setFixedWidth(28);
     this->playbackZoomOutButton_->setProperty("compact", true);
-    this->playbackZoomOutButton_->setToolTip(QStringLiteral("缩小波形时间轴."));
+    this->playbackZoomOutButton_->setToolTip(I18N("缩小波形时间轴."));
     this->playbackZoomInButton_ = new QPushButton(QStringLiteral("+"));
     this->playbackZoomInButton_->setFixedWidth(28);
     this->playbackZoomInButton_->setProperty("compact", true);
-    this->playbackZoomInButton_->setToolTip(QStringLiteral("放大波形时间轴."));
+    this->playbackZoomInButton_->setToolTip(I18N("放大波形时间轴."));
     this->playbackPanLeftButton_ = new QPushButton(QStringLiteral("<"));
     this->playbackPanLeftButton_->setFixedWidth(28);
     this->playbackPanLeftButton_->setProperty("compact", true);
-    this->playbackPanLeftButton_->setToolTip(QStringLiteral("向左移动波形."));
+    this->playbackPanLeftButton_->setToolTip(I18N("向左移动波形."));
     this->playbackPanRightButton_ = new QPushButton(QStringLiteral(">"));
     this->playbackPanRightButton_->setFixedWidth(28);
     this->playbackPanRightButton_->setProperty("compact", true);
-    this->playbackPanRightButton_->setToolTip(QStringLiteral("向右移动波形."));
+    this->playbackPanRightButton_->setToolTip(I18N("向右移动波形."));
     this->playbackFileLabel_ = new QLabel;
     this->playbackFileLabel_->setMinimumWidth(0);
     this->playbackFileLabel_->setMaximumWidth(260);
-    this->playbackFileLabel_->setToolTip(QStringLiteral("当前打开的 .vbf 回放文件."));
+    this->playbackFileLabel_->setToolTip(I18N("当前打开的 .vbf 回放文件."));
     this->playbackSlider_ = new QSlider(Qt::Horizontal);
     this->playbackSlider_->setRange(0, 0);
     this->playbackSlider_->setToolTip(
-        QStringLiteral("拖动定位回放位置;移到已选时间段之外会清除时间段."));
+        I18N("拖动定位回放位置;移到已选时间段之外会清除时间段."));
     this->playbackTimeLabel_ = new QLabel(QStringLiteral("00:00.000 / 00:00.000"));
-    this->playbackTimeLabel_->setToolTip(QStringLiteral("当前回放位置 / 录制总时长."));
+    this->playbackTimeLabel_->setToolTip(I18N("当前回放位置 / 录制总时长."));
     playback_layout->addWidget(this->playbackFileLabel_);
     playback_layout->addWidget(this->playbackToggleButton_);
     playback_layout->addWidget(this->playbackRangeButton_);
@@ -631,7 +632,7 @@ void vuprs::client::MainWindow::buildUi()
     this->wavePlotSplitter_->setStretchFactor(0, 3);
     this->wavePlotSplitter_->setStretchFactor(1, 2);
     wave_layout->addWidget(this->wavePlotSplitter_, 1);
-    this->tabs_->addTab(wave_page, QStringLiteral("输出波形"));
+    this->tabs_->addTab(wave_page, I18N("输出波形"));
 
     auto *heat_page = new QWidget;
     heat_page->setObjectName(QStringLiteral("tabPage"));
@@ -644,35 +645,40 @@ void vuprs::client::MainWindow::buildUi()
     heat_controls_layout->setContentsMargins(10, 8, 10, 8);
     heat_controls_layout->setSpacing(6);
     auto *heat_toolbar = new QHBoxLayout;
-    auto *mode_label = new QLabel(QStringLiteral("显示模式"));
+    auto *mode_label = new QLabel(I18N("显示模式"));
     this->scanModeCombo_ = new QComboBox;
-    this->scanModeCombo_->addItems({QStringLiteral("功率 (dB)"), QStringLiteral("线性")});
+    this->scanModeCombo_->addItems({I18N("功率 (dB)"), I18N("线性")});
     this->scanModeCombo_->setToolTip(
-        QStringLiteral("服务器发送的是 10log10(功率) 的 dB 值;线性模式显示原始功率(a.u.)."));
+        I18N("服务器发送的是 10log10(功率) 的 dB 值;线性模式显示原始功率(a.u.)."));
     mode_label->setToolTip(this->scanModeCombo_->toolTip());
+    this->threeDButton_ = MakeButton(I18N("三维"));
+    this->threeDButton_->setCheckable(true);
+    this->threeDButton_->setToolTip(
+        I18N("三维半球显示开关; 开启后左键拖动旋转, 右键拖动平移, 滚轮缩放."));
     heat_toolbar->addWidget(mode_label);
     heat_toolbar->addWidget(this->scanModeCombo_);
+    heat_toolbar->addWidget(this->threeDButton_);
     heat_toolbar->addStretch(1);
 
     this->scanPlaybackBar_ = new QWidget;
     auto *scan_playback_layout = new QHBoxLayout(this->scanPlaybackBar_);
     scan_playback_layout->setContentsMargins(0, 0, 0, 0);
-    this->scanPlaybackToggleButton_ = MakeButton(QStringLiteral("播放"));
-    this->scanPlaybackToggleButton_->setToolTip(QStringLiteral("播放/暂停扫描录制."));
-    this->scanPlaybackCloseButton_ = MakeButton(QStringLiteral("退出回放"));
-    this->scanPlaybackCloseButton_->setToolTip(QStringLiteral("退出扫描回放,返回实时扫描."));
-    this->scanExportCsvButton_ = MakeButton(QStringLiteral("导出 CSV..."));
+    this->scanPlaybackToggleButton_ = MakeButton(I18N("播放"));
+    this->scanPlaybackToggleButton_->setToolTip(I18N("播放/暂停扫描录制."));
+    this->scanPlaybackCloseButton_ = MakeButton(I18N("退出回放"));
+    this->scanPlaybackCloseButton_->setToolTip(I18N("退出扫描回放,返回实时扫描."));
+    this->scanExportCsvButton_ = MakeButton(I18N("导出 CSV..."));
     this->scanExportCsvButton_->setToolTip(
-        QStringLiteral("导出当前显示帧的 alt,az,功率(dB) 三列 CSV."));
+        I18N("导出当前显示帧的 alt,az,功率(dB) 三列 CSV."));
     this->scanPlaybackFileLabel_ = new QLabel;
     this->scanPlaybackFileLabel_->setMinimumWidth(0);
     this->scanPlaybackFileLabel_->setMaximumWidth(240);
-    this->scanPlaybackFileLabel_->setToolTip(QStringLiteral("当前打开的 .vscn 扫描录制文件."));
+    this->scanPlaybackFileLabel_->setToolTip(I18N("当前打开的 .vscn 扫描录制文件."));
     this->scanPlaybackSlider_ = new QSlider(Qt::Horizontal);
     this->scanPlaybackSlider_->setRange(0, 0);
-    this->scanPlaybackSlider_->setToolTip(QStringLiteral("拖动定位扫描录制帧."));
-    this->scanPlaybackTimeLabel_ = new QLabel(QStringLiteral("帧 0/0"));
-    this->scanPlaybackTimeLabel_->setToolTip(QStringLiteral("当前扫描帧 / 总帧数及相对录制时间."));
+    this->scanPlaybackSlider_->setToolTip(I18N("拖动定位扫描录制帧."));
+    this->scanPlaybackTimeLabel_ = new QLabel(I18N("帧 0/0"));
+    this->scanPlaybackTimeLabel_->setToolTip(I18N("当前扫描帧 / 总帧数及相对录制时间."));
     scan_playback_layout->addWidget(this->scanPlaybackFileLabel_);
     scan_playback_layout->addWidget(this->scanPlaybackToggleButton_);
     scan_playback_layout->addWidget(this->scanPlaybackCloseButton_);
@@ -683,6 +689,12 @@ void vuprs::client::MainWindow::buildUi()
 
     this->hemisphereWidget_ = new HemisphereWidget;
     this->inferenceBarWidget_ = new InferenceBarWidget;
+    this->scanHintLabel_ = MakeHint(I18N(
+        "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
+        "右侧为推理 tensor 的 0-100% 横向柱状图."));
+    this->threeDButton_->setChecked(
+        QSettings().value(QStringLiteral("scan/threeD"), false).toBool());
+    this->updateThreeDView(this->threeDButton_->isChecked());
 
     auto *inference_scroll = new QScrollArea;
     inference_scroll->setWidgetResizable(true);
@@ -721,11 +733,8 @@ void vuprs::client::MainWindow::buildUi()
     content_splitter->setSizes({750, 250});
     heat_layout->addWidget(content_splitter, 1);
 
-    auto *heat_hint = MakeHint(QStringLiteral(
-        "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
-        "右侧为推理 tensor 的 0-100% 横向柱状图."));
-    heat_layout->addWidget(heat_hint);
-    this->tabs_->addTab(heat_page, QStringLiteral("空间扫描"));
+    heat_layout->addWidget(this->scanHintLabel_);
+    this->tabs_->addTab(heat_page, I18N("空间扫描"));
 
     auto *status_page = new QWidget;
     status_page->setObjectName(QStringLiteral("tabPage"));
@@ -733,21 +742,21 @@ void vuprs::client::MainWindow::buildUi()
     status_page_layout->setContentsMargins(10, 10, 10, 10);
     status_page_layout->setSpacing(8);
 
-    auto *status_panel = new PanelCard(QStringLiteral("运行状态"));
+    auto *status_panel = new PanelCard(I18N("运行状态"));
     auto *status_grid = new QGridLayout;
     status_grid->setContentsMargins(0, 0, 0, 0);
     status_grid->setHorizontalSpacing(18);
     status_grid->setVerticalSpacing(6);
-    this->runningLabel_ = new QLabel(QStringLiteral("运行: 否"));
-    this->inferenceLabel_ = new QLabel(QStringLiteral("推理: 未就绪"));
-    this->faultLabel_ = new QLabel(QStringLiteral("故障ID: -"));
-    this->scanStatusLabel_ = new QLabel(QStringLiteral("扫描: 未开启"));
-    this->dataStatusLabel_ = new QLabel(QStringLiteral("接收: 0.0 fps | 字节 0"));
+    this->runningLabel_ = new QLabel(I18N("运行: 否"));
+    this->inferenceLabel_ = new QLabel(I18N("推理: 未就绪"));
+    this->faultLabel_ = new QLabel(I18N("故障ID: -"));
+    this->scanStatusLabel_ = new QLabel(I18N("扫描: 未开启"));
+    this->dataStatusLabel_ = new QLabel(I18N("接收: 0.0 fps | 字节 0"));
     this->dataStatusLabel_->setWordWrap(true);
-    this->saveStatusLabel_ = new QLabel(QStringLiteral("后台保存: 无"));
+    this->saveStatusLabel_ = new QLabel(I18N("后台保存: 无"));
     this->saveStatusLabel_->setWordWrap(true);
     this->saveStatusLabel_->setToolTip(
-        QStringLiteral("停止录制后文件收尾在后台线程完成; 这里显示尚未写完的帧数."));
+        I18N("停止录制后文件收尾在后台线程完成; 这里显示尚未写完的帧数."));
     status_grid->addWidget(this->runningLabel_, 0, 0);
     status_grid->addWidget(this->inferenceLabel_, 0, 1);
     status_grid->addWidget(this->faultLabel_, 1, 0);
@@ -762,14 +771,12 @@ void vuprs::client::MainWindow::buildUi()
     this->logView_->setReadOnly(true);
     this->logView_->setMaximumBlockCount(5000);
     this->logView_->setLineWrapMode(QPlainTextEdit::NoWrap);
-    QFont log_font(QStringLiteral("Consolas"));
-    log_font.setStyleHint(QFont::Monospace);
-    this->logView_->setFont(log_font);
+    this->logView_->setFont(QApplication::font());
 
-    auto *log_panel = new PanelCard(QStringLiteral("日志"));
+    auto *log_panel = new PanelCard(I18N("日志"));
     log_panel->contentLayout()->addWidget(this->logView_, 1);
     status_page_layout->addWidget(log_panel, 1);
-    this->tabs_->addTab(status_page, QStringLiteral("系统状态"));
+    this->tabs_->addTab(status_page, I18N("系统状态"));
 
     auto *splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(8);
@@ -777,7 +784,7 @@ void vuprs::client::MainWindow::buildUi()
     splitter->addWidget(this->tabs_);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({300, 900});
+    splitter->setSizes({340, 880});
     central_layout->addWidget(splitter, 1);
     this->setCentralWidget(central);
 
@@ -800,6 +807,7 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->scanPlaybackSlider_, &QSlider::valueChanged, this, &MainWindow::onScanPlaybackSliderMoved);
     connect(this->scanModeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onScanModeChanged);
+    connect(this->threeDButton_, &QPushButton::toggled, this, &MainWindow::updateThreeDView);
     connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
             { this->pauseScanPlayback(); });
     connect(this->recordButton_, &QPushButton::clicked, this, &MainWindow::onRecordClicked);
@@ -859,13 +867,13 @@ void vuprs::client::MainWindow::buildUi()
             { this->hemisphereWidget_->setBeamDirection(this->altSpin_->value(), this->azSpin_->value()); });
 
     auto *file_menu = new QMenu(this);
-    QAction *open_playback_action = file_menu->addAction(QStringLiteral("打开回放..."));
+    QAction *open_playback_action = file_menu->addAction(I18N("打开回放..."));
     open_playback_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
     open_playback_action->setShortcut(QKeySequence::Open);
     this->addAction(open_playback_action);
     connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenPlayback);
     file_menu->addSeparator();
-    QAction *quit_action = file_menu->addAction(QStringLiteral("退出"));
+    QAction *quit_action = file_menu->addAction(I18N("退出"));
     quit_action->setShortcut(QKeySequence::Quit);
     this->addAction(quit_action);
     connect(quit_action, &QAction::triggered, this, [this]()
@@ -923,7 +931,7 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
     if (this->recordingUi_ || this->recordingFinalizing_ ||
         (this->recorder_ && this->recorder_->isActive()))
     {
-        this->stopRecording(QStringLiteral("程序关闭"), false);
+        this->stopRecording(I18N("程序关闭"), false);
         if (this->recorder_)
             this->recorder_->wait();
         this->maybeFinishRecording();
@@ -931,7 +939,7 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
     if (this->scanRecordingUi_ || this->scanRecordingFinalizing_ ||
         (this->scanRecorder_ && this->scanRecorder_->isActive()))
     {
-        this->stopScanRecording(QStringLiteral("程序关闭"), false);
+        this->stopScanRecording(I18N("程序关闭"), false);
         if (this->scanRecorder_)
             this->scanRecorder_->wait();
         this->maybeFinishScanRecording();
@@ -940,7 +948,7 @@ void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
     this->config_.recordingDirectory = this->recordingDirectoryPath();
     QString config_error;
     if (!saveAppConfig(this->config_, &config_error))
-        this->logMessage(QStringLiteral("保存配置失败: ") + config_error);
+        this->logMessage(I18N("保存配置失败: ") + config_error);
 
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), this->saveGeometry());
@@ -969,7 +977,7 @@ void vuprs::client::MainWindow::sendCommand(const QString &cmd, const QJsonObjec
 
 void vuprs::client::MainWindow::connectToServer(const QString &host, quint16 port)
 {
-    this->startConnection(host, port, QStringLiteral("连接"));
+    this->startConnection(host, port, I18N("连接"));
 }
 
 void vuprs::client::MainWindow::openPlayback(const QString &path)
@@ -994,7 +1002,7 @@ void vuprs::client::MainWindow::onDisconnectClicked()
 {
     if (this->client_ == nullptr || !this->connected_)
         return;
-    this->logMessage(QStringLiteral("断开服务器连接"));
+    this->logMessage(I18N("断开服务器连接"));
     this->client_->disconnectFromServer();
 }
 
@@ -1002,20 +1010,20 @@ bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 por
 {
     if (this->connected_)
     {
-        this->logMessage(QStringLiteral("已连接,忽略重复连接请求"));
+        this->logMessage(I18N("已连接,忽略重复连接请求"));
         return false;
     }
     if (this->connecting_)
     {
-        this->logMessage(QStringLiteral("正在连接,忽略重复连接请求"));
+        this->logMessage(I18N("正在连接,忽略重复连接请求"));
         return false;
     }
     const QString clean_host = host.trimmed();
     if (!isValidHost(clean_host) || port == 0)
     {
-        this->logMessage(QStringLiteral("地址或端口无效"));
-        QMessageBox::warning(this, QStringLiteral("连接"),
-                             QStringLiteral("地址或端口无效,请在设置中检查板卡连接配置"));
+        this->logMessage(I18N("地址或端口无效"));
+        QMessageBox::warning(this, I18N("连接"),
+                             I18N("地址或端口无效,请在设置中检查板卡连接配置"));
         return false;
     }
 
@@ -1032,22 +1040,22 @@ bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 por
 
 void vuprs::client::MainWindow::onMockClicked()
 {
-    this->startConnection(QStringLiteral("127.0.0.1"), 18080, QStringLiteral("本地 Mock"));
+    this->startConnection(QStringLiteral("127.0.0.1"), 18080, I18N("本地 Mock"));
 }
 
 void vuprs::client::MainWindow::onBoardConnectClicked()
 {
-    this->startConnection(this->config_.host, this->config_.port, QStringLiteral("连接板卡"));
+    this->startConnection(this->config_.host, this->config_.port, I18N("连接板卡"));
 }
 
 void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QString &detail)
 {
-    if (detail == QStringLiteral("连接中..."))
+    if (detail == I18N("连接中..."))
     {
         this->connecting_ = true;
         this->setConnectingUi(true);
         this->updateConnectionStatus(detail);
-        this->logMessage(QStringLiteral("连接状态: ") + detail);
+        this->logMessage(I18N("连接状态: ") + detail);
         return;
     }
     this->connecting_ = false;
@@ -1063,17 +1071,17 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
     {
         this->connectSource_.clear();
         if (this->settingsApplyActive_)
-            this->noteSettingsApplyFailure(QStringLiteral("连接已断开"));
+            this->noteSettingsApplyFailure(I18N("连接已断开"));
     }
     this->setConnectedUi(connected);
-    this->updateConnectionStatus(connected ? QStringLiteral("已连接, 确认服务器身份...")
+    this->updateConnectionStatus(connected ? I18N("已连接, 确认服务器身份...")
                                            : detail);
     this->updateApplyFeedback();
-    this->logMessage(QStringLiteral("连接状态: ") + detail);
+    this->logMessage(I18N("连接状态: ") + detail);
     if (connected)
     {
         this->clearData();
-        this->serverInfoLabel_->setText(QStringLiteral("等待服务器身份确认..."));
+        this->serverInfoLabel_->setText(I18N("等待服务器身份确认..."));
         this->sendCommand(QStringLiteral("ack"));
     }
     else
@@ -1096,9 +1104,9 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
             this->inferenceBarWidget_->setExpectedLength(0);
         }
         if (this->recordingUi_)
-            this->stopRecording(QStringLiteral("连接断开"), false);
+            this->stopRecording(I18N("连接断开"), false);
         if (this->scanRecordingUi_)
-            this->stopScanRecording(QStringLiteral("连接断开"), false);
+            this->stopScanRecording(I18N("连接断开"), false);
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setServerReady(false);
         this->updateStatusLabels();
@@ -1122,14 +1130,14 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
 
     if (!ok)
     {
-        this->statusBar()->showMessage(QStringLiteral("%1 失败: %2").arg(cmd, info), 4000);
+        this->statusBar()->showMessage(I18N("%1 失败: %2").arg(cmd, info), 4000);
         if (cmd == QStringLiteral("ack"))
         {
             this->identityConfirmed_ = false;
             this->setConnectedUi(true);
-            this->updateConnectionStatus(QStringLiteral("服务器身份确认失败"));
-            this->serverInfoLabel_->setText(QStringLiteral("服务器身份确认失败: ") + info);
-            this->logMessage(QStringLiteral("服务器身份确认失败: ") + info);
+            this->updateConnectionStatus(I18N("服务器身份确认失败"));
+            this->serverInfoLabel_->setText(I18N("服务器身份确认失败: ") + info);
+            this->logMessage(I18N("服务器身份确认失败: ") + info);
             if (this->settingsDialog_ != nullptr)
                 this->settingsDialog_->setServerReady(false);
             return;
@@ -1139,12 +1147,12 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
              cmd == QStringLiteral("read_algorithm_parameters") ||
              cmd == QStringLiteral("change_algorithm_parameters")))
         {
-            this->settingsDialog_->setAlgorithmStatus(QStringLiteral("请求失败: ") + info);
+            this->settingsDialog_->setAlgorithmStatus(I18N("请求失败: ") + info);
         }
         if (cmd == QStringLiteral("change_algorithm_parameters"))
         {
             this->applyParametersPending_ = false;
-            this->logMessage(QStringLiteral("参数应用失败, 重新读取服务端参数"));
+            this->logMessage(I18N("参数应用失败, 重新读取服务端参数"));
             this->sendCommand(QStringLiteral("read_algorithm_parameters"));
         }
         else if (cmd == QStringLiteral("change_beamformer"))
@@ -1189,26 +1197,26 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         const double bins = read_number("band_bins");
         const double inference_samples = read_number("inference_frame_samples");
         const QString warnings = params.value(QStringLiteral("warnings")).toString();
-        this->logMessage(QStringLiteral("参数检查: df=%1 Hz, 通带约 %2 个频点, 推理帧 %3 点")
+        this->logMessage(I18N("参数检查: df=%1 Hz, 通带约 %2 个频点, 推理帧 %3 点")
                              .arg(df, 0, 'f', 3)
                              .arg(bins, 0, 'f', 0)
                              .arg(inference_samples, 0, 'f', 0));
         if (warnings.isEmpty())
         {
-            this->statusBar()->showMessage(QStringLiteral("参数检查通过"), 5000);
+            this->statusBar()->showMessage(I18N("参数检查通过"), 5000);
             if (this->settingsDialog_ != nullptr)
                 this->settingsDialog_->setAlgorithmStatus(
-                    QStringLiteral("参数检查通过: df=%1 Hz, 通带约 %2 个频点")
+                    I18N("参数检查通过: df=%1 Hz, 通带约 %2 个频点")
                         .arg(df, 0, 'f', 3)
                         .arg(bins, 0, 'f', 0));
         }
         else
         {
-            this->logMessage(QStringLiteral("参数检查警告: ") + warnings);
-            this->statusBar()->showMessage(QStringLiteral("参数检查通过, 但有警告"), 5000);
+            this->logMessage(I18N("参数检查警告: ") + warnings);
+            this->statusBar()->showMessage(I18N("参数检查通过, 但有警告"), 5000);
             if (this->settingsDialog_ != nullptr)
                 this->settingsDialog_->setAlgorithmStatus(
-                    QStringLiteral("参数检查通过但有警告: ") + warnings);
+                    I18N("参数检查通过但有警告: ") + warnings);
         }
     }
     else if (cmd == QStringLiteral("get_status"))
@@ -1237,19 +1245,19 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         const QString version = params.value(QStringLiteral("server_version")).toString();
         this->identityConfirmed_ = true;
         this->setConnectedUi(true);
-        this->updateConnectionStatus(QStringLiteral("已连接"));
+        this->updateConnectionStatus(I18N("已连接"));
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setServerReady(true);
-        this->logMessage(QStringLiteral("服务器身份已确认: %1, 协议 %2")
-                             .arg(version.isEmpty() ? QStringLiteral("未知") : version, protocol));
-        this->serverInfoLabel_->setText(QStringLiteral("服务器: %1  协议: %2").arg(version, protocol));
+        this->logMessage(I18N("服务器身份已确认: %1, 协议 %2")
+                             .arg(version.isEmpty() ? I18N("未知") : version, protocol));
+        this->serverInfoLabel_->setText(I18N("服务器: %1  协议: %2").arg(version, protocol));
         this->applyInferenceMetadata(params);
         const QJsonObject limits = params.value(QStringLiteral("limits")).toObject();
         if (!limits.isEmpty())
         {
             this->serverLimits_ = parseServerLimits(limits);
             this->applyServerLimits();
-            this->logMessage(QStringLiteral("服务端能力: fs %1..%2 Hz, FFT %3 点, FIR %4, DMA %5 点, 最大扫描点 %6")
+            this->logMessage(I18N("服务端能力: fs %1..%2 Hz, FFT %3 点, FIR %4, DMA %5 点, 最大扫描点 %6")
                                  .arg(this->serverLimits_.minSamplingFrequencyHz, 0, 'f', 1)
                                  .arg(this->serverLimits_.maxSamplingFrequencyHz, 0, 'f', 1)
                                  .arg(this->serverLimits_.fftPoints)
@@ -1261,7 +1269,7 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         {
             this->serverLimits_ = ServerLimits();
             this->applyServerLimits();
-            this->logMessage(QStringLiteral("服务端未提供能力限制, 使用默认参数范围"));
+            this->logMessage(I18N("服务端未提供能力限制, 使用默认参数范围"));
         }
         this->sendCommand(QStringLiteral("read_algorithm_parameters"));
         this->sendCommand(QStringLiteral("get_status"));
@@ -1315,7 +1323,7 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
 
 void vuprs::client::MainWindow::onProtocolError(const QString &detail)
 {
-    this->logMessage(QStringLiteral("协议/网络错误: ") + detail);
+    this->logMessage(I18N("协议/网络错误: ") + detail);
     this->statusBar()->showMessage(detail, 5000);
 }
 
@@ -1390,7 +1398,7 @@ void vuprs::client::MainWindow::onDataTimer()
                 this->lastInferenceWarnLength_ != this->latestInference_.values.size())
             {
                 this->lastInferenceWarnLength_ = this->latestInference_.values.size();
-                this->logMessage(QStringLiteral("推理 tensor 长度 %1 与 ack 声明 %2 不一致")
+                this->logMessage(I18N("推理 tensor 长度 %1 与 ack 声明 %2 不一致")
                                      .arg(this->latestInference_.values.size())
                                      .arg(this->inferenceTensorLength_));
             }
@@ -1426,7 +1434,7 @@ void vuprs::client::MainWindow::onStatusTimer()
 
     const quint64 rx = this->client_ != nullptr ? this->client_->receivedBytes() : 0;
     this->dataStatusLabel_->setText(
-        QStringLiteral("接收: %1 fps | 字节 %2")
+        I18N("接收: %1 fps | 字节 %2")
             .arg(rate, 0, 'f', 1)
             .arg(rx));
     this->maybeFinishRecording();
@@ -1444,14 +1452,14 @@ void vuprs::client::MainWindow::onApplyAlgorithmFromMain()
     QString error;
     if (!this->validateAlgorithmValues(values, &error))
     {
-        this->logMessage(QStringLiteral("算法参数未应用: ") + error);
+        this->logMessage(I18N("算法参数未应用: ") + error);
         this->statusBar()->showMessage(error, 5000);
         return;
     }
     this->algorithmValues_ = values;
     if (!this->serverReady())
     {
-        this->logMessage(QStringLiteral("服务器身份未确认, 算法参数未下发"));
+        this->logMessage(I18N("服务器身份未确认, 算法参数未下发"));
         this->updateApplyFeedback();
         return;
     }
@@ -1460,7 +1468,7 @@ void vuprs::client::MainWindow::onApplyAlgorithmFromMain()
     this->updateApplyFeedback();
     this->sendCommand(QStringLiteral("change_algorithm_parameters"),
                       this->algorithmParameters(values));
-    this->logMessage(QStringLiteral("算法参数已下发, 等待服务端重启波束形成器"));
+    this->logMessage(I18N("算法参数已下发, 等待服务端重启波束形成器"));
 }
 
 void vuprs::client::MainWindow::onApplyBeamformer()
@@ -1517,12 +1525,12 @@ void vuprs::client::MainWindow::sendEnableScanCommand(const QString &reason)
     const int points = std::max(1, std::min(this->config_.scanPointsHalf, max_points));
     const double alt_min = std::max(10.01, std::min(this->config_.scanAltMinDeg, 90.0));
     if (points != this->config_.scanPointsHalf)
-        this->logMessage(QStringLiteral("扫描点数已按服务端上限调整为 %1").arg(points));
+        this->logMessage(I18N("扫描点数已按服务端上限调整为 %1").arg(points));
     QJsonObject params;
     params["points"] = QString::number(points);
     params["alt_min"] = this->numberString(alt_min);
     params["algorithm"] = this->config_.scanAlgorithm;
-    this->logMessage(QStringLiteral("开启扫描(%1): 算法=%2, 点数=%3, 最低俯仰=%4°")
+    this->logMessage(I18N("开启扫描(%1): 算法=%2, 点数=%3, 最低俯仰=%4°")
                          .arg(reason, this->config_.scanAlgorithm)
                          .arg(points)
                          .arg(alt_min, 0, 'f', 1));
@@ -1536,33 +1544,33 @@ void vuprs::client::MainWindow::onScanToggleClicked()
     if (this->scanEnabled_)
         this->sendCommand(QStringLiteral("disable_scan"));
     else
-        this->sendEnableScanCommand(QStringLiteral("用户开启"));
+        this->sendEnableScanCommand(I18N("用户开启"));
 }
 
 void vuprs::client::MainWindow::onRecordClicked()
 {
     if (this->recordingFinalizing_)
     {
-        this->logMessage(QStringLiteral("录制文件仍在后台保存, 请稍候"));
+        this->logMessage(I18N("录制文件仍在后台保存, 请稍候"));
         return;
     }
     if (this->recordingUi_)
     {
-        this->stopRecording(QStringLiteral("用户停止"), true);
+        this->stopRecording(I18N("用户停止"), true);
         return;
     }
     if (!this->serverReady())
     {
-        this->logMessage(QStringLiteral("服务器身份未确认,无法录制"));
+        this->logMessage(I18N("服务器身份未确认,无法录制"));
         return;
     }
 
     const QString directory = this->recordingDirectoryPath();
     if (!QDir().mkpath(directory))
     {
-        const QString message = QStringLiteral("无法创建录制目录: ") + directory;
+        const QString message = I18N("无法创建录制目录: ") + directory;
         this->logMessage(message);
-        QMessageBox::warning(this, QStringLiteral("录制"), message);
+        QMessageBox::warning(this, I18N("录制"), message);
         return;
     }
     if (this->config_.recordingDirectory != directory)
@@ -1570,7 +1578,7 @@ void vuprs::client::MainWindow::onRecordClicked()
         this->config_.recordingDirectory = directory;
         QString config_error;
         if (!saveAppConfig(this->config_, &config_error))
-            this->logMessage(QStringLiteral("保存录制目录失败: ") + config_error);
+            this->logMessage(I18N("保存录制目录失败: ") + config_error);
     }
 
     const int index = nextRecordingIndex(directory, this->taskId_, this->nextRecordingIndex_);
@@ -1579,9 +1587,9 @@ void vuprs::client::MainWindow::onRecordClicked()
     const int bits = this->config_.recordingBitDepth == 32 ? 32 : 16;
     if (!this->recorder_->start(path, metadata, 0, bits))
     {
-        const QString message = QStringLiteral("录制启动失败: ") + this->recorder_->lastError();
+        const QString message = I18N("录制启动失败: ") + this->recorder_->lastError();
         this->logMessage(message);
-        QMessageBox::warning(this, QStringLiteral("录制"), message);
+        QMessageBox::warning(this, I18N("录制"), message);
         return;
     }
 
@@ -1592,7 +1600,7 @@ void vuprs::client::MainWindow::onRecordClicked()
     this->recordingFinalizing_ = false;
     this->recordingFinalizeFrames_ = 0;
     this->recordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
-    this->logMessage(QStringLiteral("开始录制 BF 波形: %1(task%2, id%3, %4 bit)")
+    this->logMessage(I18N("开始录制 BF 波形: %1(task%2, id%3, %4 bit)")
                          .arg(path, this->taskId_)
                          .arg(index)
                          .arg(bits));
@@ -1606,8 +1614,8 @@ void vuprs::client::MainWindow::onOpenPlayback()
         start_dir = QDir::homePath();
 
     const QString path = QFileDialog::getOpenFileName(
-        this, QStringLiteral("打开回放"), start_dir,
-        QStringLiteral("VUPRS BF 录制 (*.vbf *.part);;所有文件 (*)"));
+        this, I18N("打开回放"), start_dir,
+        I18N("VUPRS BF 录制 (*.vbf *.part);;所有文件 (*)"));
     if (!path.isEmpty())
         this->loadPlaybackFile(path);
 }
@@ -1618,8 +1626,8 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
     QString error;
     if (!reader.open(path, &error))
     {
-        this->logMessage(QStringLiteral("回放失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), error);
+        this->logMessage(I18N("回放失败: ") + error);
+        QMessageBox::warning(this, I18N("打开回放"), error);
         return false;
     }
 
@@ -1627,8 +1635,8 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
     if (file_size > 512LL * 1024 * 1024)
     {
         const auto answer = QMessageBox::question(
-            this, QStringLiteral("打开回放"),
-            QStringLiteral("文件约 %1 MB,回放需要相近的内存.是否继续?")
+            this, I18N("打开回放"),
+            I18N("文件约 %1 MB,回放需要相近的内存.是否继续?")
                 .arg(file_size / (1024.0 * 1024.0), 0, 'f', 1));
         if (answer != QMessageBox::Yes)
             return false;
@@ -1638,15 +1646,15 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
     VbfReader::Result read_result = reader.next(&first, &error);
     if (read_result == VbfReader::Result::Error)
     {
-        this->logMessage(QStringLiteral("回放失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), error);
+        this->logMessage(I18N("回放失败: ") + error);
+        QMessageBox::warning(this, I18N("打开回放"), error);
         return false;
     }
     if (read_result == VbfReader::Result::End)
     {
-        const QString message = QStringLiteral("文件中没有 BF 数据");
-        this->logMessage(QStringLiteral("回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), message);
+        const QString message = I18N("文件中没有 BF 数据");
+        this->logMessage(I18N("回放失败: ") + message);
+        QMessageBox::warning(this, I18N("打开回放"), message);
         return false;
     }
 
@@ -1659,32 +1667,32 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
     }
     if (sample_rate_hz <= 0.0)
     {
-        const QString message = QStringLiteral("无法确定采样率");
-        this->logMessage(QStringLiteral("回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), message);
+        const QString message = I18N("无法确定采样率");
+        this->logMessage(I18N("回放失败: ") + message);
+        QMessageBox::warning(this, I18N("打开回放"), message);
         return false;
     }
 
     const qint64 capacity = file_size / static_cast<qint64>(sizeof(qint32)) + 1024;
     if (capacity > std::numeric_limits<int>::max())
     {
-        const QString message = QStringLiteral("文件过大,无法载入回放");
-        this->logMessage(QStringLiteral("回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), message);
+        const QString message = I18N("文件过大,无法载入回放");
+        this->logMessage(I18N("回放失败: ") + message);
+        QMessageBox::warning(this, I18N("打开回放"), message);
         return false;
     }
 
     WaveformBuffer loaded;
     if (!loaded.configureSamples(sample_rate_hz, capacity))
     {
-        const QString message = QStringLiteral("创建回放波形缓存失败");
-        this->logMessage(QStringLiteral("回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), message);
+        const QString message = I18N("创建回放波形缓存失败");
+        this->logMessage(I18N("回放失败: ") + message);
+        QMessageBox::warning(this, I18N("打开回放"), message);
         return false;
     }
 
-    QProgressDialog progress(QStringLiteral("正在载入回放..."), QStringLiteral("取消"), 0, 1000, this);
-    progress.setWindowTitle(QStringLiteral("打开回放"));
+    QProgressDialog progress(I18N("正在载入回放..."), I18N("取消"), 0, 1000, this);
+    progress.setWindowTitle(I18N("打开回放"));
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(0);
     progress.setValue(0);
@@ -1719,7 +1727,7 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
             QCoreApplication::processEvents();
             if (progress.wasCanceled())
             {
-                this->logMessage(QStringLiteral("已取消载入回放"));
+                this->logMessage(I18N("已取消载入回放"));
                 return false;
             }
             since_progress = 0;
@@ -1728,20 +1736,20 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
     progress.setValue(1000);
     if (read_result == VbfReader::Result::Error)
     {
-        this->logMessage(QStringLiteral("回放失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), error);
+        this->logMessage(I18N("回放失败: ") + error);
+        QMessageBox::warning(this, I18N("打开回放"), error);
         return false;
     }
     if (loaded.totalSamples() <= 0)
     {
-        const QString message = QStringLiteral("文件中没有可显示的 BF 数据");
-        this->logMessage(QStringLiteral("回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("打开回放"), message);
+        const QString message = I18N("文件中没有可显示的 BF 数据");
+        this->logMessage(I18N("回放失败: ") + message);
+        QMessageBox::warning(this, I18N("打开回放"), message);
         return false;
     }
 
     const double duration_s = static_cast<double>(loaded.totalSamples()) / sample_rate_hz;
-    this->logMessage(QStringLiteral("载入回放: %1 | %2 帧 | %3 样本 | %4 s | fs=%5 Hz")
+    this->logMessage(I18N("载入回放: %1 | %2 帧 | %3 样本 | %4 s | fs=%5 Hz")
                          .arg(path)
                          .arg(frames)
                          .arg(loaded.totalSamples())
@@ -1753,26 +1761,26 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
         if (statistics.hasQuantizationStats)
         {
             this->logMessage(
-                QStringLiteral("回放样本: 16-bit 对称量化, 全局 min=%1, max=%2, scale=%3")
+                I18N("回放样本: 16-bit 对称量化, 全局 min=%1, max=%2, scale=%3")
                     .arg(statistics.minSample)
                     .arg(statistics.maxSample)
                     .arg(statistics.quantizationScale, 0, 'g', 8));
         }
         else
         {
-            this->logMessage(QStringLiteral("回放样本: 16-bit 对称量化(无文件尾, 无全局统计)"));
+            this->logMessage(I18N("回放样本: 16-bit 对称量化(无文件尾, 无全局统计)"));
         }
     }
     else
     {
-        this->logMessage(QStringLiteral("回放样本: 32-bit Q16.16"));
+        this->logMessage(I18N("回放样本: 32-bit Q16.16"));
     }
     if (statistics.truncated)
-        this->logMessage(QStringLiteral("回放文件末尾不完整,已载入完整的帧"));
+        this->logMessage(I18N("回放文件末尾不完整,已载入完整的帧"));
     if (!statistics.hasFooter)
-        this->logMessage(QStringLiteral("回放文件缺少文件尾,可能是未正常停止的录制"));
+        this->logMessage(I18N("回放文件缺少文件尾,可能是未正常停止的录制"));
     if (skipped > 0)
-        this->logMessage(QStringLiteral("回放跳过 %1 个采样率不一致的帧").arg(skipped));
+        this->logMessage(I18N("回放跳过 %1 个采样率不一致的帧").arg(skipped));
 
     this->pausePlayback();
     this->playbackBuffer_ = std::move(loaded);
@@ -1821,7 +1829,7 @@ void vuprs::client::MainWindow::enterPlayback()
     }
     this->playbackFileLabel_->setText(QFileInfo(this->playbackPath_).fileName());
     this->playbackFileLabel_->setToolTip(this->playbackPath_);
-    this->playbackToggleButton_->setText(QStringLiteral("播放"));
+    this->playbackToggleButton_->setText(I18N("播放"));
     this->tabs_->setCurrentIndex(0);
     this->updatePlaybackUi();
 }
@@ -1859,7 +1867,7 @@ void vuprs::client::MainWindow::exitPlayback()
     this->playheadSample_ = 0;
     this->playbackPath_.clear();
     this->playbackBuffer_ = WaveformBuffer();
-    this->logMessage(QStringLiteral("已退出 .vbf 回放"));
+    this->logMessage(I18N("已退出 .vbf 回放"));
 }
 
 void vuprs::client::MainWindow::onPlaybackToggle()
@@ -2032,7 +2040,7 @@ void vuprs::client::MainWindow::selectPlaybackRange(qint64 startSample, qint64 e
         return;
     if (endSample - startSample < 16)
     {
-        this->statusBar()->showMessage(QStringLiteral("选择的时间段过短"), 3000);
+        this->statusBar()->showMessage(I18N("选择的时间段过短"), 3000);
         return;
     }
 
@@ -2046,13 +2054,13 @@ void vuprs::client::MainWindow::selectPlaybackRange(qint64 startSample, qint64 e
     this->updatePlaybackUi();
 
     const double fs = this->playbackSampleRateHz_;
-    this->logMessage(QStringLiteral("回放时间段: %1 - %2 s(%3 - %4 样本)")
+    this->logMessage(I18N("回放时间段: %1 - %2 s(%3 - %4 样本)")
                          .arg(static_cast<double>(startSample) / fs, 0, 'f', 3)
                          .arg(static_cast<double>(endSample) / fs, 0, 'f', 3)
                          .arg(startSample)
                          .arg(endSample));
     this->statusBar()->showMessage(
-        QStringLiteral("已选择回放时间段 %1 - %2 s")
+        I18N("已选择回放时间段 %1 - %2 s")
             .arg(static_cast<double>(startSample) / fs, 0, 'f', 3)
             .arg(static_cast<double>(endSample) / fs, 0, 'f', 3),
         5000);
@@ -2084,8 +2092,8 @@ void vuprs::client::MainWindow::updatePlaybackUi()
     this->playbackTimeLabel_->setText(this->formatPlaybackTime(position_ms) +
                                       QStringLiteral(" / ") +
                                       this->formatPlaybackTime(duration_ms));
-    this->playbackToggleButton_->setText(this->playbackPlaying_ ? QStringLiteral("暂停")
-                                                                : QStringLiteral("播放"));
+    this->playbackToggleButton_->setText(this->playbackPlaying_ ? I18N("暂停")
+                                                                : I18N("播放"));
 }
 
 void vuprs::client::MainWindow::updatePlaybackView()
@@ -2136,7 +2144,7 @@ void vuprs::client::MainWindow::onExportPlaybackCsv()
 {
     if (!this->playbackActive_ || this->playbackPath_.isEmpty())
     {
-        this->logMessage(QStringLiteral("没有打开的回放文件"));
+        this->logMessage(I18N("没有打开的回放文件"));
         return;
     }
 
@@ -2145,19 +2153,19 @@ void vuprs::client::MainWindow::onExportPlaybackCsv()
     const QString suggested = vbf_info.absolutePath() + QLatin1Char('/') +
                               vbf_info.completeBaseName() + QStringLiteral(".csv");
     const QString csv_path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("导出 CSV"), suggested,
-        QStringLiteral("CSV 文件 (*.csv);;所有文件 (*)"));
+        this, I18N("导出 CSV"), suggested,
+        I18N("CSV 文件 (*.csv);;所有文件 (*)"));
     if (csv_path.isEmpty())
         return;
     if (QFileInfo(csv_path).absoluteFilePath() == vbf_info.absoluteFilePath())
     {
-        QMessageBox::warning(this, QStringLiteral("导出 CSV"),
-                             QStringLiteral("CSV 输出路径不能与 .vbf 相同"));
+        QMessageBox::warning(this, I18N("导出 CSV"),
+                             I18N("CSV 输出路径不能与 .vbf 相同"));
         return;
     }
 
-    QProgressDialog progress(QStringLiteral("正在导出 CSV..."), QStringLiteral("取消"), 0, 1000, this);
-    progress.setWindowTitle(QStringLiteral("导出 CSV"));
+    QProgressDialog progress(I18N("正在导出 CSV..."), I18N("取消"), 0, 1000, this);
+    progress.setWindowTitle(I18N("导出 CSV"));
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(0);
     progress.setValue(0);
@@ -2182,26 +2190,26 @@ void vuprs::client::MainWindow::onExportPlaybackCsv()
     {
         if (canceled)
         {
-            this->logMessage(QStringLiteral("已取消 CSV 导出"));
+            this->logMessage(I18N("已取消 CSV 导出"));
         }
         else
         {
-            this->logMessage(QStringLiteral("CSV 导出失败: ") + error);
-            QMessageBox::warning(this, QStringLiteral("导出 CSV"), error);
+            this->logMessage(I18N("CSV 导出失败: ") + error);
+            QMessageBox::warning(this, I18N("导出 CSV"), error);
         }
         return;
     }
 
-    this->logMessage(QStringLiteral("CSV 导出完成: %1 | 帧=%2 行=%3")
+    this->logMessage(I18N("CSV 导出完成: %1 | 帧=%2 行=%3")
                          .arg(csv_path)
                          .arg(result.frames)
                          .arg(result.rows));
     if (result.truncated)
-        this->logMessage(QStringLiteral("源 .vbf 末尾不完整,已导出完整的帧"));
+        this->logMessage(I18N("源 .vbf 末尾不完整,已导出完整的帧"));
     if (!result.hasFooter)
-        this->logMessage(QStringLiteral("源 .vbf 缺少文件尾,可能是未正常停止的录制"));
+        this->logMessage(I18N("源 .vbf 缺少文件尾,可能是未正常停止的录制"));
     this->statusBar()->showMessage(
-        QStringLiteral("CSV 导出完成: %1(%2 行)").arg(QFileInfo(csv_path).fileName()).arg(result.rows),
+        I18N("CSV 导出完成: %1(%2 行)").arg(QFileInfo(csv_path).fileName()).arg(result.rows),
         5000);
 }
 
@@ -2224,27 +2232,27 @@ void vuprs::client::MainWindow::showSettings(int tab_index)
             {
                 if (!this->serverReady())
                 {
-                    dialog.setAlgorithmStatus(QStringLiteral("服务器身份未确认, 无法读取算法参数."));
+                    dialog.setAlgorithmStatus(I18N("服务器身份未确认, 无法读取算法参数."));
                     return;
                 }
-                dialog.setAlgorithmStatus(QStringLiteral("已请求读取服务端算法参数..."));
+                dialog.setAlgorithmStatus(I18N("已请求读取服务端算法参数..."));
                 this->sendCommand(QStringLiteral("read_algorithm_parameters"));
             });
     connect(&dialog, &SettingsDialog::checkAlgorithmRequested, this, [this, &dialog]()
             {
                 if (!this->serverReady())
                 {
-                    dialog.setAlgorithmStatus(QStringLiteral("服务器身份未确认, 无法检查算法参数."));
+                    dialog.setAlgorithmStatus(I18N("服务器身份未确认, 无法检查算法参数."));
                     return;
                 }
                 const AlgorithmValues values = dialog.currentAlgorithmValues();
                 QString error;
                 if (!this->validateAlgorithmValues(values, &error))
                 {
-                    dialog.setAlgorithmStatus(QStringLiteral("参数检查失败: ") + error);
+                    dialog.setAlgorithmStatus(I18N("参数检查失败: ") + error);
                     return;
                 }
-                dialog.setAlgorithmStatus(QStringLiteral("已请求服务端检查算法参数..."));
+                dialog.setAlgorithmStatus(I18N("已请求服务端检查算法参数..."));
                 this->sendCommand(QStringLiteral("validate_config"), this->algorithmParameters(values));
             });
     connect(&dialog, &SettingsDialog::applyRequested, this, [this, &dialog]()
@@ -2262,7 +2270,7 @@ void vuprs::client::MainWindow::applySettingsFromDialog(SettingsDialog &dialog)
 {
     if (!dialog.applyChanges())
     {
-        dialog.setApplyFailure(QStringLiteral("设置未应用, 请检查输入."));
+        dialog.setApplyFailure(I18N("设置未应用, 请检查输入."));
         return;
     }
 
@@ -2271,12 +2279,12 @@ void vuprs::client::MainWindow::applySettingsFromDialog(SettingsDialog &dialog)
     QString error;
     if (!saveAppConfig(updated, &error))
     {
-        this->logMessage(QStringLiteral("保存设置失败: ") + error);
-        dialog.setApplyFailure(QStringLiteral("保存设置失败: ") + error);
+        this->logMessage(I18N("保存设置失败: ") + error);
+        dialog.setApplyFailure(I18N("保存设置失败: ") + error);
         return;
     }
     this->applyConfig(updated);
-    this->logMessage(QStringLiteral("设置已保存: ") + appConfigFilePath());
+    this->logMessage(I18N("设置已保存: ") + appConfigFilePath());
 
     this->settingsApplyActive_ = true;
     this->settingsApplyFailed_ = false;
@@ -2299,8 +2307,8 @@ void vuprs::client::MainWindow::applySettingsFromDialog(SettingsDialog &dialog)
         if (!this->validateAlgorithmValues(updated_algorithm, &validation_error))
         {
             this->settingsApplyActive_ = false;
-            this->logMessage(QStringLiteral("算法参数未应用: ") + validation_error);
-            dialog.setApplyFailure(QStringLiteral("算法参数无效: ") + validation_error);
+            this->logMessage(I18N("算法参数未应用: ") + validation_error);
+            dialog.setApplyFailure(I18N("算法参数无效: ") + validation_error);
             return;
         }
         this->algorithmValues_ = updated_algorithm;
@@ -2320,11 +2328,11 @@ void vuprs::client::MainWindow::applySettingsFromDialog(SettingsDialog &dialog)
             this->sendCommand(QStringLiteral("change_algorithm_parameters"),
                               this->algorithmParameters(updated_algorithm));
             this->settingsPendingAlgorithmAcks_ = 1;
-            this->logMessage(QStringLiteral("算法参数已下发, 等待服务端重启波束形成器"));
+            this->logMessage(I18N("算法参数已下发, 等待服务端重启波束形成器"));
         }
         else
         {
-            this->logMessage(QStringLiteral("服务器身份未确认, 算法参数已保存, 连接后读取服务端参数"));
+            this->logMessage(I18N("服务器身份未确认, 算法参数已保存, 连接后读取服务端参数"));
         }
     }
 
@@ -2336,12 +2344,12 @@ void vuprs::client::MainWindow::applySettingsFromDialog(SettingsDialog &dialog)
     {
         if (this->serverReady() && this->scanEnabled_)
         {
-            this->sendEnableScanCommand(QStringLiteral("扫描设置已修改, 自动重启"));
+            this->sendEnableScanCommand(I18N("扫描设置已修改, 自动重启"));
             this->settingsPendingScanAcks_ = 1;
         }
         else
         {
-            this->logMessage(QStringLiteral("扫描设置已保存, 下次开启扫描时生效"));
+            this->logMessage(I18N("扫描设置已保存, 下次开启扫描时生效"));
         }
     }
 
@@ -2362,19 +2370,19 @@ void vuprs::client::MainWindow::finishSettingsApply()
     if (this->settingsApplyFailed_)
     {
         const QString error = this->settingsApplyError_.isEmpty()
-                                  ? QStringLiteral("未知错误")
+                                  ? I18N("未知错误")
                                   : this->settingsApplyError_;
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setApplyFailure(error);
-        this->logMessage(QStringLiteral("设置应用失败: ") + error);
-        this->statusBar()->showMessage(QStringLiteral("设置应用失败: ") + error, 8000);
+        this->logMessage(I18N("设置应用失败: ") + error);
+        this->statusBar()->showMessage(I18N("设置应用失败: ") + error, 8000);
     }
     else
     {
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setApplySuccess();
-        this->logMessage(QStringLiteral("设置已应用"));
-        this->statusBar()->showMessage(QStringLiteral("设置已应用"), 5000);
+        this->logMessage(I18N("设置已应用"));
+        this->statusBar()->showMessage(I18N("设置已应用"), 5000);
     }
 }
 
@@ -2396,7 +2404,7 @@ void vuprs::client::MainWindow::applyConfig(const AppConfig &config)
     this->config_ = config;
 
     this->boardButton_->setToolTip(
-        QStringLiteral("连接板卡 %1:%2 (可在设置中修改)")
+        I18N("连接板卡 %1:%2 (可在设置中修改)")
             .arg(this->config_.host)
             .arg(this->config_.port));
 
@@ -2415,7 +2423,7 @@ void vuprs::client::MainWindow::applyConfig(const AppConfig &config)
     if (previous.beamQueueFrames != this->config_.beamQueueFrames ||
         previous.commandTimeoutMs != this->config_.commandTimeoutMs)
     {
-        this->logMessage(QStringLiteral("接收队列帧数/命令超时将在下次启动后生效"));
+        this->logMessage(I18N("接收队列帧数/命令超时将在下次启动后生效"));
     }
     this->updateRecordingUi();
     this->updateWaveformApplyFeedback();
@@ -2435,8 +2443,8 @@ void vuprs::client::MainWindow::onOpenScanPlayback()
         start_dir = QDir::homePath();
 
     const QString path = QFileDialog::getOpenFileName(
-        this, QStringLiteral("打开扫描回放"), start_dir,
-        QStringLiteral("VUPRS 扫描录制 (*.vscn *.part);;所有文件 (*)"));
+        this, I18N("打开扫描回放"), start_dir,
+        I18N("VUPRS 扫描录制 (*.vscn *.part);;所有文件 (*)"));
     if (!path.isEmpty())
         this->loadScanPlaybackFile(path);
 }
@@ -2447,8 +2455,8 @@ bool vuprs::client::MainWindow::loadScanPlaybackFile(const QString &path)
     QString error;
     if (!reader.open(path, &error))
     {
-        this->logMessage(QStringLiteral("扫描回放失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("扫描回放"), error);
+        this->logMessage(I18N("扫描回放失败: ") + error);
+        QMessageBox::warning(this, I18N("扫描回放"), error);
         return false;
     }
 
@@ -2465,15 +2473,15 @@ bool vuprs::client::MainWindow::loadScanPlaybackFile(const QString &path)
     }
     if (result == ScanReader::Result::Error)
     {
-        this->logMessage(QStringLiteral("扫描回放失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("扫描回放"), error);
+        this->logMessage(I18N("扫描回放失败: ") + error);
+        QMessageBox::warning(this, I18N("扫描回放"), error);
         return false;
     }
     if (frames.isEmpty())
     {
-        const QString message = QStringLiteral("扫描录制中没有数据");
-        this->logMessage(QStringLiteral("扫描回放失败: ") + message);
-        QMessageBox::warning(this, QStringLiteral("扫描回放"), message);
+        const QString message = I18N("扫描录制中没有数据");
+        this->logMessage(I18N("扫描回放失败: ") + message);
+        QMessageBox::warning(this, I18N("扫描回放"), message);
         return false;
     }
 
@@ -2522,14 +2530,14 @@ bool vuprs::client::MainWindow::loadScanPlaybackFile(const QString &path)
     this->tabs_->setCurrentIndex(1);
     this->showScanPlaybackFrame();
 
-    this->logMessage(QStringLiteral("载入扫描回放: %1 | %2 帧 | 间隔约 %3 ms")
+    this->logMessage(I18N("载入扫描回放: %1 | %2 帧 | 间隔约 %3 ms")
                          .arg(path)
                          .arg(this->scanPlaybackFrames_.size())
                          .arg(this->scanPlaybackIntervalMs_));
     if (reader.statistics().truncated)
-        this->logMessage(QStringLiteral("扫描录制末尾不完整,已载入完整帧"));
+        this->logMessage(I18N("扫描录制末尾不完整,已载入完整帧"));
     if (!reader.statistics().hasFooter)
-        this->logMessage(QStringLiteral("扫描录制缺少文件尾,可能是未正常停止的录制"));
+        this->logMessage(I18N("扫描录制缺少文件尾,可能是未正常停止的录制"));
     return true;
 }
 
@@ -2553,7 +2561,7 @@ void vuprs::client::MainWindow::updateScanPlaybackUi()
         const QSignalBlocker blocker(this->scanPlaybackSlider_);
         this->scanPlaybackSlider_->setValue(this->scanPlaybackIndex_);
     }
-    QString text = QStringLiteral("帧 %1/%2")
+    QString text = I18N("帧 %1/%2")
                        .arg(this->scanPlaybackIndex_ + 1)
                        .arg(this->scanPlaybackFrames_.size());
     if (this->scanPlaybackIndex_ < this->scanPlaybackTimesMs_.size() &&
@@ -2565,8 +2573,8 @@ void vuprs::client::MainWindow::updateScanPlaybackUi()
     }
     this->scanPlaybackTimeLabel_->setText(text);
     this->scanPlaybackToggleButton_->setText(this->scanPlaybackPlaying_
-                                                 ? QStringLiteral("暂停")
-                                                 : QStringLiteral("播放"));
+                                                 ? I18N("暂停")
+                                                 : I18N("播放"));
 }
 
 void vuprs::client::MainWindow::onScanPlaybackToggle()
@@ -2641,14 +2649,14 @@ void vuprs::client::MainWindow::exitScanPlayback()
         this->scanPlaybackSlider_->setRange(0, 0);
         this->scanPlaybackSlider_->setValue(0);
     }
-    this->scanPlaybackTimeLabel_->setText(QStringLiteral("帧 0/0"));
+    this->scanPlaybackTimeLabel_->setText(I18N("帧 0/0"));
 
     if (this->hasScan_)
         this->hemisphereWidget_->setScanFrame(this->latestScan_);
     else
         this->hemisphereWidget_->clear();
     this->lastHeatmapUpdateMs_ = QDateTime::currentMSecsSinceEpoch();
-    this->logMessage(QStringLiteral("已退出扫描回放"));
+    this->logMessage(I18N("已退出扫描回放"));
 }
 
 vuprs::client::ScanFrame vuprs::client::MainWindow::currentScanFrame() const
@@ -2669,9 +2677,9 @@ void vuprs::client::MainWindow::onExportScanCsv()
     const ScanFrame frame = this->currentScanFrame();
     if (frame.values.isEmpty())
     {
-        this->logMessage(QStringLiteral("没有可导出的扫描数据"));
-        QMessageBox::warning(this, QStringLiteral("导出扫描 CSV"),
-                             QStringLiteral("当前没有扫描数据"));
+        this->logMessage(I18N("没有可导出的扫描数据"));
+        QMessageBox::warning(this, I18N("导出扫描 CSV"),
+                             I18N("当前没有扫描数据"));
         return;
     }
 
@@ -2691,22 +2699,22 @@ void vuprs::client::MainWindow::onExportScanCsv()
     }
 
     const QString path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("导出扫描 CSV"), suggested,
-        QStringLiteral("CSV 文件 (*.csv);;所有文件 (*)"));
+        this, I18N("导出扫描 CSV"), suggested,
+        I18N("CSV 文件 (*.csv);;所有文件 (*)"));
     if (path.isEmpty())
         return;
 
     QString error;
     if (!exportScanFrameToCsv(frame, path, &error))
     {
-        this->logMessage(QStringLiteral("扫描 CSV 导出失败: ") + error);
-        QMessageBox::warning(this, QStringLiteral("导出扫描 CSV"), error);
+        this->logMessage(I18N("扫描 CSV 导出失败: ") + error);
+        QMessageBox::warning(this, I18N("导出扫描 CSV"), error);
         return;
     }
-    this->logMessage(QStringLiteral("扫描 CSV 导出完成: %1 | %2 个点")
+    this->logMessage(I18N("扫描 CSV 导出完成: %1 | %2 个点")
                          .arg(path)
                          .arg(frame.values.size()));
-    this->statusBar()->showMessage(QStringLiteral("扫描 CSV 已保存: %1")
+    this->statusBar()->showMessage(I18N("扫描 CSV 已保存: %1")
                                        .arg(QFileInfo(path).fileName()),
                                    5000);
 }
@@ -2716,7 +2724,7 @@ void vuprs::client::MainWindow::onBeamDirectionPicked(double altDeg, double azDe
     this->altSpin_->setValue(altDeg);
     this->azSpin_->setValue(azDeg);
     this->hemisphereWidget_->setBeamDirection(altDeg, azDeg);
-    this->logMessage(QStringLiteral("从热力图选择指向 alt=%1°, az=%2°(点击应用指向下发)")
+    this->logMessage(I18N("从热力图选择指向 alt=%1°, az=%2°(点击应用指向下发)")
                          .arg(altDeg, 0, 'f', 2)
                          .arg(azDeg, 0, 'f', 2));
 }
@@ -2840,7 +2848,7 @@ void vuprs::client::MainWindow::updateWaveformApplyFeedback()
         this->windowApplyValid_ &&
         SameValue(this->windowSecondsSpin_->value(), this->appliedWindowSeconds_);
     this->windowApplyButton_->setText(
-        window_applied ? QStringLiteral("应用 ✓") : QStringLiteral("应用"));
+        window_applied ? I18N("应用 ✓") : I18N("应用"));
 
     const int y_mode = this->yModeCombo_->currentIndex();
     const bool y_needs_apply = y_mode == 1 || y_mode == 2;
@@ -2856,7 +2864,7 @@ void vuprs::client::MainWindow::updateWaveformApplyFeedback()
         y_applied = SameValue(this->yZeroRangeSpin_->value(), this->appliedYZero_);
     }
     this->yApplyButton_->setText(
-        y_applied ? QStringLiteral("应用 ✓") : QStringLiteral("应用"));
+        y_applied ? I18N("应用 ✓") : I18N("应用"));
 }
 
 void vuprs::client::MainWindow::onResetView()
@@ -2870,7 +2878,7 @@ void vuprs::client::MainWindow::onResetView()
         this->waveformWidget_->setViewRange(
             0, std::max<qint64>(16, this->playbackTotalSamples_));
         this->updatePlaybackUi();
-        this->statusBar()->showMessage(QStringLiteral("已恢复完整回放视图"), 3000);
+        this->statusBar()->showMessage(I18N("已恢复完整回放视图"), 3000);
         return;
     }
     const QSignalBlocker blocker(this->autoFollowCheck_);
@@ -2944,7 +2952,7 @@ void vuprs::client::MainWindow::setConnectingUi(bool connecting)
         return;
     this->boardButton_->setEnabled(false);
     this->disconnectButton_->setEnabled(false);
-    this->connectionLabel_->setText(QStringLiteral("连接中..."));
+    this->connectionLabel_->setText(I18N("连接中..."));
     this->updateConnectionButtons();
 }
 
@@ -2955,13 +2963,13 @@ bool vuprs::client::MainWindow::serverReady() const
 
 void vuprs::client::MainWindow::updateConnectionButtons()
 {
-    const QString board_text = QStringLiteral("连接板卡");
+    const QString board_text = I18N("连接板卡");
     QString board_label = board_text;
     if (this->connecting_ && this->connectSource_ == board_text)
-        board_label = QStringLiteral("连接板卡 ...");
+        board_label = I18N("连接板卡 ...");
     else if (this->connected_ && this->identityConfirmed_ &&
              this->connectSource_ == board_text)
-        board_label = QStringLiteral("连接板卡 ✓");
+        board_label = I18N("连接板卡 ✓");
     this->boardButton_->setText(board_label);
 }
 
@@ -3028,44 +3036,44 @@ void vuprs::client::MainWindow::clearData()
 
 void vuprs::client::MainWindow::updateStatusLabels()
 {
-    this->runningLabel_->setText(QStringLiteral("运行: %1").arg(this->deviceRunning_ ? QStringLiteral("是") : QStringLiteral("否")));
-    this->inferenceLabel_->setText(QStringLiteral("推理: %1").arg(this->inferenceReady_ ? QStringLiteral("可用") : QStringLiteral("未就绪")));
+    this->runningLabel_->setText(I18N("运行: %1").arg(this->deviceRunning_ ? I18N("是") : I18N("否")));
+    this->inferenceLabel_->setText(I18N("推理: %1").arg(this->inferenceReady_ ? I18N("可用") : I18N("未就绪")));
     if (this->connected_)
     {
         if (this->faultValid_ && this->faultIdentity_ >= 0)
-            this->faultLabel_->setText(QStringLiteral("故障ID: %1").arg(this->faultIdentity_));
+            this->faultLabel_->setText(I18N("故障ID: %1").arg(this->faultIdentity_));
         else
-            this->faultLabel_->setText(QStringLiteral("故障ID: 无有效推理"));
+            this->faultLabel_->setText(I18N("故障ID: 无有效推理"));
     }
     else
     {
-        this->faultLabel_->setText(QStringLiteral("故障ID: -"));
+        this->faultLabel_->setText(I18N("故障ID: -"));
     }
 
     if (!this->connected_)
     {
-        this->scanStatusLabel_->setText(QStringLiteral("扫描: -"));
+        this->scanStatusLabel_->setText(I18N("扫描: -"));
     }
     else if (!this->scanEnabled_)
     {
-        this->scanStatusLabel_->setText(QStringLiteral("扫描: 未开启"));
+        this->scanStatusLabel_->setText(I18N("扫描: 未开启"));
     }
     else if (this->hasScan_)
     {
-        this->scanStatusLabel_->setText(QStringLiteral("扫描: 已开启"));
+        this->scanStatusLabel_->setText(I18N("扫描: 已开启"));
     }
     else
     {
-        this->scanStatusLabel_->setText(QStringLiteral("扫描: 等待数据"));
+        this->scanStatusLabel_->setText(I18N("扫描: 等待数据"));
     }
 }
 
 void vuprs::client::MainWindow::updateRecordingUi()
 {
     this->recordButton_->setText(this->recordingFinalizing_
-                                     ? QStringLiteral("保存中...")
-                                     : (this->recordingUi_ ? QStringLiteral("停止录制")
-                                                           : QStringLiteral("开始录制")));
+                                     ? I18N("保存中...")
+                                     : (this->recordingUi_ ? I18N("停止录制")
+                                                           : I18N("开始录制")));
     SetButtonAccent(this->recordButton_, true);
     this->recordButton_->setEnabled(this->serverReady() && !this->recordingFinalizing_);
 }
@@ -3074,16 +3082,35 @@ void vuprs::client::MainWindow::updateScanControlsUi()
 {
     if (this->scanToggleButton_ == nullptr)
         return;
-    this->scanToggleButton_->setText(this->scanEnabled_ ? QStringLiteral("关闭扫描")
-                                                        : QStringLiteral("开启扫描"));
+    this->scanToggleButton_->setText(this->scanEnabled_ ? I18N("关闭扫描")
+                                                        : I18N("开启扫描"));
     SetButtonAccent(this->scanToggleButton_, this->scanEnabled_);
     SetButtonIcon(this->scanToggleButton_, QStringLiteral("radar"),
                   this->scanEnabled_ ? kIconOnAccent : kIconIdle);
     this->scanToggleButton_->setEnabled(this->serverReady());
     this->scanToggleButton_->setToolTip(
         this->scanEnabled_
-            ? QStringLiteral("关闭空间扫描. 如需重新配置扫描参数, 请先关闭扫描再开启.")
-            : QStringLiteral("开启空间扫描."));
+            ? I18N("关闭空间扫描. 如需重新配置扫描参数, 请先关闭扫描再开启.")
+            : I18N("开启空间扫描."));
+}
+
+void vuprs::client::MainWindow::updateThreeDView(bool enabled)
+{
+    if (this->threeDButton_ == nullptr || this->hemisphereWidget_ == nullptr)
+        return;
+    SetButtonAccent(this->threeDButton_, enabled);
+    this->hemisphereWidget_->setThreeDEnabled(enabled);
+    this->threeDButton_->setToolTip(
+        enabled ? I18N("关闭三维半球, 返回二维扫描视图.")
+                : I18N("开启三维半球; 左键拖动旋转, 右键拖动平移, 滚轮缩放, 双击复位."));
+    if (this->scanHintLabel_ != nullptr)
+    {
+        this->scanHintLabel_->setText(
+            enabled ? I18N("三维半球: 左键拖动旋转, 右键或中键拖动平移, 滚轮缩放, 双击复位.")
+                    : I18N("鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
+                           "右侧为推理 tensor 的 0-100% 横向柱状图."));
+    }
+    QSettings().setValue(QStringLiteral("scan/threeD"), enabled);
 }
 
 void vuprs::client::MainWindow::updateApplyFeedback()
@@ -3112,20 +3139,18 @@ void vuprs::client::MainWindow::updateApplyFeedback()
         SameValue(this->azSpin_->value(), this->appliedAzDeg_);
 
     const auto apply_text = [](QPushButton *button, const QString &base,
-                               bool pending, bool applied)
+                               const QString &pending_text, bool pending, bool applied)
     {
-        QString text = base;
         if (pending)
-            text += QStringLiteral("中...");
-        else if (applied)
-            text += QStringLiteral(" ✓");
-        button->setText(text);
+            button->setText(pending_text);
+        else
+            button->setText(applied ? base + QStringLiteral(" ✓") : base);
     };
-    apply_text(this->applyParametersButton_, QStringLiteral("应用"),
+    apply_text(this->applyParametersButton_, I18N("应用"), I18N("应用中..."),
                this->applyParametersPending_, algorithm_applied);
-    apply_text(this->applyBeamformerButton_, QStringLiteral("应用算法"),
+    apply_text(this->applyBeamformerButton_, I18N("应用算法"), I18N("应用算法中..."),
                this->applyBeamformerPending_, beamformer_applied);
-    apply_text(this->applyRedirectButton_, QStringLiteral("应用指向"),
+    apply_text(this->applyRedirectButton_, I18N("应用指向"), I18N("应用指向中..."),
                this->applyRedirectPending_, redirect_applied);
 
     this->applyParametersButton_->setEnabled(this->serverReady() && !this->applyParametersPending_);
@@ -3134,22 +3159,22 @@ void vuprs::client::MainWindow::updateApplyFeedback()
 
     this->applyParametersButton_->setToolTip(
         algorithm_applied
-            ? QStringLiteral("当前采样率和算法参数已成功下发给服务器; 修改参数后需要重新应用.")
+            ? I18N("当前采样率和算法参数已成功下发给服务器; 修改参数后需要重新应用.")
             : (this->applyParametersPending_
-                   ? QStringLiteral("正在等待服务端确认参数下发...")
-                   : QStringLiteral("把当前采样率和设置中的其他算法参数下发到服务器.")));
+                   ? I18N("正在等待服务端确认参数下发...")
+                   : I18N("把当前采样率和设置中的其他算法参数下发到服务器.")));
     this->applyBeamformerButton_->setToolTip(
         beamformer_applied
-            ? QStringLiteral("当前波束算法已成功下发给服务器; 切换算法后需要重新应用.")
+            ? I18N("当前波束算法已成功下发给服务器; 切换算法后需要重新应用.")
             : (this->applyBeamformerPending_
-                   ? QStringLiteral("正在等待服务端确认算法切换...")
-                   : QStringLiteral("把当前波束算法下发到服务器.")));
+                   ? I18N("正在等待服务端确认算法切换...")
+                   : I18N("把当前波束算法下发到服务器.")));
     this->applyRedirectButton_->setToolTip(
         redirect_applied
-            ? QStringLiteral("当前指向已成功下发给服务器; 修改指向后需要重新应用.")
+            ? I18N("当前指向已成功下发给服务器; 修改指向后需要重新应用.")
             : (this->applyRedirectPending_
-                   ? QStringLiteral("正在等待服务端确认指向...")
-                   : QStringLiteral("把当前指向 alt/az 下发到服务器.")));
+                   ? I18N("正在等待服务端确认指向...")
+                   : I18N("把当前指向 alt/az 下发到服务器.")));
 }
 
 void vuprs::client::MainWindow::updateSaveStatusUi()
@@ -3164,7 +3189,7 @@ void vuprs::client::MainWindow::updateSaveStatusUi()
         const int percent = total == 0
                                 ? 100
                                 : static_cast<int>(written * 100 / total);
-        parts << QStringLiteral("BF 波形 %1/%2 帧 (%3%)")
+        parts << I18N("BF 波形 %1/%2 帧 (%3%)")
                      .arg(written)
                      .arg(total)
                      .arg(percent);
@@ -3178,7 +3203,7 @@ void vuprs::client::MainWindow::updateSaveStatusUi()
         const int percent = total == 0
                                 ? 100
                                 : static_cast<int>(written * 100 / total);
-        parts << QStringLiteral("扫描 %1/%2 帧 (%3%)")
+        parts << I18N("扫描 %1/%2 帧 (%3%)")
                      .arg(written)
                      .arg(total)
                      .arg(percent);
@@ -3186,14 +3211,14 @@ void vuprs::client::MainWindow::updateSaveStatusUi()
     if (this->saveStatusLabel_ != nullptr)
     {
         this->saveStatusLabel_->setText(
-            parts.isEmpty() ? QStringLiteral("后台保存: 无")
-                            : QStringLiteral("后台保存: ") +
+            parts.isEmpty() ? I18N("后台保存: 无")
+                            : I18N("后台保存: ") +
                                   parts.join(QStringLiteral(" | ")));
     }
     if (!parts.isEmpty())
     {
         this->statusBar()->showMessage(
-            QStringLiteral("正在后台保存录制: ") + parts.join(QStringLiteral(" | ")));
+            I18N("正在后台保存录制: ") + parts.join(QStringLiteral(" | ")));
     }
 }
 
@@ -3215,7 +3240,7 @@ void vuprs::client::MainWindow::stopRecording(const QString &reason, bool notify
     this->recordingFinalizePath_ = path;
     this->currentRecordingPath_.clear();
     this->recordingUi_ = false;
-    this->logMessage(QStringLiteral("停止录制(%1): 后台正在保存, 帧=%2")
+    this->logMessage(I18N("停止录制(%1): 后台正在保存, 帧=%2")
                          .arg(reason)
                          .arg(this->recorder_->framesWritten()));
     this->updateRecordingUi();
@@ -3237,7 +3262,7 @@ void vuprs::client::MainWindow::maybeFinishRecording()
         this->recordingFinalizePath_.clear();
         this->recordingFinalizeFrames_ = 0;
 
-        this->logMessage(QStringLiteral("录制保存完成: 帧=%1, 数据=%2 MB, 丢弃=%3")
+        this->logMessage(I18N("录制保存完成: 帧=%1, 数据=%2 MB, 丢弃=%3")
                              .arg(this->recorder_->framesWritten())
                              .arg(this->recorder_->payloadBytes() / (1024.0 * 1024.0), 0, 'f', 2)
                              .arg(this->recorder_->droppedFrames()));
@@ -3246,9 +3271,9 @@ void vuprs::client::MainWindow::maybeFinishRecording()
             this->lastRecordingPath_ = path;
             if (!path.isEmpty())
             {
-                this->logMessage(QStringLiteral("录制文件已保存: ") + path);
+                this->logMessage(I18N("录制文件已保存: ") + path);
                 this->statusBar()->showMessage(
-                    QStringLiteral("录制已保存: %1(%2 帧)")
+                    I18N("录制已保存: %1(%2 帧)")
                         .arg(QDir::toNativeSeparators(path))
                         .arg(this->recorder_->framesWritten()),
                     8000);
@@ -3257,10 +3282,10 @@ void vuprs::client::MainWindow::maybeFinishRecording()
         else
         {
             this->lastRecordingPath_.clear();
-            this->logMessage(QStringLiteral("录制错误: ") + error);
-            this->statusBar()->showMessage(QStringLiteral("录制保存失败: ") + error, 8000);
+            this->logMessage(I18N("录制错误: ") + error);
+            this->statusBar()->showMessage(I18N("录制保存失败: ") + error, 8000);
             if (notify)
-                QMessageBox::warning(this, QStringLiteral("录制失败"), error);
+                QMessageBox::warning(this, I18N("录制失败"), error);
         }
         this->updateRecordingUi();
         this->updateSaveStatusUi();
@@ -3276,7 +3301,7 @@ void vuprs::client::MainWindow::maybeFinishRecording()
             this->lastRecordingPath_.clear();
         this->currentRecordingPath_.clear();
         this->recordingUi_ = false;
-        this->logMessage(QStringLiteral("录制线程已结束") + (error.isEmpty() ? QString() : QStringLiteral(": ") + error));
+        this->logMessage(I18N("录制线程已结束") + (error.isEmpty() ? QString() : QStringLiteral(": ") + error));
         this->updateRecordingUi();
     }
 }
@@ -3285,26 +3310,26 @@ void vuprs::client::MainWindow::onScanRecordClicked()
 {
     if (this->scanRecordingFinalizing_)
     {
-        this->logMessage(QStringLiteral("扫描录制文件仍在后台保存, 请稍候"));
+        this->logMessage(I18N("扫描录制文件仍在后台保存, 请稍候"));
         return;
     }
     if (this->scanRecordingUi_)
     {
-        this->stopScanRecording(QStringLiteral("用户停止"), true);
+        this->stopScanRecording(I18N("用户停止"), true);
         return;
     }
     if (!this->serverReady())
     {
-        this->logMessage(QStringLiteral("服务器身份未确认,无法录制扫描"));
+        this->logMessage(I18N("服务器身份未确认,无法录制扫描"));
         return;
     }
 
     const QString directory = this->recordingDirectoryPath();
     if (!QDir().mkpath(directory))
     {
-        const QString message = QStringLiteral("无法创建录制目录: ") + directory;
+        const QString message = I18N("无法创建录制目录: ") + directory;
         this->logMessage(message);
-        QMessageBox::warning(this, QStringLiteral("扫描录制"), message);
+        QMessageBox::warning(this, I18N("扫描录制"), message);
         return;
     }
     if (this->config_.recordingDirectory != directory)
@@ -3312,7 +3337,7 @@ void vuprs::client::MainWindow::onScanRecordClicked()
         this->config_.recordingDirectory = directory;
         QString config_error;
         if (!saveAppConfig(this->config_, &config_error))
-            this->logMessage(QStringLiteral("保存录制目录失败: ") + config_error);
+            this->logMessage(I18N("保存录制目录失败: ") + config_error);
     }
 
     const int index = nextScanRecordingIndex(directory, this->taskId_, this->nextScanRecordingIndex_);
@@ -3320,9 +3345,9 @@ void vuprs::client::MainWindow::onScanRecordClicked()
     const QJsonObject metadata = this->scanRecordingMetadata(index);
     if (!this->scanRecorder_->start(path, metadata, 0))
     {
-        const QString message = QStringLiteral("扫描录制启动失败: ") + this->scanRecorder_->lastError();
+        const QString message = I18N("扫描录制启动失败: ") + this->scanRecorder_->lastError();
         this->logMessage(message);
-        QMessageBox::warning(this, QStringLiteral("扫描录制"), message);
+        QMessageBox::warning(this, I18N("扫描录制"), message);
         return;
     }
 
@@ -3333,11 +3358,11 @@ void vuprs::client::MainWindow::onScanRecordClicked()
     this->scanRecordingFinalizing_ = false;
     this->scanRecordingFinalizeFrames_ = 0;
     this->scanRecordingStartedMs_ = QDateTime::currentMSecsSinceEpoch();
-    this->logMessage(QStringLiteral("开始录制扫描功率: %1(task%2, scan%3)")
+    this->logMessage(I18N("开始录制扫描功率: %1(task%2, scan%3)")
                          .arg(path, this->taskId_)
                          .arg(index));
     if (!this->scanEnabled_)
-        this->logMessage(QStringLiteral("扫描尚未开启,录制将等待扫描数据"));
+        this->logMessage(I18N("扫描尚未开启,录制将等待扫描数据"));
     this->updateScanRecordingUi();
 }
 
@@ -3364,9 +3389,9 @@ QJsonObject vuprs::client::MainWindow::scanRecordingMetadata(int index) const
 void vuprs::client::MainWindow::updateScanRecordingUi()
 {
     this->scanRecordButton_->setText(this->scanRecordingFinalizing_
-                                         ? QStringLiteral("保存中...")
-                                         : (this->scanRecordingUi_ ? QStringLiteral("停止录制")
-                                                                   : QStringLiteral("开始录制")));
+                                         ? I18N("保存中...")
+                                         : (this->scanRecordingUi_ ? I18N("停止录制")
+                                                                   : I18N("开始录制")));
     SetButtonAccent(this->scanRecordButton_, true);
     this->scanRecordButton_->setEnabled(this->serverReady() &&
                                         !this->scanRecordingFinalizing_);
@@ -3390,7 +3415,7 @@ void vuprs::client::MainWindow::stopScanRecording(const QString &reason, bool no
     this->scanRecordingFinalizePath_ = path;
     this->scanCurrentRecordingPath_.clear();
     this->scanRecordingUi_ = false;
-    this->logMessage(QStringLiteral("停止扫描录制(%1): 后台正在保存, 帧=%2")
+    this->logMessage(I18N("停止扫描录制(%1): 后台正在保存, 帧=%2")
                          .arg(reason)
                          .arg(this->scanRecorder_->framesWritten()));
     this->updateScanRecordingUi();
@@ -3412,7 +3437,7 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
         this->scanRecordingFinalizePath_.clear();
         this->scanRecordingFinalizeFrames_ = 0;
 
-        this->logMessage(QStringLiteral("扫描录制保存完成: 帧=%1, 数据=%2 KB, 丢弃=%3")
+        this->logMessage(I18N("扫描录制保存完成: 帧=%1, 数据=%2 KB, 丢弃=%3")
                              .arg(this->scanRecorder_->framesWritten())
                              .arg(this->scanRecorder_->payloadBytes() / 1024.0, 0, 'f', 1)
                              .arg(this->scanRecorder_->droppedFrames()));
@@ -3421,9 +3446,9 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
             this->scanLastRecordingPath_ = path;
             if (!path.isEmpty())
             {
-                this->logMessage(QStringLiteral("扫描录制文件已保存: ") + path);
+                this->logMessage(I18N("扫描录制文件已保存: ") + path);
                 this->statusBar()->showMessage(
-                    QStringLiteral("扫描录制已保存: %1(%2 帧)")
+                    I18N("扫描录制已保存: %1(%2 帧)")
                         .arg(QDir::toNativeSeparators(path))
                         .arg(this->scanRecorder_->framesWritten()),
                     8000);
@@ -3432,10 +3457,10 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
         else
         {
             this->scanLastRecordingPath_.clear();
-            this->logMessage(QStringLiteral("扫描录制错误: ") + error);
-            this->statusBar()->showMessage(QStringLiteral("扫描录制保存失败: ") + error, 8000);
+            this->logMessage(I18N("扫描录制错误: ") + error);
+            this->statusBar()->showMessage(I18N("扫描录制保存失败: ") + error, 8000);
             if (notify)
-                QMessageBox::warning(this, QStringLiteral("扫描录制失败"), error);
+                QMessageBox::warning(this, I18N("扫描录制失败"), error);
         }
         this->updateScanRecordingUi();
         this->updateSaveStatusUi();
@@ -3451,7 +3476,7 @@ void vuprs::client::MainWindow::maybeFinishScanRecording()
             this->scanLastRecordingPath_.clear();
         this->scanCurrentRecordingPath_.clear();
         this->scanRecordingUi_ = false;
-        this->logMessage(QStringLiteral("扫描录制线程已结束") +
+        this->logMessage(I18N("扫描录制线程已结束") +
                          (error.isEmpty() ? QString() : QStringLiteral(": ") + error));
         this->updateScanRecordingUi();
     }
@@ -3488,7 +3513,7 @@ bool vuprs::client::MainWindow::validateAlgorithmValues(const AlgorithmValues &v
     if (!(values.samplingFrequency >= this->serverLimits_.minSamplingFrequencyHz) ||
         !(values.samplingFrequency <= this->serverLimits_.maxSamplingFrequencyHz))
     {
-        return fail(QStringLiteral("fs 超出服务端范围 %1..%2 Hz")
+        return fail(I18N("fs 超出服务端范围 %1..%2 Hz")
                         .arg(this->serverLimits_.minSamplingFrequencyHz)
                         .arg(this->serverLimits_.maxSamplingFrequencyHz));
     }
@@ -3497,13 +3522,13 @@ bool vuprs::client::MainWindow::validateAlgorithmValues(const AlgorithmValues &v
         values.lowerFrequency >= values.upperFrequency ||
         values.upperFrequency >= values.samplingFrequency / 2.0)
     {
-        return fail(QStringLiteral("需要 %1 <= lower < upper < fs/2")
+        return fail(I18N("需要 %1 <= lower < upper < fs/2")
                         .arg(this->serverLimits_.minFrequencyHz));
     }
     if (values.waveVelocity <= 0.0 || values.snapshotWindow < 1.0 ||
         values.covarianceAverage < 0.0 || values.covarianceAverage >= 1.0)
     {
-        return fail(QStringLiteral("声速/快照窗口/协方差系数无效"));
+        return fail(I18N("声速/快照窗口/协方差系数无效"));
     }
     if (error != nullptr)
         error->clear();
@@ -3592,7 +3617,7 @@ void vuprs::client::MainWindow::applyAlgorithmParameters(const QJsonObject &para
         {
             this->waveformWidget_->setViewWindowSeconds(this->windowSecondsSpin_->value());
             this->waveformWidget_->resetView();
-            this->logMessage(QStringLiteral("波形缓存已按采样率 %1 Hz 重新初始化").arg(fs, 0, 'f', 3));
+            this->logMessage(I18N("波形缓存已按采样率 %1 Hz 重新初始化").arg(fs, 0, 'f', 3));
         }
     }
     if (fs > 0.0)
@@ -3607,7 +3632,7 @@ void vuprs::client::MainWindow::applyAlgorithmParameters(const QJsonObject &para
     if (this->settingsDialog_ != nullptr)
     {
         this->settingsDialog_->setAlgorithmValues(this->algorithmValues_);
-        this->settingsDialog_->setAlgorithmStatus(QStringLiteral("已读取服务端当前算法参数."));
+        this->settingsDialog_->setAlgorithmStatus(I18N("已读取服务端当前算法参数."));
     }
     this->updateApplyFeedback();
 }
@@ -3644,7 +3669,7 @@ void vuprs::client::MainWindow::applyInferenceMetadata(const QJsonObject &params
 
     const QString format = params.value(QStringLiteral("inference_format")).toString().trimmed().toLower();
     if (!format.isEmpty() && format != QStringLiteral("q31"))
-        this->logMessage(QStringLiteral("不支持的推理格式: ") + format);
+        this->logMessage(I18N("不支持的推理格式: ") + format);
 }
 
 void vuprs::client::MainWindow::applyServerLimits()
@@ -3657,14 +3682,14 @@ void vuprs::client::MainWindow::applyServerLimits()
     const double current_fs = this->algorithmValues_.samplingFrequency;
     if (current_fs < fs_min || current_fs > fs_max)
     {
-        this->logMessage(QStringLiteral("当前 fs=%1 Hz 超出服务端范围 %2..%3 Hz")
+        this->logMessage(I18N("当前 fs=%1 Hz 超出服务端范围 %2..%3 Hz")
                              .arg(current_fs)
                              .arg(fs_min)
                              .arg(fs_max));
     }
 
     const QString limits_text =
-        QStringLiteral("服务端限制: fs %1..%2 Hz, 频率 >= %3 Hz, FFT %4 点, FIR %5, "
+        I18N("服务端限制: fs %1..%2 Hz, 频率 >= %3 Hz, FFT %4 点, FIR %5, "
                        "DMA %6 点, 最大扫描点 %7, 声速 <= %8 m/s")
             .arg(fs_min, 0, 'f', 1)
             .arg(fs_max, 0, 'f', 1)
@@ -3677,5 +3702,5 @@ void vuprs::client::MainWindow::applyServerLimits()
     this->serverInfoLabel_->setToolTip(limits_text);
     const double current_value = this->fsSpin_->value();
     this->fsSpin_->setRange(std::min(fs_min, current_value), std::max(fs_max, current_value));
-    this->fsSpin_->setToolTip(limits_text + QStringLiteral(" 修改后点击 应用 下发."));
+    this->fsSpin_->setToolTip(limits_text + I18N(" 修改后点击 应用 下发."));
 }

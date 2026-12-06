@@ -34,20 +34,29 @@ namespace vuprs
             void setBeamDirection(double altDeg, double azDeg);
             void setColorScaleLocked(bool locked, double minDb = 0.0, double maxDb = 0.0);
             void setResolution(int resolution);
+            void setThreeDEnabled(bool enabled);
+            bool threeDEnabled() const { return this->threeD_; }
 
         signals:
             void beamDirectionPicked(double altDeg, double azDeg);
 
         protected:
             void paintEvent(QPaintEvent *event) override;
+            void mousePressEvent(QMouseEvent *event) override;
+            void mouseReleaseEvent(QMouseEvent *event) override;
             void mouseMoveEvent(QMouseEvent *event) override;
             void mouseDoubleClickEvent(QMouseEvent *event) override;
+            void wheelEvent(QWheelEvent *event) override;
             void leaveEvent(QEvent *event) override;
             void resizeEvent(QResizeEvent *event) override;
 
         private:
             QRect circleRect() const;
             void rebuildImage();
+            QVector<double> buildColorGrid() const;
+            void paint3D(QPainter &painter);
+            void drawColorBar(QPainter &painter);
+            void drawTitle(QPainter &painter);
             QColor colorFor(double normalized) const;
             bool pointToWidget(const GridPoint &point, QPointF *target) const;
             int nearestPoint(const QPointF &position, double *distance) const;
@@ -64,6 +73,7 @@ namespace vuprs
             ScanFrame frame_;
             QVector<GridPoint> grid_;
             QImage image_;
+            QVector<double> colorGrid_;
             bool hasFrame_ = false;
             bool mismatch_ = false;
             int resolution_ = 256;
@@ -81,6 +91,15 @@ namespace vuprs
             QPoint cursorPos_;
             bool cursorInside_ = false;
             int hoverIndex_ = -1;
+
+            bool threeD_ = false;
+            double viewYawDeg_ = 0.0;
+            double viewPitchDeg_ = 40.0;
+            double viewZoom_ = 1.0;
+            QPointF viewPan_;
+            bool rotating_ = false;
+            bool panning_ = false;
+            QPoint lastMousePos_;
         };
     }
 }

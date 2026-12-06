@@ -14,7 +14,8 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 - **Board link & mock** - board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
 - **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout, per-pixel min/max downsampling, scientific Y labels and adaptive/fixed/zero-centered Y modes.
-- **Spatial scan** - selectable MVDR-DL / CBF scan, interpolated 1 degree hemisphere heat map on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
+- **Spatial scan** - selectable MVDR-DL / CBF scan, 2D heat map or draggable 3D hemisphere view, interpolated 1 degree scan data on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
+- **Interface** - Chinese / English UI, dark blue-gray theme and Microsoft YaHei / Noto Sans font stack.
 - **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
 - **Recording & playback** - self-describing `.vbf` BF recording with selectable 16-bit symmetric quantization (default) or 32-bit samples, time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
 

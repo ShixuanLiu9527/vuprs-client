@@ -9,6 +9,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
+#include "ui/i18n.h"
 
 namespace
 {
@@ -246,7 +247,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(kText);
     painter.drawText(QRect(16, 8, this->width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("频谱"));
+                     I18N("频谱"));
 
     double max_value = 1.0;
     double min_value = 0.0;
@@ -286,7 +287,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     if (!has_data || result.magnitudes.isEmpty())
     {
         painter.setPen(kAxis);
-        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("等待波形数据..."));
+        painter.drawText(plot, Qt::AlignCenter, I18N("等待波形数据..."));
         return;
     }
 

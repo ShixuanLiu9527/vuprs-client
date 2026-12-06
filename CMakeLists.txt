@@ -44,6 +44,7 @@ add_executable(vuprs_client
     app/main.cpp
     ui/main_window.cpp
     ui/app_icon.cpp
+    ui/i18n.cpp
     ui/dialogs/settings_dialog.cpp
     ui/dialogs/time_range_dialog.cpp
     ui/widgets/waveform_widget.cpp

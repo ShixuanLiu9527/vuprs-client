@@ -128,6 +128,7 @@ namespace vuprs
             void updateConnectionStatus(const QString &detail);
             void updateRecordingUi();
             void updateScanControlsUi();
+            void updateThreeDView(bool enabled);
             void updateApplyFeedback();
             void updateSaveStatusUi();
             void updateStatusLabels();
@@ -334,6 +335,8 @@ namespace vuprs
             QSlider *playbackSlider_ = nullptr;
             QLabel *playbackTimeLabel_ = nullptr;
             QComboBox *scanModeCombo_ = nullptr;
+            QPushButton *threeDButton_ = nullptr;
+            QLabel *scanHintLabel_ = nullptr;
             QWidget *scanPlaybackBar_ = nullptr;
             QPushButton *scanPlaybackToggleButton_ = nullptr;
             QPushButton *scanPlaybackCloseButton_ = nullptr;

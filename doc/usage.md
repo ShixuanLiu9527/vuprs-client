@@ -173,6 +173,7 @@ Operations:
 
 - `Spatial scan` toggle: a single blue button. It reads `Enable scan` while scanning is off and sends `enable_scan` with `points`, `alt_min` and `algorithm`; once scanning is enabled it reads `Disable scan` and sends `disable_scan`.
 - Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Spatial scan` tab.
+- The `3D` toggle next to the display mode switches to a 3D hemisphere. Drag with the left button to rotate, drag with the right/middle button (or Shift+left) to pan, use the wheel to zoom, and double-click to reset. Only the upper hemisphere above the scan minimum elevation is drawn.
 
 Heat map notes:
 
@@ -395,6 +396,7 @@ Open the `Software settings` dialog via the top-bar `Settings` button or the `Ct
 
 | Tab | Group | Field | Default | Range | Takes effect |
 | :--- | :--- | :--- | ---: | ---: | :--- |
+| Client | Interface | Language | Chinese | Chinese or English | Next startup |
 | Client | Server | Board address | `192.168.50.10` | Valid host/IP | After `Apply`, used by `Connect board` |
 | Client | Server | Board port | 8080 | 1 to 65535 | After `Apply`, used by `Connect board` |
 | Client | Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |
