@@ -1,10 +1,20 @@
-# VUPRS Client
+<p align="center">
+  <img src="../ui/icons/app_icon.svg" alt="VUPRS Client 图标" width="120" height="120" />
+</p>
 
-**Vehicle Underbody Positioning and Recognition System - Client**
+<h1 align="center">VUPRS Client</h1>
 
-<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
+<p align="center"><strong>Vehicle Underbody Positioning and Recognition System — Client</strong></p>
 
-<a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
+<p align="center">
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
+  <img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/github/v/release/ShixuanLiu9527/vuprs-client?style=flat-square&amp;label=release" alt="Latest release" />
+</p>
+
+<p align="center"><a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b></p>
 
 VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过单条 TCP 连接与板端服务器通信, 实时显示波束形成波形与空间扫描热力图, 支持推理结果展示, `.vbf`/`.vscn` 录制与回放以及 CSV 导出. 属于 [VUPRS](https://github.com/ShixuanLiu9527/vuprs) 项目.
 
@@ -22,8 +32,8 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 ## 软件界面
 
 <div align="center">
-  <img src="./images/real_scan.png" alt="VUPRS 上位机空间扫描热力图" style="width:44%; height:auto;" />
-  <img src="./images/real_bf.png" alt="VUPRS 上位机 BF 波形回放" style="width:44%; height:auto;" />
+  <img src="./images/real_scan.png" alt="VUPRS 上位机空间扫描热力图" width="44%" />
+  <img src="./images/real_bf.png" alt="VUPRS 上位机 BF 波形回放" width="44%" />
   <br/>
   <em>VUPRS 上位机: 左侧为空间扫描热力图, 右侧为 BF 波形回放</em>
 </div>
@@ -119,6 +129,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
 | `build.sh` | 构建脚本 |
 | `CMakeLists.txt` | 构建定义 |
 
+## 许可证
+
+本项目采用 [MIT License](../LICENSE) 许可协议.
+
 ---
 
-_Shixuan Liu 2025_
+_Shixuan Liu 2025–2026_
