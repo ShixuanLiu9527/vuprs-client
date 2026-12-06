@@ -62,7 +62,7 @@ namespace
         const QString app_dir = QCoreApplication::applicationDirPath();
         const QStringList candidates = {
             app_dir + QStringLiteral("/client_config.json"),
-            app_dir + QStringLiteral("/../doc/client_config.json"),
+            app_dir + QStringLiteral("/../docs/client_config.json"),
             app_dir + QStringLiteral("/../client_config.json"),
         };
         for (const QString &path : candidates)

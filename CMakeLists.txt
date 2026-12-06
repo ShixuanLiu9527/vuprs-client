@@ -64,7 +64,7 @@ if(NOT MSVC)
     target_compile_options(vuprs_client PRIVATE -Wall -Wextra)
 endif()
 
-configure_file(doc/client_config.json ${CMAKE_CURRENT_BINARY_DIR}/client_config.json COPYONLY)
+configure_file(docs/client_config.json ${CMAKE_CURRENT_BINARY_DIR}/client_config.json COPYONLY)
 
 include(CTest)
 if(BUILD_TESTING)

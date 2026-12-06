@@ -39,6 +39,7 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 | [读取录制文件](./read_recordings_cn.md) | Python(list) 与 MATLAB(矩阵) 读取示例 |
 | [网络协议](./protocol_cmd_cn.md) | 控制命令, 错误码与数据帧格式 |
 | [配置模板](./client_config.json) | 客户端默认配置 |
+| [v1.0.0 发布说明](./releases/v1.0.0.md) | 英文功能发布文档 |
 
 ## 环境依赖
 
@@ -102,7 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
 | `3rdparty/fftw3/` | 频谱使用的 FFTW 源码 |
 | `tests/` | 协议, 网格, 缓冲, 配置, 录制与回放测试 |
 | `scripts/` | 打包脚本 |
-| `doc/` | 使用说明, 协议与文件格式文档 |
+| `docs/` | 使用说明, 协议与文件格式文档 |
 | `build.sh` | 构建脚本 |
 | `CMakeLists.txt` | 构建定义 |
 
