@@ -7,7 +7,7 @@ namespace vuprs
 {
     namespace client
     {
-        QString appStyleSheet();
+        QString appStyleSheet(bool dark);
     }
 }
 

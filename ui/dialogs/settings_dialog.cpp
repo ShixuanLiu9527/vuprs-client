@@ -1,6 +1,7 @@
 #include "ui/dialogs/settings_dialog.h"
 
 #include <algorithm>
+#include <QApplication>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -13,12 +14,16 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include "ui/app_icon.h"
+#include "ui/theme.h"
 #include "ui/widgets/panel_card.h"
+#include "ui/widgets/toggle_switch.h"
+#include "ui/i18n.h"
 
 namespace
 {
@@ -76,7 +81,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
                                               QWidget *parent)
     : QDialog(parent), config_(config), algorithmValues_(algorithm), serverLimits_(limits)
 {
-    this->setWindowTitle(QStringLiteral("软件设置"));
+    this->setWindowTitle(I18N("软件设置"));
     this->setWindowIcon(vuprs::client::makeSvgIcon(
         QStringLiteral(":/icons/action/gear.svg"), QColor(63, 111, 168), 24));
     this->setObjectName(QStringLiteral("settingsDialog"));
@@ -94,7 +99,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     client_layout->setContentsMargins(10, 10, 10, 10);
     client_layout->setSpacing(8);
 
-    auto *server_panel = new PanelCard(QStringLiteral("服务器"));
+    auto *server_panel = new PanelCard(I18N("服务器"));
     auto *server_form = MakeFormLayout();
     server_panel->contentLayout()->addLayout(server_form);
     this->hostEdit_ = new QLineEdit(this->config_.host);
@@ -103,78 +108,79 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     this->connectTimeoutSpin_->setSingleStep(500);
     this->commandTimeoutSpin_ = MakeSpin(500, 30000, this->config_.commandTimeoutMs, QStringLiteral(" ms"));
     this->commandTimeoutSpin_->setSingleStep(500);
-    server_form->addRow(QStringLiteral("板卡地址"), this->hostEdit_);
-    server_form->addRow(QStringLiteral("板卡端口"), this->portSpin_);
-    server_form->addRow(QStringLiteral("连接超时"), this->connectTimeoutSpin_);
-    server_form->addRow(QStringLiteral("命令超时"), this->commandTimeoutSpin_);
+    server_form->addRow(I18N("板卡地址"), this->hostEdit_);
+    server_form->addRow(I18N("板卡端口"), this->portSpin_);
+    server_form->addRow(I18N("连接超时"), this->connectTimeoutSpin_);
+    server_form->addRow(I18N("命令超时"), this->commandTimeoutSpin_);
     SetFieldToolTip(server_form, this->hostEdit_,
-                    QStringLiteral("连接板卡按钮使用的板卡 IP 或主机名. 保存到 client_config.json."));
+                    I18N("连接板卡按钮使用的板卡 IP 或主机名. 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->portSpin_,
-                    QStringLiteral("连接板卡按钮使用的板卡 TCP 端口. 保存到 client_config.json."));
+                    I18N("连接板卡按钮使用的板卡 TCP 端口. 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->connectTimeoutSpin_,
-                    QStringLiteral("TCP 连接超时时间, 下次连接时生效."));
+                    I18N("TCP 连接超时时间, 下次连接时生效."));
     SetFieldToolTip(server_form, this->commandTimeoutSpin_,
-                    QStringLiteral("单条控制命令等待响应的超时时间, 下次启动后生效."));
+                    I18N("单条控制命令等待响应的超时时间, 下次启动后生效."));
     client_layout->addWidget(server_panel);
 
-    auto *waveform_panel = new PanelCard(QStringLiteral("波形"));
+    auto *waveform_panel = new PanelCard(I18N("波形"));
     auto *waveform_form = MakeFormLayout();
     waveform_panel->contentLayout()->addLayout(waveform_form);
     this->historySpin_ = MakeSpin(5, 300, this->config_.historySeconds, QStringLiteral(" s"));
     this->defaultWindowSpin_ = MakeSpin(1, 120, this->config_.defaultWindowSeconds, QStringLiteral(" s"));
     this->beamQueueSpin_ = MakeSpin(32, 4096, this->config_.beamQueueFrames);
-    waveform_form->addRow(QStringLiteral("历史长度"), this->historySpin_);
-    waveform_form->addRow(QStringLiteral("默认窗口"), this->defaultWindowSpin_);
-    waveform_form->addRow(QStringLiteral("接收队列帧数"), this->beamQueueSpin_);
+    waveform_form->addRow(I18N("历史长度"), this->historySpin_);
+    waveform_form->addRow(I18N("默认窗口"), this->defaultWindowSpin_);
+    waveform_form->addRow(I18N("接收队列帧数"), this->beamQueueSpin_);
     SetFieldToolTip(waveform_form, this->historySpin_,
-                    QStringLiteral("实时波形环形缓存保留的历史时长, 单位秒. 修改后会重建缓存."));
+                    I18N("实时波形环形缓存保留的历史时长, 单位秒. 修改后会重建缓存."));
     SetFieldToolTip(waveform_form, this->defaultWindowSpin_,
-                    QStringLiteral("波形默认显示时间窗长度, 不能超过历史长度."));
+                    I18N("波形默认显示时间窗长度, 不能超过历史长度."));
     SetFieldToolTip(waveform_form, this->beamQueueSpin_,
-                    QStringLiteral("网络接收与 UI 之间的 BF 帧队列容量, 下次启动后生效."));
-    auto *waveform_note = MakeHint(QStringLiteral("接收队列帧数在下次启动后生效."));
+                    I18N("网络接收与 UI 之间的 BF 帧队列容量, 下次启动后生效."));
+    auto *waveform_note = MakeHint(I18N("接收队列帧数在下次启动后生效."));
     waveform_form->addRow(waveform_note);
     client_layout->addWidget(waveform_panel);
 
-    auto *recording_panel = new PanelCard(QStringLiteral("录制"));
+    auto *recording_panel = new PanelCard(I18N("录制"));
     auto *recording_form = MakeFormLayout();
     recording_panel->contentLayout()->addLayout(recording_form);
     auto *directory_layout = new QHBoxLayout;
     this->recordingDirectoryEdit_ = new QLineEdit(this->config_.recordingDirectory);
-    auto *browse_button = new QPushButton(QStringLiteral("选择目录..."));
+    auto *browse_button = new QPushButton(I18N("选择目录..."));
     directory_layout->addWidget(this->recordingDirectoryEdit_, 1);
     directory_layout->addWidget(browse_button);
     this->recordingBitDepthCombo_ = new QComboBox;
-    this->recordingBitDepthCombo_->addItem(QStringLiteral("16 bit (默认)"), 16);
+    this->recordingBitDepthCombo_->addItem(I18N("16 bit (默认)"), 16);
     this->recordingBitDepthCombo_->addItem(QStringLiteral("32 bit"), 32);
     const int bit_depth_index =
         this->recordingBitDepthCombo_->findData(this->config_.recordingBitDepth);
     this->recordingBitDepthCombo_->setCurrentIndex(bit_depth_index >= 0 ? bit_depth_index : 0);
     this->recordingDirectoryEdit_->setToolTip(
-        QStringLiteral("录制文件保存目录. 每次录制会在此新建 task<任务ID>_id<序号>.vbf."));
-    recording_form->addRow(QStringLiteral("录制目录"), directory_layout);
-    recording_form->addRow(QStringLiteral("录制位深"), this->recordingBitDepthCombo_);
+        I18N("录制文件保存目录. 每次录制会在此新建 task<任务ID>_id<序号>.vbf."));
+    recording_form->addRow(I18N("录制目录"), directory_layout);
+    recording_form->addRow(I18N("录制位深"), this->recordingBitDepthCombo_);
     SetFieldToolTip(recording_form, this->recordingBitDepthCombo_,
-                    QStringLiteral("16 bit 对每帧做对称量化, 文件更小并记录 min/max/scale; "
+                    I18N("16 bit 对每帧做对称量化, 文件更小并记录 min/max/scale; "
                                    "32 bit 保存完整 Q16.16 原始值. 下一次录制开始时生效."));
     auto *recording_note = MakeHint(
-        QStringLiteral("录制位深在下一次录制开始时生效; 录制帧不丢弃."));
+        I18N("录制位深在下一次录制开始时生效; 录制帧不丢弃."));
     recording_form->addRow(recording_note);
     client_layout->addWidget(recording_panel);
 
     auto *general_note = MakeHint(
-        QStringLiteral("命令超时在下次启动后生效. 其他设置在保存后立即应用."));
+        I18N("命令超时在下次启动后生效. 其他设置在保存后立即应用."));
     client_layout->addWidget(general_note);
     client_layout->addStretch(1);
-    tabs->addTab(client_page, QStringLiteral("客户端"));
+    tabs->addTab(client_page, I18N("客户端"));
 
     auto *algorithm_page = new QWidget;
     algorithm_page->setObjectName(QStringLiteral("settingsPage"));
+    this->algorithmPage_ = algorithm_page;
     auto *algorithm_layout = new QVBoxLayout(algorithm_page);
     algorithm_layout->setContentsMargins(10, 10, 10, 10);
     algorithm_layout->setSpacing(8);
 
-    auto *algorithm_panel = new PanelCard(QStringLiteral("算法参数"));
+    auto *algorithm_panel = new PanelCard(I18N("算法参数"));
     auto *algorithm_form = MakeFormLayout();
     algorithm_panel->contentLayout()->addLayout(algorithm_form);
     const double fs_min = std::min(std::max(0.001, this->serverLimits_.minSamplingFrequencyHz),
@@ -200,40 +206,40 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
         1.0, 1000000.0, this->algorithmValues_.snapshotWindow);
     this->covarianceIndexSpin_ = MakeDoubleSpin(
         0.0, 0.9, this->algorithmValues_.covarianceAverage);
-    algorithm_form->addRow(QStringLiteral("采样率 fs"), this->samplingFrequencySpin_);
-    algorithm_form->addRow(QStringLiteral("声速"), this->waveVelocitySpin_);
-    algorithm_form->addRow(QStringLiteral("通带下限"), this->lowerFrequencySpin_);
-    algorithm_form->addRow(QStringLiteral("通带上限"), this->upperFrequencySpin_);
-    algorithm_form->addRow(QStringLiteral("快照窗口"), this->snapshotWindowSpin_);
-    algorithm_form->addRow(QStringLiteral("协方差平均"), this->covarianceIndexSpin_);
+    algorithm_form->addRow(I18N("采样率 fs"), this->samplingFrequencySpin_);
+    algorithm_form->addRow(I18N("声速"), this->waveVelocitySpin_);
+    algorithm_form->addRow(I18N("通带下限"), this->lowerFrequencySpin_);
+    algorithm_form->addRow(I18N("通带上限"), this->upperFrequencySpin_);
+    algorithm_form->addRow(I18N("快照窗口"), this->snapshotWindowSpin_);
+    algorithm_form->addRow(I18N("协方差平均"), this->covarianceIndexSpin_);
     SetFieldToolTip(algorithm_form, this->samplingFrequencySpin_,
-                    QStringLiteral("波束形成器采样率, 单位 Hz. 范围由服务端能力决定; "
+                    I18N("波束形成器采样率, 单位 Hz. 范围由服务端能力决定; "
                                    "通带上限必须低于 fs/2."));
     SetFieldToolTip(algorithm_form, this->waveVelocitySpin_,
-                    QStringLiteral("介质声速, 单位 m/s. 用于波束形成和空间扫描."));
+                    I18N("介质声速, 单位 m/s. 用于波束形成和空间扫描."));
     SetFieldToolTip(algorithm_form, this->lowerFrequencySpin_,
-                    QStringLiteral("带通滤波下限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
+                    I18N("带通滤波下限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
     SetFieldToolTip(algorithm_form, this->upperFrequencySpin_,
-                    QStringLiteral("带通滤波上限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
+                    I18N("带通滤波上限, 单位 Hz. 要求 0 < 下限 < 上限 < fs/2."));
     SetFieldToolTip(algorithm_form, this->snapshotWindowSpin_,
-                    QStringLiteral("快照窗口大小, 用于协方差估计."));
+                    I18N("快照窗口大小, 用于协方差估计."));
     SetFieldToolTip(algorithm_form, this->covarianceIndexSpin_,
-                    QStringLiteral("协方差矩阵平均系数, 范围 [0, 1)."));
+                    I18N("协方差矩阵平均系数, 范围 [0, 1)."));
     auto *algorithm_buttons = new QHBoxLayout;
-    auto *read_button = new QPushButton(QStringLiteral("读取"));
-    auto *check_button = new QPushButton(QStringLiteral("检查"));
-    read_button->setToolTip(QStringLiteral("读取服务端当前算法参数并刷新本页."));
-    check_button->setToolTip(QStringLiteral("请求服务端检查当前参数, 不重启波束形成器."));
+    auto *read_button = new QPushButton(I18N("读取"));
+    auto *check_button = new QPushButton(I18N("检查"));
+    read_button->setToolTip(I18N("读取服务端当前算法参数并刷新本页."));
+    check_button->setToolTip(I18N("请求服务端检查当前参数, 不重启波束形成器."));
     algorithm_buttons->addWidget(read_button);
     algorithm_buttons->addWidget(check_button);
     algorithm_buttons->addStretch(1);
     algorithm_form->addRow(algorithm_buttons);
     this->algorithmStatusLabel_ = MakeHint(
-        QStringLiteral("读取/检查 会立即请求服务器. 修改后点击底部 应用 保存并下发参数."));
+        I18N("读取/检查 会立即请求服务器. 修改后点击底部 应用 保存并下发参数."));
     algorithm_form->addRow(this->algorithmStatusLabel_);
     algorithm_layout->addWidget(algorithm_panel);
 
-    auto *scan_panel = new PanelCard(QStringLiteral("空间扫描"));
+    auto *scan_panel = new PanelCard(I18N("空间扫描"));
     auto *scan_form = MakeFormLayout();
     scan_panel->contentLayout()->addLayout(scan_form);
     this->scanAlgorithmCombo_ = new QComboBox;
@@ -244,52 +250,92 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     this->scanPointsSpin_ = MakeSpin(1, 10000, this->config_.scanPointsHalf);
     this->scanAltMinSpin_ = MakeDoubleSpin(
         10.1, 90.0, this->config_.scanAltMinDeg, QStringLiteral(" °"));
-    scan_form->addRow(QStringLiteral("扫描算法"), this->scanAlgorithmCombo_);
-    scan_form->addRow(QStringLiteral("扫描点数"), this->scanPointsSpin_);
-    scan_form->addRow(QStringLiteral("最低俯仰角"), this->scanAltMinSpin_);
+    scan_form->addRow(I18N("扫描算法"), this->scanAlgorithmCombo_);
+    scan_form->addRow(I18N("扫描点数"), this->scanPointsSpin_);
+    scan_form->addRow(I18N("最低俯仰角"), this->scanAltMinSpin_);
     SetFieldToolTip(scan_form, this->scanAlgorithmCombo_,
-                    QStringLiteral("CBF 为常规波束形成(默认); MVDR-DL 使用对角加载协方差, "
+                    I18N("CBF 为常规波束形成(默认); MVDR-DL 使用对角加载协方差, "
                                    "求解失败时逐频点回退 CBF. 修改后重新开启扫描生效."));
     SetFieldToolTip(scan_form, this->scanPointsSpin_,
-                    QStringLiteral("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
+                    I18N("服务器斐波那契网格的 points(half) 参数, 默认 100. 普通使用无需修改."));
     SetFieldToolTip(scan_form, this->scanAltMinSpin_,
-                    QStringLiteral("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
+                    I18N("扫描半球最低俯仰角, 默认 15 度. 低于该角度的点不生成."));
     auto *scan_note = MakeHint(
-        QStringLiteral("默认 CBF / 100 / 15 度. 扫描开启时修改并应用会自动重启扫描."));
+        I18N("默认 CBF / 100 / 15 度. 扫描开启时修改并应用会自动重启扫描."));
     scan_form->addRow(scan_note);
     algorithm_layout->addWidget(scan_panel);
     algorithm_layout->addStretch(1);
-    tabs->addTab(algorithm_page, QStringLiteral("算法与扫描"));
+    tabs->addTab(algorithm_page, I18N("算法与扫描"));
 
     auto *developer_page = new QWidget;
     developer_page->setObjectName(QStringLiteral("settingsPage"));
     auto *developer_layout = new QVBoxLayout(developer_page);
     developer_layout->setContentsMargins(10, 10, 10, 10);
     developer_layout->setSpacing(8);
-    auto *developer_panel = new PanelCard(QStringLiteral("开发者"));
+    auto *developer_panel = new PanelCard(I18N("开发者"));
     auto *developer_form = MakeFormLayout();
     developer_panel->contentLayout()->addLayout(developer_form);
-    auto *mock_button = new QPushButton(QStringLiteral("本地 Mock"));
+    auto *mock_button = new QPushButton(I18N("本地 Mock"));
     mock_button->setProperty("accent", true);
     mock_button->setIcon(vuprs::client::makeSvgIcon(
         QStringLiteral(":/icons/action/mock.svg"), QColor(255, 255, 255), 16));
     mock_button->setIconSize(QSize(16, 16));
-    mock_button->setToolTip(QStringLiteral("连接本地 mock 127.0.0.1:18080, 用于无板卡联调."));
-    developer_form->addRow(QStringLiteral("本地联调"), mock_button);
+    mock_button->setToolTip(I18N("连接本地 mock 127.0.0.1:18080, 用于无板卡联调."));
+    developer_form->addRow(I18N("本地联调"), mock_button);
     developer_form->addRow(MakeHint(
-        QStringLiteral("本地 Mock 连接 127.0.0.1:18080. 需要先启动 vuprs mock 服务.")));
+        I18N("本地 Mock 连接 127.0.0.1:18080. 需要先启动 vuprs mock 服务.")));
     developer_layout->addWidget(developer_panel);
     developer_layout->addStretch(1);
-    tabs->addTab(developer_page, QStringLiteral("开发者"));
+
+    auto *software_page = new QWidget;
+    software_page->setObjectName(QStringLiteral("settingsPage"));
+    auto *software_layout = new QVBoxLayout(software_page);
+    software_layout->setContentsMargins(10, 10, 10, 10);
+    software_layout->setSpacing(8);
+    auto *interface_panel = new PanelCard(I18N("界面"));
+    auto *interface_form = MakeFormLayout();
+    interface_panel->contentLayout()->addLayout(interface_form);
+    this->languageCombo_ = new QComboBox;
+    this->languageCombo_->addItem(QStringLiteral("中文"), QStringLiteral("zh"));
+    this->languageCombo_->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    const QString language = QSettings().value(QStringLiteral("ui/language"),
+                                               QStringLiteral("zh")).toString();
+    const int language_index = this->languageCombo_->findData(language);
+    this->languageCombo_->setCurrentIndex(language_index >= 0 ? language_index : 0);
+    const QString theme = QSettings().value(QStringLiteral("ui/theme"),
+                                            QStringLiteral("dark")).toString();
+    const bool dark_theme = theme != QStringLiteral("light");
+    this->themeSwitch_ = new ToggleSwitch;
+    this->themeSwitch_->setChecked(dark_theme);
+    this->themeValueLabel_ = new QLabel(dark_theme ? I18N("深色") : I18N("浅色"));
+    auto *theme_row = new QHBoxLayout;
+    theme_row->setContentsMargins(0, 0, 0, 0);
+    theme_row->setSpacing(8);
+    theme_row->addWidget(this->themeSwitch_);
+    theme_row->addWidget(this->themeValueLabel_);
+    theme_row->addStretch(1);
+    interface_form->addRow(I18N("语言"), this->languageCombo_);
+    interface_form->addRow(I18N("主题"), theme_row);
+    interface_form->addRow(MakeHint(I18N("语言和主题修改后立即生效.")));
+    connect(this->themeSwitch_, &QAbstractButton::toggled, this, [this](bool checked)
+            {
+                this->themeValueLabel_->setText(checked ? I18N("深色") : I18N("浅色"));
+                this->markDirty();
+            });
+    software_layout->addWidget(interface_panel);
+    software_layout->addStretch(1);
+    tabs->addTab(software_page, I18N("软件设置"));
+    tabs->addTab(developer_page, I18N("开发者"));
+
     connect(mock_button, &QPushButton::clicked, this, &SettingsDialog::mockConnectRequested);
 
     layout->addWidget(tabs, 1);
 
     auto *buttons = new QDialogButtonBox;
-    this->applyButton_ = buttons->addButton(QStringLiteral("应用"), QDialogButtonBox::AcceptRole);
+    this->applyButton_ = buttons->addButton(I18N("应用"), QDialogButtonBox::AcceptRole);
     this->applyButton_->setProperty("accent", true);
-    QPushButton *close_button = buttons->addButton(QStringLiteral("关闭"), QDialogButtonBox::RejectRole);
-    close_button->setToolTip(QStringLiteral("关闭设置窗口; 未应用修改的字段会丢弃."));
+    QPushButton *close_button = buttons->addButton(I18N("关闭"), QDialogButtonBox::RejectRole);
+    close_button->setToolTip(I18N("关闭设置窗口; 未应用修改的字段会丢弃."));
     layout->addWidget(buttons);
 
     connect(read_button, &QPushButton::clicked, this, &SettingsDialog::readAlgorithmRequested);
@@ -322,7 +368,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
 void vuprs::client::SettingsDialog::browseRecordingDirectory()
 {
     const QString directory = QFileDialog::getExistingDirectory(
-        this, QStringLiteral("选择录制目录"), this->recordingDirectoryEdit_->text());
+        this, I18N("选择录制目录"), this->recordingDirectoryEdit_->text());
     if (!directory.isEmpty())
         this->recordingDirectoryEdit_->setText(directory);
 }
@@ -385,13 +431,13 @@ bool vuprs::client::SettingsDialog::applyChanges()
     const QString directory = QDir::cleanPath(this->recordingDirectoryEdit_->text().trimmed());
     if (!isValidHost(host))
     {
-        QMessageBox::warning(this, QStringLiteral("软件设置"),
-                             QStringLiteral("板卡地址格式无效"));
+        QMessageBox::warning(this, I18N("软件设置"),
+                             I18N("板卡地址格式无效"));
         return false;
     }
     if (directory.isEmpty() || directory == QStringLiteral("."))
     {
-        QMessageBox::warning(this, QStringLiteral("软件设置"), QStringLiteral("录制目录不能为空"));
+        QMessageBox::warning(this, I18N("软件设置"), I18N("录制目录不能为空"));
         return false;
     }
 
@@ -405,8 +451,8 @@ bool vuprs::client::SettingsDialog::applyChanges()
         upper >= fs / 2.0 || snapshot < 1.0 || covariance < 0.0 || covariance >= 1.0)
     {
         QMessageBox::warning(
-            this, QStringLiteral("软件设置"),
-            QStringLiteral("算法参数无效: 需要 0 < 下限 < 上限 < fs/2, 声速 > 0, "
+            this, I18N("软件设置"),
+            I18N("算法参数无效: 需要 0 < 下限 < 上限 < fs/2, 声速 > 0, "
                            "快照 >= 1, 协方差在 [0,1)."));
         return false;
     }
@@ -423,6 +469,23 @@ bool vuprs::client::SettingsDialog::applyChanges()
     this->config_.scanAlgorithm = this->scanAlgorithmCombo_->currentData().toString();
     this->config_.recordingDirectory = directory;
     this->config_.recordingBitDepth = this->recordingBitDepthCombo_->currentData().toInt();
+    if (this->languageCombo_ != nullptr)
+    {
+        const QString language = this->languageCombo_->currentData().toString();
+        if (language != I18n::language())
+            I18n::setLanguage(language);
+    }
+    if (this->themeSwitch_ != nullptr)
+    {
+        const QString theme = this->themeSwitch_->isChecked()
+                                  ? QStringLiteral("dark")
+                                  : QStringLiteral("light");
+        if (theme != QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString())
+        {
+            qApp->setStyleSheet(vuprs::client::appStyleSheet(theme == QStringLiteral("dark")));
+            QSettings().setValue(QStringLiteral("ui/theme"), theme);
+        }
+    }
 
     this->algorithmValues_ = this->currentAlgorithmValues();
     return true;
@@ -430,13 +493,22 @@ bool vuprs::client::SettingsDialog::applyChanges()
 
 void vuprs::client::SettingsDialog::setServerReady(bool ready)
 {
+    const bool was_ready = this->serverReady_;
     this->serverReady_ = ready;
-    if (this->tabs_ != nullptr)
-        this->tabs_->setTabEnabled(1, ready);
-    if (this->algorithmStatusLabel_ != nullptr && !ready)
+    if (this->algorithmPage_ != nullptr)
+        this->algorithmPage_->setEnabled(ready);
+    if (this->algorithmStatusLabel_ != nullptr)
     {
-        this->algorithmStatusLabel_->setText(
-            QStringLiteral("服务器身份未确认, 算法与扫描设置暂不可修改."));
+        if (!ready)
+        {
+            this->algorithmStatusLabel_->setText(
+                I18N("服务器身份未确认, 算法与扫描设置暂不可修改."));
+        }
+        else if (!was_ready)
+        {
+            this->algorithmStatusLabel_->setText(
+                I18N("读取/检查 会立即请求服务器. 修改后点击底部 应用 保存并下发参数."));
+        }
     }
 }
 
@@ -450,7 +522,7 @@ void vuprs::client::SettingsDialog::setApplyPending()
 {
     this->applying_ = true;
     this->dirtyWhileApplying_ = false;
-    this->setApplyButtonText(QStringLiteral("应用中..."));
+    this->setApplyButtonText(I18N("应用中..."));
     if (this->applyButton_ != nullptr)
         this->applyButton_->setEnabled(false);
 }
@@ -461,11 +533,11 @@ void vuprs::client::SettingsDialog::setApplySuccess()
     if (this->dirtyWhileApplying_)
     {
         this->dirtyWhileApplying_ = false;
-        this->setApplyButtonText(QStringLiteral("应用"));
+        this->setApplyButtonText(I18N("应用"));
     }
     else
     {
-        this->setApplyButtonText(QStringLiteral("应用 ✓"));
+        this->setApplyButtonText(I18N("应用 ✓"));
     }
     if (this->applyButton_ != nullptr)
         this->applyButton_->setEnabled(true);
@@ -475,7 +547,7 @@ void vuprs::client::SettingsDialog::setApplyFailure(const QString &message)
 {
     this->applying_ = false;
     this->dirtyWhileApplying_ = false;
-    this->setApplyButtonText(QStringLiteral("应用失败"));
+    this->setApplyButtonText(I18N("应用失败"));
     if (this->applyButton_ != nullptr)
         this->applyButton_->setEnabled(true);
     if (!message.isEmpty())
@@ -489,6 +561,6 @@ void vuprs::client::SettingsDialog::markDirty()
         this->dirtyWhileApplying_ = true;
         return;
     }
-    if (this->applyButton_ != nullptr && this->applyButton_->text() != QStringLiteral("应用"))
-        this->applyButton_->setText(QStringLiteral("应用"));
+    if (this->applyButton_ != nullptr && this->applyButton_->text() != I18N("应用"))
+        this->applyButton_->setText(I18N("应用"));
 }

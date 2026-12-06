@@ -32,6 +32,7 @@ namespace vuprs
             ~SpectrumWidget() override;
 
             void setInput(const QVector<float> &samples, double sampleRateHz);
+            void setStatusMessage(const QString &message);
             void clear();
 
             QSize sizeHint() const override;
@@ -39,6 +40,10 @@ namespace vuprs
 
         protected:
             void paintEvent(QPaintEvent *event) override;
+            void mousePressEvent(QMouseEvent *event) override;
+            void mouseMoveEvent(QMouseEvent *event) override;
+            void mouseReleaseEvent(QMouseEvent *event) override;
+            void leaveEvent(QEvent *event) override;
 
         private:
             struct Result
@@ -53,6 +58,7 @@ namespace vuprs
             void workerLoop();
             Result compute(const QVector<float> &samples, double sampleRateHz);
             void destroyPlan();
+            QRect plotRect() const;
 
             std::thread worker_;
             std::mutex mutex_;
@@ -66,6 +72,10 @@ namespace vuprs
             Result result_;
             QTimer *refreshTimer_ = nullptr;
             bool hasData_ = false;
+            QString statusMessage_;
+            bool cursorVisible_ = false;
+            bool cursorDragging_ = false;
+            int cursorX_ = -1;
             void *plan_ = nullptr;
             double *planInput_ = nullptr;
             void *planOutput_ = nullptr;

@@ -5,8 +5,10 @@
 #include <QFont>
 #include <QIcon>
 #include <QPixmap>
+#include <QSettings>
 #include <QTimer>
 #include "ui/app_icon.h"
+#include "ui/i18n.h"
 #include "ui/main_window.h"
 #include "ui/theme.h"
 
@@ -16,31 +18,36 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("VUPRS"));
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    vuprs::client::I18n::initialize();
     QApplication::setStyle(QStringLiteral("Fusion"));
     QFont app_font;
-    app_font.setFamilies({QStringLiteral("Segoe UI Variable Text"),
-                          QStringLiteral("Segoe UI"),
-                          QStringLiteral("Microsoft YaHei UI")});
+    app_font.setFamilies({QStringLiteral("Microsoft YaHei UI"),
+                          QStringLiteral("Microsoft YaHei"),
+                          QStringLiteral("Noto Sans CJK SC"),
+                          QStringLiteral("Noto Sans SC"),
+                          QStringLiteral("Noto Sans"),
+                          QStringLiteral("Segoe UI")});
     app_font.setPointSize(10);
     app_font.setStyleHint(QFont::SansSerif);
     app_font.setHintingPreference(QFont::PreferFullHinting);
     app_font.setStyleStrategy(QFont::PreferAntialias);
     QApplication::setFont(app_font);
     app.setWindowIcon(vuprs::client::makeAppIcon());
-    app.setStyleSheet(vuprs::client::appStyleSheet());
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("VUPRS 上位机"));
+    parser.setApplicationDescription(I18N("VUPRS 上位机"));
     parser.addHelpOption();
     parser.addVersionOption();
-    const QCommandLineOption host_option(QStringLiteral("host"), QStringLiteral("服务器地址"), QStringLiteral("host"));
-    const QCommandLineOption port_option(QStringLiteral("port"), QStringLiteral("服务器端口"), QStringLiteral("port"));
-    const QCommandLineOption connect_option(QStringLiteral("connect"), QStringLiteral("启动后自动连接"));
-    const QCommandLineOption playback_option(QStringLiteral("playback"), QStringLiteral("启动后打开 .vbf 回放"), QStringLiteral("file"));
-    const QCommandLineOption scan_playback_option(QStringLiteral("scan-playback"), QStringLiteral("启动后打开 .vscn 扫描回放"), QStringLiteral("file"));
-    const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), QStringLiteral("截图到文件后退出"), QStringLiteral("file"));
-    const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), QStringLiteral("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
-    const QCommandLineOption tab_option(QStringLiteral("tab"), QStringLiteral("截图时标签页: 0=输出波形 1=空间扫描 2=系统状态"), QStringLiteral("index"), QStringLiteral("0"));
+    const QCommandLineOption host_option(QStringLiteral("host"), I18N("服务器地址"), QStringLiteral("host"));
+    const QCommandLineOption port_option(QStringLiteral("port"), I18N("服务器端口"), QStringLiteral("port"));
+    const QCommandLineOption connect_option(QStringLiteral("connect"), I18N("启动后自动连接"));
+    const QCommandLineOption playback_option(QStringLiteral("playback"), I18N("启动后打开 .vbf 回放"), QStringLiteral("file"));
+    const QCommandLineOption scan_playback_option(QStringLiteral("scan-playback"), I18N("启动后打开 .vscn 扫描回放"), QStringLiteral("file"));
+    const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), I18N("截图到文件后退出"), QStringLiteral("file"));
+    const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), I18N("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
+    const QCommandLineOption tab_option(QStringLiteral("tab"), I18N("截图时标签页: 0=输出波形 1=空间扫描"), QStringLiteral("index"), QStringLiteral("0"));
+    const QCommandLineOption language_option(QStringLiteral("lang"), I18N("界面语言: zh 或 en"), QStringLiteral("lang"));
+    const QCommandLineOption theme_option(QStringLiteral("theme"), I18N("界面主题: dark 或 light"), QStringLiteral("theme"));
     parser.addOption(host_option);
     parser.addOption(port_option);
     parser.addOption(connect_option);
@@ -49,7 +56,17 @@ int main(int argc, char *argv[])
     parser.addOption(screenshot_option);
     parser.addOption(screenshot_delay_option);
     parser.addOption(tab_option);
+    parser.addOption(language_option);
+    parser.addOption(theme_option);
     parser.process(app);
+    vuprs::client::I18n::initialize(
+        parser.isSet(language_option) ? parser.value(language_option) : QString());
+    QString theme = parser.isSet(theme_option)
+                        ? parser.value(theme_option).trimmed().toLower()
+                        : QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString();
+    if (theme != QStringLiteral("light"))
+        theme = QStringLiteral("dark");
+    app.setStyleSheet(vuprs::client::appStyleSheet(theme == QStringLiteral("dark")));
 
     vuprs::client::MainWindow window;
     window.show();

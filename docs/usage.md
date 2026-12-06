@@ -173,6 +173,7 @@ Operations:
 
 - `Spatial scan` toggle: a single blue button. It reads `Enable scan` while scanning is off and sends `enable_scan` with `points`, `alt_min` and `algorithm`; once scanning is enabled it reads `Disable scan` and sends `disable_scan`.
 - Once enabled, the server continuously pushes scan frames, and the client draws the heat map on the `Spatial scan` tab.
+- The `3D` toggle next to the display mode switches to a 3D hemisphere. Drag with the left button to rotate, drag with the right/middle button (or Shift+left) to pan, use the wheel to zoom, and double-click to reset. The full upper hemisphere (0-90 degrees) is drawn; scan data below the configured minimum elevation is shown as a neutral band. XYZ axes and a device reference box are drawn at the origin.
 
 Heat map notes:
 
@@ -243,7 +244,7 @@ The default for both live display and `.vbf` playback is `Zero-center adaptive`.
 
 ### 7.3 Spectrum
 
-The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of a fixed 1-second window ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. The FFT window is independent of the display length, so changing the display length does not slow the analysis.
+The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the displayed window, using at least 256 samples, ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. If the displayed window is shorter than 256 samples, the spectrum panel stays visible and shows `Not enough data`. Hover or drag over the panel to read the frequency and amplitude of a vertical cursor.
 
 The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
@@ -387,11 +388,12 @@ In the new protocol, inference tensors are pushed separately and are not written
 
 ## 10. Software Settings
 
-Open the `Software settings` dialog via the top-bar `Settings` button or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has three tabs:
+Open the `Software settings` dialog via the top-bar `Settings` button or the `Ctrl+,` shortcut. The blue `Apply` button saves the settings without closing the dialog and shows `✓` when the server confirms; `Close` discards unapplied edits. The dialog has four tabs:
 
 - `Client`: server address and timeouts, waveform, and recording.
 - `Algorithm & scan`: algorithm parameters and scan parameters.
 - `Developer`: local Mock connection for board-less debugging.
+- `Software settings`: interface language and theme.
 
 | Tab | Group | Field | Default | Range | Takes effect |
 | :--- | :--- | :--- | ---: | ---: | :--- |
@@ -413,6 +415,8 @@ Open the `Software settings` dialog via the top-bar `Settings` button or the `Ct
 | Algorithm & scan | Scan | Scan algorithm | CBF | CBF or MVDR-DL | Next scan enable, or auto-restart if scan is enabled |
 | Algorithm & scan | Scan | Scan points (half) | 100 | 1 to 10000 | Next scan enable, or auto-restart if scan is enabled |
 | Algorithm & scan | Scan | Minimum elevation | 15 degrees | 10.1 to 90 | Next scan enable, or auto-restart if scan is enabled |
+| Software settings | Interface | Language | Chinese | Chinese or English | Immediately on `Apply` |
+| Software settings | Interface | Theme | Dark | Dark or light | Immediately on `Apply` |
 
 Algorithm values are kept in memory and are not written to `client_config.json`. The client reads them from the server after connecting. Clicking `Apply` sends them to the server only when the client is connected and the values changed; unchanged values do not restart the beamformer. When scan settings changed and scan is enabled, `Apply` sends a new `enable_scan` with the updated parameters to restart scanning.
 

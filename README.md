@@ -4,7 +4,7 @@
 
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
-<b>English</b> &nbsp;|&nbsp; <a href="./doc/README_cn.md">简体中文</a>
+<b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
 
 VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf`/`.vscn` recording and playback, and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
 
@@ -14,15 +14,16 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 - **Board link & mock** - board address/port are configurable in Settings and saved to `client_config.json` (default `192.168.50.10:8080`); use `vuprs_mock_server` when no board is available.
 - **Beam control** - read and modify parameters, switch beamforming algorithms, adjust the pointing direction, start, stop and reset.
 - **BF waveform** - real-time plotting with auto-follow, freeze, zoom/pan, cursor readout, per-pixel min/max downsampling, scientific Y labels and adaptive/fixed/zero-centered Y modes.
-- **Spatial scan** - selectable MVDR-DL / CBF scan, interpolated 1 degree hemisphere heat map on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
+- **Spatial scan** - selectable MVDR-DL / CBF scan, 2D heat map or draggable 3D hemisphere view, interpolated 1 degree scan data on the left and horizontal inference bars on the right; power (dB) / linear (a.u.) display.
+- **Interface** - Chinese / English UI, light and dark themes, and a Microsoft YaHei / Noto Sans font stack.
 - **Inference** - per-frame normalized Q31 tensor display with an argmax marker.
 - **Recording & playback** - self-describing `.vbf` BF recording with selectable 16-bit symmetric quantization (default) or 32-bit samples, time-range playback, plus `.vscn` scan power recording/playback and three-column `alt,az,power_db` CSV export.
 
 ## Software Interface
 
 <div align="center">
-  <img src="doc/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
-  <img src="doc/images/real_bf.png" alt="VUPRS client BF waveform playback" style="width:44%; height:auto;" />
+  <img src="docs/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
+  <img src="docs/images/real_bf.png" alt="VUPRS client BF waveform playback" style="width:44%; height:auto;" />
   <br/>
   <em>VUPRS client: spatial scan heat map (left) and BF waveform playback (right)</em>
 </div>
@@ -32,12 +33,13 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 
 | Document | Content |
 | :--- | :--- |
-| [Usage](./doc/usage.md) | Connection, control, display, recording, playback, settings and FAQ |
-| [`.vbf` format](./doc/vbf_format.md) | Byte-level file layout, data types and read rules |
-| [`.vscn` format](./doc/scan_format.md) | Scan power recording layout and CSV columns |
-| [Reading recordings](./doc/read_recordings.md) | Python (list) and MATLAB (matrix) reader examples for `.vbf` and `.vscn` |
-| [Network protocol](./doc/protocol_cmd.md) | Control commands, error codes and frame layouts |
-| [Config template](./doc/client_config.json) | Default client configuration |
+| [Usage](./docs/usage.md) | Connection, control, display, recording, playback, settings and FAQ |
+| [`.vbf` format](./docs/vbf_format.md) | Byte-level file layout, data types and read rules |
+| [`.vscn` format](./docs/scan_format.md) | Scan power recording layout and CSV columns |
+| [Reading recordings](./docs/read_recordings.md) | Python (list) and MATLAB (matrix) reader examples for `.vbf` and `.vscn` |
+| [Network protocol](./docs/protocol_cmd.md) | Control commands, error codes and frame layouts |
+| [Config template](./docs/client_config.json) | Default client configuration |
+| [Release notes v1.0.0](./docs/releases/v1.0.0.md) | English feature release notes |
 
 ## Requirements
 
@@ -85,7 +87,7 @@ The result is `build-portable/VUPRS-Client/` and `build-portable/VUPRS-Client-po
 ./build/vuprs_client.exe --scan-playback recordings/xxx.vscn
 ```
 
-See [Usage](./doc/usage.md) for details.
+See [Usage](./docs/usage.md) for details.
 
 ## Repository Layout
 
@@ -101,7 +103,7 @@ See [Usage](./doc/usage.md) for details.
 | `3rdparty/fftw3/` | Vendored FFTW source used by the spectrum panel |
 | `tests/` | Protocol, grid, buffer, configuration, recording and playback tests |
 | `scripts/` | Packaging scripts |
-| `doc/` | Usage, protocol and file-format documents |
+| `docs/` | Usage, protocol and file-format documents |
 | `build.sh` | Build script |
 | `CMakeLists.txt` | Build definition |
 

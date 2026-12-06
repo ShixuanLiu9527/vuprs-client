@@ -6,6 +6,7 @@
 #include <QPainterPath>
 #include <QToolTip>
 #include "core/inference_utils.h"
+#include "ui/i18n.h"
 
 namespace
 {
@@ -104,7 +105,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
 
     painter.setPen(kText);
     painter.drawText(QRect(16, 8, this->width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("推理结果"));
+                     I18N("推理结果"));
     painter.setPen(kAxis);
     QString subtitle;
     if (this->hasFrame_)
@@ -114,15 +115,15 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
                        .arg(this->frame_.sequence)
                        .arg(this->argMax_);
         if (this->expectedLength_ > 0 && this->expectedLength_ != this->frame_.values.size())
-            subtitle += QStringLiteral("  期望 N=%1").arg(this->expectedLength_);
+            subtitle += I18N("  期望 N=%1").arg(this->expectedLength_);
     }
     else if (this->expectedLength_ > 0)
     {
-        subtitle = QStringLiteral("等待推理数据, 期望 N=%1").arg(this->expectedLength_);
+        subtitle = I18N("等待推理数据, 期望 N=%1").arg(this->expectedLength_);
     }
     else
     {
-        subtitle = QStringLiteral("等待推理数据");
+        subtitle = I18N("等待推理数据");
     }
     painter.drawText(QRect(16, 26, this->width() - 32, 18), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
 
@@ -141,7 +142,7 @@ void vuprs::client::InferenceBarWidget::paintEvent(QPaintEvent *event)
     if (!this->hasFrame_ || this->percentages_.isEmpty())
     {
         painter.setPen(kAxis);
-        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("等待推理数据..."));
+        painter.drawText(plot, Qt::AlignCenter, I18N("等待推理数据..."));
         return;
     }
 

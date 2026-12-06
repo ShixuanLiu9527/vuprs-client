@@ -8,6 +8,8 @@
 #include <QPainterPath>
 #include <QPolygon>
 #include <QWheelEvent>
+#include "ui/i18n.h"
+#include "ui/widgets/watermark.h"
 
 namespace
 {
@@ -340,7 +342,6 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     painter.fillPath(background_path, kBackground);
     painter.setRenderHint(QPainter::Antialiasing, false);
     const QRect plot = this->plotRect();
-    painter.fillRect(plot, kPlotBackground);
 
     if (this->buffer_ == nullptr || this->buffer_->count() <= 0)
     {
@@ -356,6 +357,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
         this->drawNoData(painter);
         return;
     }
+    painter.fillRect(plot, kPlotBackground);
 
     float minimum = -1.0f;
     float maximum = 1.0f;
@@ -445,7 +447,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
     painter.setPen(kAxis);
     painter.setFont(this->font());
-    const QString info = QStringLiteral("fs=%1 Hz  窗口=%2 s  样本=%3")
+    const QString info = I18N("fs=%1 Hz  窗口=%2 s  样本=%3")
                              .arg(fs, 0, 'f', 0)
                              .arg(this->viewSpan_ / std::max(1.0, fs), 0, 'f', 2)
                              .arg(this->buffer_->count());
@@ -454,14 +456,13 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     {
         painter.setPen(kCursor);
         painter.drawText(QRect(plot.left(), 4, plot.width(), 20), Qt::AlignRight | Qt::AlignVCenter,
-                         QStringLiteral("已冻结(后台仍在接收)"));
+                         I18N("已冻结(后台仍在接收)"));
     }
 }
 
 void vuprs::client::WaveformWidget::drawNoData(QPainter &painter)
 {
-    painter.setPen(kAxis);
-    painter.drawText(this->plotRect(), Qt::AlignCenter, QStringLiteral("等待波束形成数据..."));
+    drawEmptyState(painter, this->rect(), I18N("等待波束形成数据..."), kAxis);
 }
 
 void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
@@ -487,7 +488,7 @@ void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
     const double fs = this->buffer_->sampleRateHz();
     if (fs <= 0.0)
         return;
-    const QString text = QStringLiteral("段 %1 - %2 s")
+    const QString text = I18N("段 %1 - %2 s")
                              .arg(static_cast<double>(start) / fs, 0, 'f', 3)
                              .arg(static_cast<double>(end) / fs, 0, 'f', 3);
     const QFontMetrics metrics(this->font());

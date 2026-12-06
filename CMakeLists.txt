@@ -44,6 +44,7 @@ add_executable(vuprs_client
     app/main.cpp
     ui/main_window.cpp
     ui/app_icon.cpp
+    ui/i18n.cpp
     ui/dialogs/settings_dialog.cpp
     ui/dialogs/time_range_dialog.cpp
     ui/widgets/waveform_widget.cpp
@@ -51,6 +52,8 @@ add_executable(vuprs_client
     ui/widgets/hemisphere_widget.cpp
     ui/widgets/inference_bar_widget.cpp
     ui/widgets/panel_card.cpp
+    ui/widgets/toggle_switch.cpp
+    ui/widgets/watermark.cpp
     ui/theme.cpp
     ui/icons.qrc
 )
@@ -63,7 +66,7 @@ if(NOT MSVC)
     target_compile_options(vuprs_client PRIVATE -Wall -Wextra)
 endif()
 
-configure_file(doc/client_config.json ${CMAKE_CURRENT_BINARY_DIR}/client_config.json COPYONLY)
+configure_file(docs/client_config.json ${CMAKE_CURRENT_BINARY_DIR}/client_config.json COPYONLY)
 
 include(CTest)
 if(BUILD_TESTING)

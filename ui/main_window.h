@@ -128,6 +128,8 @@ namespace vuprs
             void updateConnectionStatus(const QString &detail);
             void updateRecordingUi();
             void updateScanControlsUi();
+            void updateThreeDView(bool enabled);
+            void retranslateDynamicUi();
             void updateApplyFeedback();
             void updateSaveStatusUi();
             void updateStatusLabels();
@@ -201,6 +203,7 @@ namespace vuprs
             qint64 playbackAnchorMs_ = 0;
             qint64 playbackTotalSamples_ = 0;
             double playbackSampleRateHz_ = 0.0;
+            double playbackPreviousWindowSeconds_ = 0.0;
             bool playbackRangeActive_ = false;
             qint64 playbackRangeStart_ = 0;
             qint64 playbackRangeEnd_ = 0;
@@ -218,6 +221,8 @@ namespace vuprs
             bool connected_ = false;
             bool connecting_ = false;
             bool identityConfirmed_ = false;
+            QString serverVersion_;
+            QString serverProtocol_;
             int settingsPendingAlgorithmAcks_ = 0;
             int settingsPendingScanAcks_ = 0;
             bool settingsApplyActive_ = false;
@@ -334,6 +339,10 @@ namespace vuprs
             QSlider *playbackSlider_ = nullptr;
             QLabel *playbackTimeLabel_ = nullptr;
             QComboBox *scanModeCombo_ = nullptr;
+            QPushButton *threeDButton_ = nullptr;
+            QPushButton *inferenceToggleButton_ = nullptr;
+            QWidget *inferenceCard_ = nullptr;
+            QLabel *scanHintLabel_ = nullptr;
             QWidget *scanPlaybackBar_ = nullptr;
             QPushButton *scanPlaybackToggleButton_ = nullptr;
             QPushButton *scanPlaybackCloseButton_ = nullptr;
@@ -347,6 +356,9 @@ namespace vuprs
             HemisphereWidget *hemisphereWidget_ = nullptr;
             InferenceBarWidget *inferenceBarWidget_ = nullptr;
             QPlainTextEdit *logView_ = nullptr;
+            QWidget *systemStatusContent_ = nullptr;
+            QPushButton *collapseStatusButton_ = nullptr;
+            QPushButton *expandStatusButton_ = nullptr;
             QTabWidget *tabs_ = nullptr;
         };
     }

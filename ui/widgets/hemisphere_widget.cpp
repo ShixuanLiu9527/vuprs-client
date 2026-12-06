@@ -8,10 +8,16 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
+#include <QWheelEvent>
+#include "ui/i18n.h"
+#include "ui/widgets/watermark.h"
 
 namespace
 {
     constexpr double PI = 3.14159265358979323846;
+    constexpr int kGridRows = 91;
+    constexpr int kGridCols = 360;
+    constexpr int kGridStride = kGridCols + 1;
     const QColor kBackground(16, 24, 32);
     const QColor kCircle(10, 18, 26);
     const QColor kGrid(76, 96, 116);
@@ -50,6 +56,46 @@ namespace
             }
         }
         return QColor(stops.back().r, stops.back().g, stops.back().b);
+    }
+
+    QPainterPath RoundedPolygon(const QPolygonF &polygon, double radius)
+    {
+        QPainterPath path;
+        if (polygon.size() < 3 || radius <= 0.0)
+        {
+            path.addPolygon(polygon);
+            return path;
+        }
+        for (int i = 0; i < polygon.size(); ++i)
+        {
+            const QPointF previous = polygon[(i + polygon.size() - 1) % polygon.size()];
+            const QPointF current = polygon[i];
+            const QPointF next = polygon[(i + 1) % polygon.size()];
+            QPointF in = previous - current;
+            QPointF out = next - current;
+            const double in_length = std::hypot(in.x(), in.y());
+            const double out_length = std::hypot(out.x(), out.y());
+            if (in_length < 1e-6 || out_length < 1e-6)
+            {
+                if (i == 0)
+                    path.moveTo(current);
+                else
+                    path.lineTo(current);
+                continue;
+            }
+            in /= in_length;
+            out /= out_length;
+            const double corner = std::min(radius, std::min(in_length, out_length) * 0.45);
+            const QPointF start = current + in * corner;
+            const QPointF end = current + out * corner;
+            if (i == 0)
+                path.moveTo(start);
+            else
+                path.lineTo(start);
+            path.quadTo(current, end);
+        }
+        path.closeSubpath();
+        return path;
     }
 }
 
@@ -92,6 +138,7 @@ void vuprs::client::HemisphereWidget::clear()
     this->frame_ = ScanFrame();
     this->grid_.clear();
     this->image_ = QImage();
+    this->colorGrid_.clear();
     this->hasFrame_ = false;
     this->mismatch_ = false;
     this->hoverIndex_ = -1;
@@ -127,6 +174,17 @@ void vuprs::client::HemisphereWidget::setResolution(int resolution)
     this->update();
 }
 
+void vuprs::client::HemisphereWidget::setThreeDEnabled(bool enabled)
+{
+    if (this->threeD_ == enabled)
+        return;
+    this->threeD_ = enabled;
+    this->hoverIndex_ = -1;
+    this->imageDirty_ = true;
+    this->setCursor(enabled ? Qt::OpenHandCursor : Qt::ArrowCursor);
+    this->update();
+}
+
 void vuprs::client::HemisphereWidget::updateColorScale()
 {
     if (this->scaleLocked_)
@@ -155,6 +213,8 @@ QRect vuprs::client::HemisphereWidget::circleRect() const
 
 QRectF vuprs::client::HemisphereWidget::colorBarRect() const
 {
+    if (this->threeD_)
+        return QRectF(this->width() - 96, 58, 20.0, std::max(120, this->height() - 104));
     const QRect circle = this->circleRect();
     return QRectF(circle.right() + 18, circle.top(), 20.0, circle.height());
 }
@@ -204,17 +264,10 @@ QColor vuprs::client::HemisphereWidget::colorFor(double normalized) const
     return Viridis(normalized);
 }
 
-void vuprs::client::HemisphereWidget::rebuildImage()
+QVector<double> vuprs::client::HemisphereWidget::buildColorGrid() const
 {
     if (!this->hasFrame_ || this->mismatch_ || this->grid_.isEmpty())
-    {
-        this->image_ = QImage();
-        this->imageDirty_ = false;
-        return;
-    }
-    const int resolution = this->resolution_;
-    this->image_ = QImage(resolution, resolution, QImage::Format_ARGB32_Premultiplied);
-    this->image_.fill(Qt::transparent);
+        return QVector<double>();
 
     struct Point3
     {
@@ -260,9 +313,6 @@ void vuprs::client::HemisphereWidget::rebuildImage()
     }
 
     /* Interpolate the sparse Fibonacci samples onto a regular 1 degree grid. */
-    constexpr int kGridRows = 91;
-    constexpr int kGridCols = 360;
-    constexpr int kGridStride = kGridCols + 1;
     constexpr int kNeighbors = 6;
     QVector<double> color_grid(kGridRows * kGridStride, 0.0);
     for (int row = 0; row < kGridRows; ++row)
@@ -314,6 +364,30 @@ void vuprs::client::HemisphereWidget::rebuildImage()
         }
         color_grid[row * kGridStride + kGridCols] = color_grid[row * kGridStride];
     }
+    return color_grid;
+}
+
+void vuprs::client::HemisphereWidget::rebuildImage()
+{
+    if (!this->hasFrame_ || this->mismatch_ || this->grid_.isEmpty())
+    {
+        this->image_ = QImage();
+        this->colorGrid_.clear();
+        this->imageDirty_ = false;
+        return;
+    }
+    this->colorGrid_ = this->buildColorGrid();
+    if (this->colorGrid_.isEmpty())
+    {
+        this->image_ = QImage();
+        this->imageDirty_ = false;
+        return;
+    }
+
+    const int resolution = this->resolution_;
+    this->image_ = QImage(resolution, resolution, QImage::Format_ARGB32_Premultiplied);
+    this->image_.fill(Qt::transparent);
+    const QVector<double> &color_grid = this->colorGrid_;
 
     for (int py = 0; py < resolution; py++)
     {
@@ -403,6 +477,396 @@ QString vuprs::client::HemisphereWidget::hoverText() const
         .arg(this->unitLabel());
 }
 
+void vuprs::client::HemisphereWidget::drawColorBar(QPainter &painter)
+{
+    const QRectF bar = this->colorBarRect();
+    for (int y = 0; y < static_cast<int>(bar.height()); y++)
+    {
+        const double t = 1.0 - static_cast<double>(y) / std::max(1.0, bar.height() - 1.0);
+        painter.setPen(this->colorFor(t));
+        painter.drawLine(QPointF(bar.left(), bar.top() + y), QPointF(bar.right(), bar.top() + y));
+    }
+    painter.setPen(QPen(kAxis, 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRect(bar);
+    painter.setPen(kAxis);
+    painter.drawText(QRectF(bar.right() + 4, bar.top() - 18, 80, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->unitLabel());
+    painter.drawText(QRectF(bar.right() + 4, bar.top() - 4, 80, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMaxValue()));
+    painter.drawText(QRectF(bar.right() + 4, bar.bottom() - 14, 80, 18),
+                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMinValue()));
+}
+
+void vuprs::client::HemisphereWidget::drawTitle(QPainter &painter)
+{
+    const QRect circle = this->circleRect();
+    painter.setPen(kAxis);
+    painter.setFont(this->font());
+    const QString title = I18N("空间扫描能量   1° 插值  %1").arg(this->unitLabel());
+    painter.drawText(QRect(circle.left(), 14, this->width() - 40, 20),
+                     Qt::AlignLeft | Qt::AlignVCenter, title);
+    const QString min_text = this->formatValue(this->scaleMinValue()) + QLatin1Char(' ') + this->unitLabel();
+    const QString max_text = this->formatValue(this->scaleMaxValue()) + QLatin1Char(' ') + this->unitLabel();
+    const QString subtitle = I18N("alt_min=%1°  min=%2  max=%3")
+                                 .arg(this->hasFrame_ ? this->frame_.altMinDeg : 0.0, 0, 'f', 1)
+                                 .arg(min_text, max_text);
+    painter.drawText(QRect(circle.left(), 36, this->width() - 40, 20),
+                     Qt::AlignLeft | Qt::AlignVCenter, subtitle);
+}
+
+void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
+{
+    const QRectF bar = this->colorBarRect();
+    const QRect view(20, 58,
+                     std::max(160, static_cast<int>(bar.left()) - 40),
+                     std::max(160, this->height() - 88));
+    if (!this->hasFrame_)
+    {
+        drawEmptyState(painter, this->rect(), I18N("等待空间扫描数据..."), kAxis);
+        return;
+    }
+    if (this->imageDirty_ || this->colorGrid_.isEmpty())
+    {
+        this->colorGrid_ = this->buildColorGrid();
+        this->imageDirty_ = false;
+    }
+    if (this->colorGrid_.isEmpty() || this->mismatch_)
+    {
+        painter.setPen(kWarning);
+        painter.drawText(view, Qt::AlignCenter, I18N("扫描网格与数据点数不一致,已停止绘制"));
+        this->drawTitle(painter);
+        return;
+    }
+
+    const double yaw = this->viewYawDeg_ * PI / 180.0;
+    const double pitch = this->viewPitchDeg_ * PI / 180.0;
+    const double cy = std::cos(yaw);
+    const double sy = std::sin(yaw);
+    const double cp = std::cos(pitch);
+    const double sp = std::sin(pitch);
+    const double alt_begin = 0.0;
+    const double rim_radius = 1.0;
+    const double plate_radius = 1.12;
+    const double top_extent = std::max(cp, plate_radius * sp);
+    const double bottom_extent = plate_radius * sp;
+    const double vertical_extent = std::max(0.4, top_extent + bottom_extent);
+    double scale = std::min((view.width() - 24) * 0.5,
+                            (view.height() - 24) / vertical_extent);
+    scale *= 0.96 * this->viewZoom_;
+    QPointF center(view.center().x(),
+                   view.center().y() + (top_extent - bottom_extent) * 0.5 * scale);
+    center += this->viewPan_;
+
+    const auto project = [&](double alt_deg, double az_deg, double *depth,
+                             double radius = 1.0)
+    {
+        const double alt = alt_deg * PI / 180.0;
+        const double az = az_deg * PI / 180.0;
+        const double x = radius * std::cos(alt) * std::sin(az);
+        const double y = radius * std::cos(alt) * std::cos(az);
+        const double z = std::sin(alt);
+        const double x1 = x * cy - y * sy;
+        const double y1 = x * sy + y * cy;
+        if (depth != nullptr)
+            *depth = -y1 * cp + z * sp;
+        return QPointF(center.x() + x1 * scale,
+                       center.y() - (y1 * sp + z * cp) * scale);
+    };
+
+    const auto projectXYZ = [&](double x, double y, double z, double *depth)
+    {
+        const double x1 = x * cy - y * sy;
+        const double y1 = x * sy + y * cy;
+        if (depth != nullptr)
+            *depth = -y1 * cp + z * sp;
+        return QPointF(center.x() + x1 * scale,
+                       center.y() - (y1 * sp + z * cp) * scale);
+    };
+
+    const auto sampleColor = [&](double alt_deg, double az_deg)
+    {
+        const int row = std::max(0, std::min(kGridRows - 1, static_cast<int>(std::lround(alt_deg))));
+        int col = static_cast<int>(std::lround(az_deg)) % kGridCols;
+        if (col < 0)
+            col += kGridCols;
+        return std::max(0.0, std::min(1.0, this->colorGrid_[row * kGridStride + col]));
+    };
+
+    painter.save();
+    painter.setClipRect(view);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(22, 31, 41, 210));
+    for (int az = 0; az < 360; az += 4)
+    {
+        QPolygonF quad;
+        quad << project(alt_begin, az, nullptr, rim_radius)
+             << project(alt_begin, az + 4, nullptr, rim_radius)
+             << project(alt_begin, az + 4, nullptr, plate_radius)
+             << project(alt_begin, az, nullptr, plate_radius);
+        painter.drawPolygon(quad);
+    }
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(QColor(92, 122, 148, 130), 1));
+    for (int az = 0; az < 360; az += 30)
+        painter.drawLine(project(alt_begin, az, nullptr, rim_radius),
+                         project(alt_begin, az, nullptr, plate_radius));
+    QPolygonF plate;
+    for (int az = 0; az <= 360; az += 4)
+        plate << project(alt_begin, az, nullptr, plate_radius);
+    painter.drawPolyline(plate);
+    painter.restore();
+
+    struct Cell
+    {
+        QPolygonF polygon;
+        QColor color;
+        double depth = 0.0;
+    };
+    QVector<Cell> cells;
+    QVector<double> altitudes;
+    for (double alt = alt_begin; alt < 89.999; alt += 4.0)
+        altitudes.push_back(alt);
+    altitudes.push_back(90.0);
+    cells.reserve((altitudes.size() - 1) * 90);
+    for (int i = 0; i + 1 < altitudes.size(); ++i)
+    {
+        const double alt0 = altitudes[i];
+        const double alt1 = altitudes[i + 1];
+        for (int az = 0; az < 360; az += 4)
+        {
+            double d0 = 0.0;
+            double d1 = 0.0;
+            double d2 = 0.0;
+            double d3 = 0.0;
+            QPolygonF polygon;
+            polygon << project(alt0, az, &d0) << project(alt0, az + 4, &d1)
+                    << project(alt1, az + 4, &d2) << project(alt1, az, &d3);
+
+            const double center_alt = (alt0 + alt1) * 0.5;
+            const bool has_data = center_alt >= this->frame_.altMinDeg;
+            const double color_t = has_data ? sampleColor(center_alt, az + 2.0) : 0.0;
+            const double alt_c = center_alt * PI / 180.0;
+            const double az_c = (az + 2.0) * PI / 180.0;
+            const double nx = std::cos(alt_c) * std::sin(az_c);
+            const double ny = std::cos(alt_c) * std::cos(az_c);
+            const double nz = std::sin(alt_c);
+            const double nx1 = nx * cy - ny * sy;
+            const double ny1 = nx * sy + ny * cy;
+            const double light = std::max(0.0, nx1 * 0.18 + (-ny1 * cp + nz * sp) * 0.50 + (ny1 * sp + nz * cp) * 0.78);
+            const double shade = 0.62 + 0.38 * std::min(1.0, light);
+            QColor color = has_data ? this->colorFor(color_t) : QColor(45, 58, 72);
+            color = QColor(static_cast<int>(color.red() * shade),
+                           static_cast<int>(color.green() * shade),
+                           static_cast<int>(color.blue() * shade));
+            const double cell_depth = (d0 + d1 + d2 + d3) * 0.25;
+            if (cell_depth <= 0.0)
+                continue;
+            cells.push_back(Cell{polygon, color, cell_depth});
+        }
+    }
+    std::sort(cells.begin(), cells.end(), [](const Cell &a, const Cell &b)
+              { return a.depth < b.depth; });
+
+    painter.save();
+    painter.setClipRect(view);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    for (const Cell &cell : cells)
+    {
+        painter.setPen(QPen(cell.color, 0.8));
+        painter.setBrush(cell.color);
+        painter.drawPolygon(cell.polygon);
+    }
+
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(QColor(160, 185, 205, 90), 1));
+    const auto drawRing = [&](double alt_deg)
+    {
+        if (alt_deg < alt_begin - 0.5)
+            return;
+        double previous_depth = 0.0;
+        QPointF previous = project(alt_deg, 0.0, &previous_depth);
+        for (int az = 4; az <= 360; az += 4)
+        {
+            double depth = 0.0;
+            const QPointF point = project(alt_deg, az, &depth);
+            if (previous_depth > 0.0 && depth > 0.0)
+                painter.drawLine(previous, point);
+            previous = point;
+            previous_depth = depth;
+        }
+    };
+    drawRing(alt_begin);
+    if (alt_begin < 30.0)
+        drawRing(30.0);
+    if (alt_begin < 60.0)
+        drawRing(60.0);
+    for (int az : {0, 90, 180, 270})
+    {
+        double previous_depth = 0.0;
+        QPointF previous = project(alt_begin, az, &previous_depth);
+        for (double alt = alt_begin + 3.0; alt <= 90.0; alt += 3.0)
+        {
+            double depth = 0.0;
+            const QPointF point = project(alt, az, &depth);
+            if (previous_depth > 0.0 && depth > 0.0)
+                painter.drawLine(previous, point);
+            previous = point;
+            previous_depth = depth;
+        }
+    }
+    const double data_min = std::max(0.0, std::min(90.0, this->frame_.altMinDeg));
+    if (data_min > 0.5)
+    {
+        QPolygonF boundary;
+        for (int az = 0; az <= 360; az += 4)
+            boundary << project(data_min, az, nullptr);
+        painter.setPen(QPen(QColor(210, 190, 120, 150), 1.0, Qt::DashLine));
+        painter.drawPolyline(boundary);
+    }
+    QPolygonF rim;
+    for (int az = 0; az <= 360; az += 4)
+        rim << project(alt_begin, az, nullptr);
+    painter.setPen(QPen(QColor(150, 178, 200, 210), 1.4));
+    painter.drawPolyline(rim);
+
+    /* Device reference: a flat square box centred on the origin, base on XOY. */
+    {
+        const double half = 0.15;
+        const double height = 0.03;
+        struct Point3
+        {
+            double x;
+            double y;
+            double z;
+        };
+        struct BoxFace
+        {
+            QPolygonF polygon;
+            QColor color;
+            double depth = 0.0;
+        };
+        QVector<BoxFace> faces;
+        const auto addFace = [&](std::initializer_list<Point3> points, const QColor &color)
+        {
+            BoxFace face;
+            face.color = color;
+            double depth_sum = 0.0;
+            for (const Point3 &point : points)
+            {
+                double depth = 0.0;
+                face.polygon << projectXYZ(point.x, point.y, point.z, &depth);
+                depth_sum += depth;
+            }
+            face.depth = depth_sum / std::max<size_t>(1, points.size());
+            faces.push_back(face);
+        };
+        addFace({{-half, -half, 0.0}, {half, -half, 0.0}, {half, half, 0.0}, {-half, half, 0.0}},
+                QColor(20, 44, 58));
+        addFace({{-half, -half, 0.0}, {half, -half, 0.0}, {half, -half, height}, {-half, -half, height}},
+                QColor(34, 68, 86));
+        addFace({{half, half, 0.0}, {-half, half, 0.0}, {-half, half, height}, {half, half, height}},
+                QColor(30, 58, 74));
+        addFace({{half, -half, 0.0}, {half, half, 0.0}, {half, half, height}, {half, -half, height}},
+                QColor(27, 54, 68));
+        addFace({{-half, half, 0.0}, {-half, -half, 0.0}, {-half, -half, height}, {-half, half, height}},
+                QColor(40, 80, 98));
+        addFace({{-half, -half, height}, {half, -half, height}, {half, half, height}, {-half, half, height}},
+                QColor(52, 100, 122));
+        std::sort(faces.begin(), faces.end(), [](const BoxFace &a, const BoxFace &b)
+                  { return a.depth < b.depth; });
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        for (const BoxFace &face : faces)
+        {
+            painter.setPen(QPen(QColor(130, 160, 180, 170), 1.0));
+            painter.setBrush(face.color);
+            painter.drawPath(RoundedPolygon(face.polygon, 4.0));
+        }
+
+        const auto drawAxis = [&](double x, double y, double z, const QColor &color,
+                                  const QString &label)
+        {
+            const QPointF origin = projectXYZ(0.0, 0.0, 0.0, nullptr);
+            const QPointF tip = projectXYZ(x, y, z, nullptr);
+            painter.setPen(QPen(color, 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawLine(origin, tip);
+            QPointF direction = tip - origin;
+            const double length = std::hypot(direction.x(), direction.y());
+            if (length > 1.0)
+            {
+                direction /= length;
+                const QPointF normal(-direction.y(), direction.x());
+                QPolygonF arrow;
+                arrow << tip << (tip - direction * 9.0 + normal * 4.0)
+                      << (tip - direction * 9.0 - normal * 4.0);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(color);
+                painter.drawPolygon(arrow);
+            }
+            painter.setPen(color);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawText(QRectF(tip.x() + 5, tip.y() - 10, 20, 18),
+                             Qt::AlignLeft | Qt::AlignVCenter, label);
+        };
+        drawAxis(0.5, 0.0, 0.0, QColor(255, 120, 110), QStringLiteral("X"));
+        drawAxis(0.0, 0.5, 0.0, QColor(120, 220, 150), QStringLiteral("Y"));
+        drawAxis(0.0, 0.0, 0.5, QColor(110, 165, 255), QStringLiteral("Z"));
+        const QPointF origin = projectXYZ(0.0, 0.0, 0.0, nullptr);
+        painter.setPen(QPen(QColor(255, 200, 120), 2));
+        painter.setBrush(QColor(255, 200, 120));
+        painter.drawEllipse(origin, 3.0, 3.0);
+    }
+
+    painter.setPen(kAxis);
+    const double label_alt = alt_begin;
+    const QPointF north = project(label_alt, 0.0, nullptr);
+    const QPointF east = project(label_alt, 90.0, nullptr);
+    const QPointF south = project(label_alt, 180.0, nullptr);
+    const QPointF west = project(label_alt, 270.0, nullptr);
+    painter.drawText(QRectF(north.x() - 20, north.y() - 22, 40, 18), Qt::AlignCenter, QStringLiteral("N"));
+    painter.drawText(QRectF(east.x() + 6, east.y() - 9, 20, 18), Qt::AlignCenter, QStringLiteral("E"));
+    painter.drawText(QRectF(south.x() - 20, south.y() + 4, 40, 18), Qt::AlignCenter, QStringLiteral("S"));
+    painter.drawText(QRectF(west.x() - 26, west.y() - 9, 20, 18), Qt::AlignCenter, QStringLiteral("W"));
+
+    const auto drawMarker = [&](double alt_deg, double az_deg, const QColor &color, bool cross)
+    {
+        double depth = 0.0;
+        const QPointF point = project(alt_deg, az_deg, &depth);
+        if (depth < -0.05)
+            return;
+        painter.setPen(QPen(color, 2));
+        if (cross)
+        {
+            painter.drawLine(point + QPointF(-7, -7), point + QPointF(7, 7));
+            painter.drawLine(point + QPointF(-7, 7), point + QPointF(7, -7));
+        }
+        else
+        {
+            painter.drawEllipse(point, 6, 6);
+            painter.drawLine(point + QPointF(-9, 0), point + QPointF(9, 0));
+            painter.drawLine(point + QPointF(0, -9), point + QPointF(0, 9));
+        }
+    };
+    if (this->hasBeam_)
+        drawMarker(this->beamAltDeg_, this->beamAzDeg_, kBeam, false);
+    if (!this->frame_.values.isEmpty())
+    {
+        int max_index = 0;
+        for (int i = 1; i < this->frame_.values.size(); i++)
+        {
+            if (this->frame_.values[i] > this->frame_.values[max_index])
+                max_index = i;
+        }
+        if (max_index < this->grid_.size())
+            drawMarker(this->grid_[max_index].alt, this->grid_[max_index].az, kMax, true);
+    }
+    painter.restore();
+
+    this->drawColorBar(painter);
+    this->drawTitle(painter);
+}
+
 void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -412,18 +876,22 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     background_path.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
     painter.fillPath(background_path, kBackground);
 
+    if (this->threeD_)
+    {
+        this->paint3D(painter);
+        return;
+    }
+
     const QRect circle = this->circleRect();
+    if (!this->hasFrame_)
+    {
+        drawEmptyState(painter, this->rect(), I18N("等待空间扫描数据..."), kAxis);
+        return;
+    }
+
     painter.setPen(QPen(kAxis, 1.2));
     painter.setBrush(kCircle);
     painter.drawEllipse(circle);
-
-    if (!this->hasFrame_)
-    {
-        painter.setPen(kAxis);
-        painter.drawText(circle, Qt::AlignCenter, QStringLiteral("等待空间扫描数据..."));
-        this->drawOverlay(painter);
-        return;
-    }
 
     if (this->imageDirty_ || this->image_.isNull())
         this->rebuildImage();
@@ -441,7 +909,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     {
         painter.setPen(kWarning);
         painter.drawText(QRect(circle.left(), circle.bottom() + 10, circle.width(), 22), Qt::AlignCenter,
-                         QStringLiteral("扫描网格与数据点数不一致,已停止绘制"));
+                         I18N("扫描网格与数据点数不一致,已停止绘制"));
     }
 
     painter.setBrush(Qt::NoBrush);
@@ -514,36 +982,51 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
         }
     }
 
-    const QRectF bar = this->colorBarRect();
-    for (int y = 0; y < static_cast<int>(bar.height()); y++)
+    /* XYZ reference in the 2D top view: X right, Y up, Z out of the screen. */
     {
-        const double t = 1.0 - static_cast<double>(y) / std::max(1.0, bar.height() - 1.0);
-        painter.setPen(this->colorFor(t));
-        painter.drawLine(QPointF(bar.left(), bar.top() + y), QPointF(bar.right(), bar.top() + y));
+        const QPointF origin = circle.center();
+        const double axis_length = circle.width() * 0.22;
+        const auto draw2DAxis = [&](const QPointF &tip, const QColor &color, const QString &label)
+        {
+            painter.setPen(QPen(color, 1.6));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawLine(origin, tip);
+            QPointF direction = tip - origin;
+            const double length = std::hypot(direction.x(), direction.y());
+            if (length > 1.0)
+            {
+                direction /= length;
+                const QPointF normal(-direction.y(), direction.x());
+                QPolygonF arrow;
+                arrow << tip << (tip - direction * 7.0 + normal * 3.5)
+                      << (tip - direction * 7.0 - normal * 3.5);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(color);
+                painter.drawPolygon(arrow);
+            }
+            painter.setPen(color);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawText(QRectF(tip.x() + 4, tip.y() - 9, 20, 18),
+                             Qt::AlignLeft | Qt::AlignVCenter, label);
+        };
+        const QColor axis_x(255, 120, 110);
+        const QColor axis_y(120, 220, 150);
+        const QColor axis_z(110, 165, 255);
+        draw2DAxis(origin + QPointF(axis_length, 0.0), axis_x, QStringLiteral("X"));
+        draw2DAxis(origin + QPointF(0.0, -axis_length), axis_y, QStringLiteral("Y"));
+        painter.setPen(QPen(axis_z, 1.6));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(origin, 6.0, 6.0);
+        painter.setBrush(axis_z);
+        painter.setPen(Qt::NoPen);
+        painter.drawEllipse(origin, 2.0, 2.0);
+        painter.setPen(axis_z);
+        painter.drawText(QRectF(origin.x() - 22, origin.y() - 22, 18, 18),
+                         Qt::AlignCenter, QStringLiteral("Z"));
     }
-    painter.setPen(QPen(kAxis, 1));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRect(bar);
-    painter.setPen(kAxis);
-    painter.drawText(QRectF(bar.right() + 4, bar.top() - 18, 80, 18),
-                     Qt::AlignLeft | Qt::AlignVCenter, this->unitLabel());
-    painter.drawText(QRectF(bar.right() + 4, bar.top() - 4, 80, 18),
-                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMaxValue()));
-    painter.drawText(QRectF(bar.right() + 4, bar.bottom() - 14, 80, 18),
-                     Qt::AlignLeft | Qt::AlignVCenter, this->formatValue(this->scaleMinValue()));
 
-    painter.setPen(kAxis);
-    painter.setFont(this->font());
-    const QString title = QStringLiteral("空间扫描能量   1° 插值  %1")
-                              .arg(this->unitLabel());
-    painter.drawText(QRect(circle.left(), 14, this->width() - 40, 20), Qt::AlignLeft | Qt::AlignVCenter, title);
-    const QString min_text = this->formatValue(this->scaleMinValue()) + QLatin1Char(' ') + this->unitLabel();
-    const QString max_text = this->formatValue(this->scaleMaxValue()) + QLatin1Char(' ') + this->unitLabel();
-    const QString subtitle = QStringLiteral("alt_min=%1°  min=%2  max=%3")
-                                 .arg(this->frame_.altMinDeg, 0, 'f', 1)
-                                 .arg(min_text, max_text);
-    painter.drawText(QRect(circle.left(), 36, this->width() - 40, 20), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
-
+    this->drawColorBar(painter);
+    this->drawTitle(painter);
     this->drawOverlay(painter);
 }
 
@@ -564,8 +1047,65 @@ void vuprs::client::HemisphereWidget::drawOverlay(QPainter &painter) const
     painter.drawText(rect.adjusted(9, 0, -9, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
 }
 
+void vuprs::client::HemisphereWidget::mousePressEvent(QMouseEvent *event)
+{
+    if (!this->threeD_)
+    {
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    this->lastMousePos_ = event->position().toPoint();
+    const bool pan = event->button() != Qt::LeftButton ||
+                     (event->modifiers() & Qt::ShiftModifier);
+    this->rotating_ = event->button() == Qt::LeftButton && !pan;
+    this->panning_ = pan;
+    if (this->rotating_ || this->panning_)
+    {
+        this->setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void vuprs::client::HemisphereWidget::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (this->threeD_ && (this->rotating_ || this->panning_))
+    {
+        this->rotating_ = false;
+        this->panning_ = false;
+        this->setCursor(Qt::OpenHandCursor);
+        event->accept();
+        return;
+    }
+    QWidget::mouseReleaseEvent(event);
+}
+
 void vuprs::client::HemisphereWidget::mouseMoveEvent(QMouseEvent *event)
 {
+    if (this->threeD_)
+    {
+        const QPoint position = event->position().toPoint();
+        if (this->rotating_)
+        {
+            this->viewYawDeg_ += (position.x() - this->lastMousePos_.x()) * 0.4;
+            this->viewPitchDeg_ = std::max(3.0, std::min(87.0,
+                this->viewPitchDeg_ + (position.y() - this->lastMousePos_.y()) * 0.3));
+            this->lastMousePos_ = position;
+            this->update();
+            event->accept();
+            return;
+        }
+        if (this->panning_)
+        {
+            this->viewPan_ += QPointF(position - this->lastMousePos_);
+            this->lastMousePos_ = position;
+            this->update();
+            event->accept();
+            return;
+        }
+        return;
+    }
     this->cursorPos_ = event->position().toPoint();
     this->cursorInside_ = this->circleRect().contains(this->cursorPos_);
     if (this->cursorInside_ && this->hasFrame_ && !this->mismatch_)
@@ -589,6 +1129,16 @@ void vuprs::client::HemisphereWidget::mouseMoveEvent(QMouseEvent *event)
 
 void vuprs::client::HemisphereWidget::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (this->threeD_)
+    {
+        this->viewYawDeg_ = -20.0;
+        this->viewPitchDeg_ = 40.0;
+        this->viewZoom_ = 1.0;
+        this->viewPan_ = QPointF();
+        this->update();
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton || !this->hasFrame_)
     {
         QWidget::mouseDoubleClickEvent(event);
@@ -607,8 +1157,26 @@ void vuprs::client::HemisphereWidget::mouseDoubleClickEvent(QMouseEvent *event)
     event->accept();
 }
 
+void vuprs::client::HemisphereWidget::wheelEvent(QWheelEvent *event)
+{
+    if (this->threeD_)
+    {
+        const double factor = std::pow(1.0015, event->angleDelta().y());
+        this->viewZoom_ = std::max(0.5, std::min(2.5, this->viewZoom_ * factor));
+        this->update();
+        event->accept();
+        return;
+    }
+    QWidget::wheelEvent(event);
+}
+
 void vuprs::client::HemisphereWidget::leaveEvent(QEvent *event)
 {
+    if (this->threeD_)
+    {
+        QWidget::leaveEvent(event);
+        return;
+    }
     this->cursorInside_ = false;
     this->hoverIndex_ = -1;
     this->update();
