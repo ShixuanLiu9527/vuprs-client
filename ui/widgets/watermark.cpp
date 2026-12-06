@@ -1,18 +1,24 @@
 #include "ui/widgets/watermark.h"
 
 #include <QColor>
+#include <QFontMetrics>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
 #include <QPointF>
 #include <QRect>
 #include <QRectF>
+#include <QString>
 
 namespace
 {
     const QRectF kFilledRect(54.875, 71.125, 130.0, 130.0);
     const QRectF kEmptyRect(67.875, 58.125, 130.0, 130.0);
     constexpr qreal kEmptyStroke = 6.5;
+    constexpr qreal kEmblemTop = 54.875;
+    constexpr qreal kEmblemBottom = 201.125;
+    constexpr qreal kEmblemRatio = (kEmblemBottom - kEmblemTop) / 256.0;
+    const QColor kWatermarkColor(190, 205, 220, 28);
 
     QPainterPath BigLobePath()
     {
@@ -67,6 +73,19 @@ namespace
         }();
         return path;
     }
+
+    void DrawWatermarkCanvas(QPainter &painter, const QRectF &canvas)
+    {
+        if (canvas.width() <= 0.0 || canvas.height() <= 0.0)
+            return;
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.translate(canvas.topLeft());
+        painter.scale(canvas.width() / 256.0, canvas.height() / 256.0);
+        painter.fillPath(OutlinePath(), kWatermarkColor);
+        painter.fillPath(EmblemPath(), kWatermarkColor);
+        painter.restore();
+    }
 }
 
 void vuprs::client::drawAppWatermark(QPainter &painter, const QRect &area)
@@ -78,18 +97,11 @@ void vuprs::client::drawAppWatermark(QPainter &painter, const QRect &area)
         return;
 
     const qreal drawn_side = side * 0.95;
-    const qreal scale = drawn_side / 256.0;
-    const QPointF center(area.x() + area.width() / 2.0, area.y() + area.height() / 2.0);
-
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.translate(center.x() - drawn_side / 2.0, center.y() - drawn_side / 2.0);
-    painter.scale(scale, scale);
-
-    const QColor color(190, 205, 220, 28);
-    painter.fillPath(OutlinePath(), color);
-    painter.fillPath(EmblemPath(), color);
-    painter.restore();
+    const qreal center_x = area.x() + area.width() / 2.0;
+    const qreal center_y = area.y() + area.height() / 2.0;
+    DrawWatermarkCanvas(painter,
+                        QRectF(center_x - drawn_side / 2.0, center_y - drawn_side / 2.0,
+                               drawn_side, drawn_side));
 }
 
 QRect vuprs::client::watermarkTextRect(const QRect &area, int textHeight)
@@ -109,4 +121,49 @@ QRect vuprs::client::watermarkTextRect(const QRect &area, int textHeight)
     top = qMin(top, area_bottom - textHeight);
     top = qMax(area.y(), top);
     return QRect(area.x(), top, area.width(), textHeight);
+}
+
+void vuprs::client::drawEmptyState(QPainter &painter, const QRect &area, const QString &text,
+                                   const QColor &textColor)
+{
+    if (area.width() <= 0 || area.height() <= 0)
+        return;
+    const int side = qMin(area.width(), area.height());
+    if (side < 48)
+    {
+        painter.setPen(textColor);
+        painter.drawText(area, Qt::AlignCenter, text);
+        return;
+    }
+
+    const QFontMetrics metrics(painter.font());
+    const int text_height = metrics.height();
+    const int gap = qMax(6, qRound(side * 0.03));
+    qreal canvas_side = side * 0.95;
+    qreal group_height = kEmblemRatio * canvas_side + gap + text_height;
+    if (group_height > area.height())
+    {
+        const qreal available = area.height() - gap - text_height;
+        if (available <= 48.0 * kEmblemRatio)
+        {
+            painter.setPen(textColor);
+            painter.drawText(area, Qt::AlignCenter, text);
+            return;
+        }
+        canvas_side = available / kEmblemRatio;
+        group_height = kEmblemRatio * canvas_side + gap + text_height;
+    }
+
+    const qreal center_x = area.x() + area.width() / 2.0;
+    const qreal center_y = area.y() + area.height() / 2.0;
+    const qreal group_top = center_y - group_height / 2.0;
+    const qreal emblem_height = kEmblemRatio * canvas_side;
+    const qreal canvas_top = group_top - kEmblemTop / 256.0 * canvas_side;
+    const qreal canvas_left = center_x - canvas_side / 2.0;
+    DrawWatermarkCanvas(painter, QRectF(canvas_left, canvas_top, canvas_side, canvas_side));
+
+    const QRect text_rect(area.x(), qRound(group_top + emblem_height + gap),
+                          area.width(), text_height);
+    painter.setPen(textColor);
+    painter.drawText(text_rect, Qt::AlignCenter, text);
 }

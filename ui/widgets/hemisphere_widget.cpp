@@ -523,11 +523,7 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
                      std::max(160, this->height() - 88));
     if (!this->hasFrame_)
     {
-        drawAppWatermark(painter, view);
-        const QRect text_rect = watermarkTextRect(view, QFontMetrics(painter.font()).height());
-        painter.setPen(kAxis);
-        painter.drawText(text_rect, Qt::AlignCenter, I18N("等待空间扫描数据..."));
-        this->drawTitle(painter);
+        drawEmptyState(painter, this->rect(), I18N("等待空间扫描数据..."), kAxis);
         return;
     }
     if (this->imageDirty_ || this->colorGrid_.isEmpty())
@@ -889,10 +885,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     const QRect circle = this->circleRect();
     if (!this->hasFrame_)
     {
-        drawAppWatermark(painter, circle);
-        const QRect text_rect = watermarkTextRect(circle, QFontMetrics(painter.font()).height());
-        painter.setPen(kAxis);
-        painter.drawText(text_rect, Qt::AlignCenter, I18N("等待空间扫描数据..."));
+        drawEmptyState(painter, this->rect(), I18N("等待空间扫描数据..."), kAxis);
         return;
     }
 
