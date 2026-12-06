@@ -1086,12 +1086,17 @@ void vuprs::client::MainWindow::buildUi()
                     if (this->playbackSampleRateHz_ > 0.0)
                         this->spectrumResampleSpin_->setValue(this->playbackSampleRateHz_);
                 }
+                this->updateSpectrumResampleApplyState();
                 this->applySpectrumSettings();
             });
+    connect(this->spectrumResampleSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, [this](double)
+            { this->updateSpectrumResampleApplyState(); });
     connect(this->spectrumResampleApplyButton_, &QPushButton::clicked, this, [this]()
             {
                 if (this->spectrumResampleButton_->isChecked())
                     this->spectrumResampleRateHz_ = this->spectrumResampleSpin_->value();
+                this->updateSpectrumResampleApplyState();
                 this->applySpectrumSettings();
             });
     connect(this->stftWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -2109,6 +2114,7 @@ void vuprs::client::MainWindow::enterPlayback()
         SetButtonAccent(this->spectrumResampleButton_, false);
         SetButtonAccent(this->stftRemoveDcButton_, false);
     }
+    this->updateSpectrumResampleApplyState();
     this->updateSpectrumControls();
     this->waveformWidget_->setBuffer(&this->playbackBuffer_);
     this->waveformWidget_->setSelectionEnabled(true);
@@ -2181,6 +2187,7 @@ void vuprs::client::MainWindow::exitPlayback()
         SetButtonAccent(this->spectrumResampleButton_, false);
         SetButtonAccent(this->stftRemoveDcButton_, false);
     }
+    this->updateSpectrumResampleApplyState();
     this->updateSpectrumControls();
     this->waveformWidget_->setSelectionEnabled(false);
     this->waveformWidget_->setPlayheadSample(0, false);
@@ -3469,6 +3476,22 @@ void vuprs::client::MainWindow::applyStftSettings()
     this->stftSettingsDirty_ = false;
     this->updateStftApplyState();
     this->updateSpectrum();
+}
+
+void vuprs::client::MainWindow::updateSpectrumResampleApplyState()
+{
+    if (this->spectrumResampleApplyButton_ == nullptr)
+        return;
+    const bool active = this->spectrumResampleButton_ != nullptr &&
+                        this->spectrumResampleButton_->isChecked();
+    const bool dirty = active && this->spectrumResampleSpin_ != nullptr &&
+                       std::abs(this->spectrumResampleSpin_->value() -
+                                this->spectrumResampleRateHz_) > 1e-9;
+    if (dirty)
+        this->spectrumResampleApplyButton_->setIcon(QIcon());
+    else
+        SetButtonIcon(this->spectrumResampleApplyButton_, QStringLiteral("apply"),
+                      kIconOnAccent);
 }
 
 void vuprs::client::MainWindow::updateStftApplyState()

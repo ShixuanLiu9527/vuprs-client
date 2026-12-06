@@ -112,6 +112,7 @@ namespace vuprs
             void updateSpectrum();
             void applySpectrumSettings();
             void applyStftSettings();
+            void updateSpectrumResampleApplyState();
             void updateStftApplyState();
             void updateSpectrumControls();
 
