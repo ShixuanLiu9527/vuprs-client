@@ -887,19 +887,18 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     }
 
     const QRect circle = this->circleRect();
-    painter.setPen(QPen(kAxis, 1.2));
-    painter.setBrush(kCircle);
-    painter.drawEllipse(circle);
-
     if (!this->hasFrame_)
     {
         drawAppWatermark(painter, circle);
         const QRect text_rect = watermarkTextRect(circle, QFontMetrics(painter.font()).height());
         painter.setPen(kAxis);
         painter.drawText(text_rect, Qt::AlignCenter, I18N("等待空间扫描数据..."));
-        this->drawOverlay(painter);
         return;
     }
+
+    painter.setPen(QPen(kAxis, 1.2));
+    painter.setBrush(kCircle);
+    painter.drawEllipse(circle);
 
     if (this->imageDirty_ || this->image_.isNull())
         this->rebuildImage();
