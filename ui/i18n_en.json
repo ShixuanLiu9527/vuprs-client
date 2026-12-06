@@ -424,6 +424,7 @@
   "导出频谱 CSV": "Export spectrum CSV",
   "将当前频谱导出为 CSV; 使用重采样时导出重采样后的结果.": "Export the current spectrum to CSV; uses the resampled result when resampling is applied.",
   "导出 STFT 图片": "Export STFT image",
+  "导出 PNG...": "Export PNG...",
   "将当前时频图导出为 PNG; 图片包含时间轴、频率轴及单位.": "Export the current STFT heatmap to PNG with time and frequency axes and units.",
   "PNG 图片 (*.png);;所有文件 (*)": "PNG images (*.png);;All files (*)",
   "无法写入 CSV 文件: %1": "Could not write the CSV file: %1",

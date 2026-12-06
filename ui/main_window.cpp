@@ -3715,8 +3715,15 @@ void vuprs::client::MainWindow::retranslateDynamicUi()
     this->updateScanPlaybackUi();
     if (this->serverReady())
         this->applyServerLimits();
+    if (this->spectrumTabs_ != nullptr)
+    {
+        this->spectrumTabs_->setTabToolTip(
+            1, I18N("STFT 使用当前波形窗口数据, 不受重采样影响."));
+    }
     this->waveformWidget_->update();
     this->spectrumWidget_->update();
+    if (this->stftWidget_ != nullptr)
+        this->stftWidget_->update();
     this->hemisphereWidget_->update();
     this->inferenceBarWidget_->update();
 }
