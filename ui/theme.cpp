@@ -415,11 +415,11 @@ QStatusBar::item {
 }
 
 QSplitter::handle {
-    background: #2e3944;
+    background: transparent;
 }
 
 QSplitter::handle:hover {
-    background: #46586a;
+    background: transparent;
 }
 
 QDialog {
@@ -826,11 +826,11 @@ QStatusBar::item {
 }
 
 QSplitter::handle {
-    background: #d9e2ee;
+    background: transparent;
 }
 
 QSplitter::handle:hover {
-    background: #b9cbe0;
+    background: transparent;
 }
 
 QDialog {

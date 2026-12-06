@@ -52,6 +52,7 @@ add_executable(vuprs_client
     ui/widgets/hemisphere_widget.cpp
     ui/widgets/inference_bar_widget.cpp
     ui/widgets/panel_card.cpp
+    ui/widgets/toggle_switch.cpp
     ui/theme.cpp
     ui/icons.qrc
 )

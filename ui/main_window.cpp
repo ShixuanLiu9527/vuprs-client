@@ -1682,7 +1682,8 @@ bool vuprs::client::MainWindow::loadPlaybackFile(const QString &path)
         return false;
     }
 
-    const qint64 capacity = file_size / static_cast<qint64>(sizeof(qint32)) + 1024;
+    const int bytes_per_sample = reader.bitsPerSample() == 16 ? 2 : 4;
+    const qint64 capacity = file_size / bytes_per_sample + 1024;
     if (capacity > std::numeric_limits<int>::max())
     {
         const QString message = I18N("文件过大,无法载入回放");
@@ -1825,9 +1826,17 @@ void vuprs::client::MainWindow::enterPlayback()
     const double duration_s = this->playbackSampleRateHz_ > 0.0
                                   ? static_cast<double>(this->playbackTotalSamples_) / this->playbackSampleRateHz_
                                   : 0.0;
-    const double window_s = std::min(this->windowSecondsSpin_->value(), std::max(0.1, duration_s));
+    this->playbackPreviousWindowSeconds_ = this->windowSecondsSpin_->value();
+    const double window_s = std::max(0.1, duration_s);
+    {
+        const QSignalBlocker blocker(this->windowSecondsSpin_);
+        this->windowSecondsSpin_->setMaximum(std::max(120.0, window_s));
+        this->windowSecondsSpin_->setValue(
+            std::min(window_s, this->windowSecondsSpin_->maximum()));
+    }
     this->waveformWidget_->setViewWindowSeconds(window_s);
     this->waveformWidget_->setViewRange(0, this->waveformWidget_->viewSpanSamples());
+    this->updateWaveformApplyFeedback();
     this->waveformWidget_->setPlayheadSample(0, true);
 
     {
@@ -1866,7 +1875,18 @@ void vuprs::client::MainWindow::exitPlayback()
         this->freezeCheck_->setChecked(false);
     }
     this->waveformWidget_->setFrozen(false);
+    {
+        const QSignalBlocker blocker(this->windowSecondsSpin_);
+        this->windowSecondsSpin_->setMaximum(120.0);
+        const double restore = this->playbackPreviousWindowSeconds_ > 0.0
+                                   ? this->playbackPreviousWindowSeconds_
+                                   : this->config_.defaultWindowSeconds;
+        this->windowSecondsSpin_->setValue(
+            std::clamp(restore, 0.5, this->windowSecondsSpin_->maximum()));
+    }
+    this->playbackPreviousWindowSeconds_ = 0.0;
     this->waveformWidget_->setViewWindowSeconds(this->windowSecondsSpin_->value());
+    this->updateWaveformApplyFeedback();
     this->waveformWidget_->resetView();
     this->playbackBar_->setVisible(false);
     this->playbackFileLabel_->clear();

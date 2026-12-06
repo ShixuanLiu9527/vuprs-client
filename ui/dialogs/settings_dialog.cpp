@@ -22,6 +22,7 @@
 #include "ui/app_icon.h"
 #include "ui/theme.h"
 #include "ui/widgets/panel_card.h"
+#include "ui/widgets/toggle_switch.h"
 #include "ui/i18n.h"
 
 namespace
@@ -301,16 +302,26 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
                                                QStringLiteral("zh")).toString();
     const int language_index = this->languageCombo_->findData(language);
     this->languageCombo_->setCurrentIndex(language_index >= 0 ? language_index : 0);
-    this->themeCombo_ = new QComboBox;
-    this->themeCombo_->addItem(I18N("深色"), QStringLiteral("dark"));
-    this->themeCombo_->addItem(I18N("浅色"), QStringLiteral("light"));
     const QString theme = QSettings().value(QStringLiteral("ui/theme"),
                                             QStringLiteral("dark")).toString();
-    const int theme_index = this->themeCombo_->findData(theme);
-    this->themeCombo_->setCurrentIndex(theme_index >= 0 ? theme_index : 0);
+    const bool dark_theme = theme != QStringLiteral("light");
+    this->themeSwitch_ = new ToggleSwitch;
+    this->themeSwitch_->setChecked(dark_theme);
+    this->themeValueLabel_ = new QLabel(dark_theme ? I18N("深色") : I18N("浅色"));
+    auto *theme_row = new QHBoxLayout;
+    theme_row->setContentsMargins(0, 0, 0, 0);
+    theme_row->setSpacing(8);
+    theme_row->addWidget(this->themeSwitch_);
+    theme_row->addWidget(this->themeValueLabel_);
+    theme_row->addStretch(1);
     interface_form->addRow(I18N("语言"), this->languageCombo_);
-    interface_form->addRow(I18N("主题"), this->themeCombo_);
+    interface_form->addRow(I18N("主题"), theme_row);
     interface_form->addRow(MakeHint(I18N("语言和主题修改后立即生效.")));
+    connect(this->themeSwitch_, &QAbstractButton::toggled, this, [this](bool checked)
+            {
+                this->themeValueLabel_->setText(checked ? I18N("深色") : I18N("浅色"));
+                this->markDirty();
+            });
     software_layout->addWidget(interface_panel);
     software_layout->addStretch(1);
     tabs->addTab(software_page, I18N("软件设置"));
@@ -463,11 +474,11 @@ bool vuprs::client::SettingsDialog::applyChanges()
         if (language != I18n::language())
             I18n::setLanguage(language);
     }
-    if (this->themeCombo_ != nullptr)
+    if (this->themeSwitch_ != nullptr)
     {
-        const QString theme = this->themeCombo_->currentData().toString() == QStringLiteral("light")
-                                  ? QStringLiteral("light")
-                                  : QStringLiteral("dark");
+        const QString theme = this->themeSwitch_->isChecked()
+                                  ? QStringLiteral("dark")
+                                  : QStringLiteral("light");
         if (theme != QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString())
         {
             qApp->setStyleSheet(vuprs::client::appStyleSheet(theme == QStringLiteral("dark")));

@@ -203,6 +203,7 @@ namespace vuprs
             qint64 playbackAnchorMs_ = 0;
             qint64 playbackTotalSamples_ = 0;
             double playbackSampleRateHz_ = 0.0;
+            double playbackPreviousWindowSeconds_ = 0.0;
             bool playbackRangeActive_ = false;
             qint64 playbackRangeStart_ = 0;
             qint64 playbackRangeEnd_ = 0;

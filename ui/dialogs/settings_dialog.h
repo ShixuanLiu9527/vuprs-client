@@ -18,6 +18,14 @@ namespace vuprs
 {
     namespace client
     {
+        class ToggleSwitch;
+    }
+}
+
+namespace vuprs
+{
+    namespace client
+    {
         class SettingsDialog : public QDialog
         {
             Q_OBJECT
@@ -79,7 +87,8 @@ namespace vuprs
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QComboBox *recordingBitDepthCombo_ = nullptr;
             QComboBox *languageCombo_ = nullptr;
-            QComboBox *themeCombo_ = nullptr;
+            ToggleSwitch *themeSwitch_ = nullptr;
+            QLabel *themeValueLabel_ = nullptr;
             QPushButton *applyButton_ = nullptr;
             bool serverReady_ = true;
             bool applying_ = false;
