@@ -50,7 +50,6 @@ add_executable(vuprs_client
     ui/widgets/waveform_widget.cpp
     ui/widgets/spectrum_widget.cpp
     ui/widgets/hemisphere_widget.cpp
-    ui/widgets/bookmark_tab_widget.cpp
     ui/widgets/inference_bar_widget.cpp
     ui/widgets/panel_card.cpp
     ui/widgets/toggle_switch.cpp

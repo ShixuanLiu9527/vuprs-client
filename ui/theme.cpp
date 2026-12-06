@@ -40,40 +40,40 @@ QTabWidget#mainTabs {
 }
 
 QTabWidget#mainTabs::pane {
-    background: transparent;
-    border: none;
-}
-
-QFrame#bookmarkCard {
     background: #202932;
     border: 1px solid #34404c;
     border-radius: 10px;
+    top: -1px;
 }
 
-QPushButton#bookmarkTab {
+QTabWidget#mainTabs QTabBar {
+    background: transparent;
+}
+
+QTabWidget#mainTabs QTabBar::tab {
     background: #1b232c;
     color: #9fadbb;
     border: 1px solid #34404c;
-    border-bottom: none;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
-    padding: 0 14px;
-    font-size: 13px;
+    border-radius: 7px;
+    padding: 8px 18px;
+    margin-right: 6px;
+    margin-bottom: 4px;
 }
 
-QPushButton#bookmarkTab:checked {
-    background: #202932;
+QTabWidget#mainTabs QTabBar::tab:selected {
+    background: #2b3b4c;
     color: #d7e6f3;
+    border-color: #4e6d8a;
     font-weight: 600;
 }
 
-QPushButton#bookmarkTab:hover {
+QTabWidget#mainTabs QTabBar::tab:hover {
     background: #25303b;
     color: #d7e6f3;
 }
 
-QPushButton#bookmarkTab:checked:hover {
-    background: #202932;
+QTabWidget#mainTabs QTabBar::tab:selected:hover {
+    background: #2b3b4c;
 }
 
 QFrame#panelAccent {
@@ -516,39 +516,39 @@ QTabWidget#mainTabs {
 }
 
 QTabWidget#mainTabs::pane {
-    background: transparent;
-    border: none;
-}
-
-QFrame#bookmarkCard {
     background: #ffffff;
     border: 1px solid #d8e1ec;
     border-radius: 10px;
+    top: -1px;
 }
 
-QPushButton#bookmarkTab {
+QTabWidget#mainTabs QTabBar {
+    background: transparent;
+}
+
+QTabWidget#mainTabs QTabBar::tab {
     background: #eef2f8;
     color: #5a6a80;
     border: 1px solid #d8e1ec;
-    border-bottom: none;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
-    padding: 0 14px;
-    font-size: 13px;
+    border-radius: 7px;
+    padding: 8px 18px;
+    margin-right: 6px;
+    margin-bottom: 4px;
 }
 
-QPushButton#bookmarkTab:checked {
+QTabWidget#mainTabs QTabBar::tab:selected {
     background: #ffffff;
     color: #2f5f95;
+    border-color: #3f6fa8;
     font-weight: 600;
 }
 
-QPushButton#bookmarkTab:hover {
+QTabWidget#mainTabs QTabBar::tab:hover {
     background: #e7edf4;
     color: #2f5f95;
 }
 
-QPushButton#bookmarkTab:checked:hover {
+QTabWidget#mainTabs QTabBar::tab:selected:hover {
     background: #ffffff;
 }
 
