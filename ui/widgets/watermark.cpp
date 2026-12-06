@@ -91,3 +91,22 @@ void vuprs::client::drawAppWatermark(QPainter &painter, const QRect &area)
     painter.fillPath(EmblemPath(), color);
     painter.restore();
 }
+
+QRect vuprs::client::watermarkTextRect(const QRect &area, int textHeight)
+{
+    if (area.width() <= 0 || area.height() <= 0 || textHeight <= 0)
+        return area;
+    const int side = qMin(area.width(), area.height());
+    if (side < 48)
+        return area;
+
+    const qreal drawn_side = side * 0.95;
+    const qreal center_y = area.y() + area.height() / 2.0;
+    const qreal emblem_bottom = center_y + (201.125 - 128.0) / 256.0 * drawn_side;
+    const int gap = qMax(6, qRound(side * 0.03));
+    const int area_bottom = area.y() + area.height();
+    int top = qRound(emblem_bottom) + gap;
+    top = qMin(top, area_bottom - textHeight);
+    top = qMax(area.y(), top);
+    return QRect(area.x(), top, area.width(), textHeight);
+}

@@ -341,8 +341,9 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     {
         const QRect empty_rect(0, 36, this->width(), this->height() - 36);
         drawAppWatermark(painter, empty_rect);
+        const QRect text_rect = watermarkTextRect(empty_rect, QFontMetrics(painter.font()).height());
         painter.setPen(kAxis);
-        painter.drawText(empty_rect, Qt::AlignCenter,
+        painter.drawText(text_rect, Qt::AlignCenter,
                          status_message.isEmpty() ? I18N("等待波形数据...") : status_message);
         return;
     }

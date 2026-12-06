@@ -524,8 +524,9 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
     if (!this->hasFrame_)
     {
         drawAppWatermark(painter, view);
+        const QRect text_rect = watermarkTextRect(view, QFontMetrics(painter.font()).height());
         painter.setPen(kAxis);
-        painter.drawText(view, Qt::AlignCenter, I18N("等待空间扫描数据..."));
+        painter.drawText(text_rect, Qt::AlignCenter, I18N("等待空间扫描数据..."));
         this->drawTitle(painter);
         return;
     }
@@ -893,8 +894,9 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
     if (!this->hasFrame_)
     {
         drawAppWatermark(painter, circle);
+        const QRect text_rect = watermarkTextRect(circle, QFontMetrics(painter.font()).height());
         painter.setPen(kAxis);
-        painter.drawText(circle, Qt::AlignCenter, I18N("等待空间扫描数据..."));
+        painter.drawText(text_rect, Qt::AlignCenter, I18N("等待空间扫描数据..."));
         this->drawOverlay(painter);
         return;
     }
