@@ -11,7 +11,6 @@
 #include <QPainterPath>
 #include <QTimer>
 #include "ui/i18n.h"
-#include "ui/widgets/watermark.h"
 
 namespace
 {
@@ -339,11 +338,9 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
 
     if (!has_data || result.magnitudes.isEmpty())
     {
-        const QRect empty_rect(0, 36, this->width(), this->height() - 36);
-        drawAppWatermark(painter, empty_rect);
-        const QRect text_rect = watermarkTextRect(empty_rect, QFontMetrics(painter.font()).height());
         painter.setPen(kAxis);
-        painter.drawText(text_rect, Qt::AlignCenter,
+        painter.drawText(QRect(0, 36, this->width(), this->height() - 36),
+                         Qt::AlignCenter,
                          status_message.isEmpty() ? I18N("等待波形数据...") : status_message);
         return;
     }
