@@ -34,24 +34,46 @@ QFrame#plotCard {
     border-radius: 10px;
 }
 
+QTabWidget#mainTabs {
+    background: transparent;
+    border: none;
+}
+
 QTabWidget#mainTabs::pane {
+    background: transparent;
+    border: none;
+}
+
+QFrame#bookmarkCard {
     background: #202932;
     border: 1px solid #34404c;
     border-radius: 10px;
-    top: -1px;
 }
 
-QTabWidget#mainTabs QTabBar {
-    background: #202932;
+QPushButton#bookmarkTab {
+    background: #1b232c;
+    color: #9fadbb;
     border: 1px solid #34404c;
     border-bottom: none;
     border-top-left-radius: 9px;
     border-top-right-radius: 9px;
+    padding: 0 14px;
+    font-size: 13px;
 }
 
-QTabWidget#mainTabs QTabBar::tab {
-    background: transparent;
-    border: none;
+QPushButton#bookmarkTab:checked {
+    background: #202932;
+    color: #d7e6f3;
+    font-weight: 600;
+}
+
+QPushButton#bookmarkTab:hover {
+    background: #25303b;
+    color: #d7e6f3;
+}
+
+QPushButton#bookmarkTab:checked:hover {
+    background: #202932;
 }
 
 QFrame#panelAccent {
@@ -488,24 +510,46 @@ QFrame#plotCard {
     border-radius: 10px;
 }
 
+QTabWidget#mainTabs {
+    background: transparent;
+    border: none;
+}
+
 QTabWidget#mainTabs::pane {
+    background: transparent;
+    border: none;
+}
+
+QFrame#bookmarkCard {
     background: #ffffff;
     border: 1px solid #d8e1ec;
     border-radius: 10px;
-    top: -1px;
 }
 
-QTabWidget#mainTabs QTabBar {
-    background: #ffffff;
+QPushButton#bookmarkTab {
+    background: #eef2f8;
+    color: #5a6a80;
     border: 1px solid #d8e1ec;
     border-bottom: none;
     border-top-left-radius: 9px;
     border-top-right-radius: 9px;
+    padding: 0 14px;
+    font-size: 13px;
 }
 
-QTabWidget#mainTabs QTabBar::tab {
-    background: transparent;
-    border: none;
+QPushButton#bookmarkTab:checked {
+    background: #ffffff;
+    color: #2f5f95;
+    font-weight: 600;
+}
+
+QPushButton#bookmarkTab:hover {
+    background: #e7edf4;
+    color: #2f5f95;
+}
+
+QPushButton#bookmarkTab:checked:hover {
+    background: #ffffff;
 }
 
 QFrame#panelAccent {

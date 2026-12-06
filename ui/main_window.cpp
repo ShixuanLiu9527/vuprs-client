@@ -58,6 +58,7 @@
 #include "record/vbf_csv.h"
 #include "record/vbf_reader.h"
 #include "ui/app_icon.h"
+#include "ui/widgets/bookmark_tab_widget.h"
 #include "ui/widgets/hemisphere_widget.h"
 #include "ui/widgets/inference_bar_widget.h"
 #include "ui/widgets/panel_card.h"
@@ -456,7 +457,7 @@ void vuprs::client::MainWindow::buildUi()
     scroll->setMaximumWidth(380);
 
     /* Right tabs */
-    this->tabs_ = new QTabWidget;
+    this->tabs_ = new BookmarkTabWidget;
 
     auto *wave_page = new QWidget;
     wave_page->setObjectName(QStringLiteral("tabPage"));
@@ -3242,6 +3243,8 @@ void vuprs::client::MainWindow::retranslateDynamicUi()
     this->spectrumWidget_->update();
     this->hemisphereWidget_->update();
     this->inferenceBarWidget_->update();
+    if (auto *bookmark_tabs = qobject_cast<BookmarkTabWidget *>(this->tabs_))
+        bookmark_tabs->relayoutTabs();
 }
 
 void vuprs::client::MainWindow::updateApplyFeedback()
