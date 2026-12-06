@@ -214,10 +214,13 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
     if (!geometry.isEmpty())
         this->restoreGeometry(geometry);
+    I18n::setLanguageChangedCallback([this]()
+                                     { this->retranslateDynamicUi(); });
 }
 
 vuprs::client::MainWindow::~MainWindow()
 {
+    I18n::setLanguageChangedCallback(nullptr);
     if (this->recorder_)
     {
         this->recorder_->stop();
@@ -1243,6 +1246,8 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
     {
         const QString protocol = params.value(QStringLiteral("protocol_version")).toString();
         const QString version = params.value(QStringLiteral("server_version")).toString();
+        this->serverVersion_ = version;
+        this->serverProtocol_ = protocol;
         this->identityConfirmed_ = true;
         this->setConnectedUi(true);
         this->updateConnectionStatus(I18N("已连接"));
@@ -3111,6 +3116,50 @@ void vuprs::client::MainWindow::updateThreeDView(bool enabled)
                            "右侧为推理 tensor 的 0-100% 横向柱状图."));
     }
     QSettings().setValue(QStringLiteral("scan/threeD"), enabled);
+}
+
+void vuprs::client::MainWindow::retranslateDynamicUi()
+{
+    if (!this->connected_)
+    {
+        this->updateConnectionStatus(I18N("未连接"));
+        this->serverInfoLabel_->setText(I18N("协议版本 1"));
+    }
+    else if (!this->identityConfirmed_)
+    {
+        this->updateConnectionStatus(I18N("已连接, 确认服务器身份..."));
+        this->serverInfoLabel_->setText(I18N("等待服务器身份确认..."));
+    }
+    else
+    {
+        this->updateConnectionStatus(I18N("已连接"));
+        this->serverInfoLabel_->setText(
+            I18N("服务器: %1  协议: %2")
+                .arg(this->serverVersion_.isEmpty() ? I18N("未知") : this->serverVersion_,
+                     this->serverProtocol_));
+    }
+    this->beamformerCombo_->setToolTip(
+        I18N("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF, No BF; "
+             "No BF 跳过波束求解并直通输出通道 0 的原始采样.")
+            .arg(this->beamformerCombo_->currentText(),
+                 this->beamformerCombo_->currentData().toString()));
+
+    this->updateConnectionButtons();
+    this->updateScanControlsUi();
+    this->updateRecordingUi();
+    this->updateScanRecordingUi();
+    this->updateThreeDView(this->threeDButton_->isChecked());
+    this->updateApplyFeedback();
+    this->updateSaveStatusUi();
+    this->updateStatusLabels();
+    this->updatePlaybackUi();
+    this->updateScanPlaybackUi();
+    if (this->serverReady())
+        this->applyServerLimits();
+    this->waveformWidget_->update();
+    this->spectrumWidget_->update();
+    this->hemisphereWidget_->update();
+    this->inferenceBarWidget_->update();
 }
 
 void vuprs::client::MainWindow::updateApplyFeedback()

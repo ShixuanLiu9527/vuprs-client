@@ -334,7 +334,6 @@
   "设置应用失败: ": "Failed to apply settings: ",
   "设置未应用, 请检查输入.": "Settings not applied; check the inputs.",
   "语言": "Language",
-  "语言修改后需要重新启动软件生效.": "Restart the application to apply the language change.",
   "请求失败: ": "Request failed: ",
   "请求服务端检查当前参数, 不重启波束形成器.": "Ask the server to check the current parameters without restarting the beamformer.",
   "读取": "Read",
@@ -386,5 +385,6 @@
   "默认窗口": "Default window",
   "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, 右侧为推理 tensor 的 0-100% 横向柱状图.": "Hover to inspect alt/az/power; double-click to set the pointing. Scan data is on the left, inference tensor 0-100% bars on the right.",
   "应用算法中...": "Applying algo...",
-  "应用指向中...": "Applying point..."
+  "应用指向中...": "Applying point...",
+  "点击应用后立即切换界面语言.": "The interface language switches immediately after Apply."
 }

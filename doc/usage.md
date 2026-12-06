@@ -396,7 +396,7 @@ Open the `Software settings` dialog via the top-bar `Settings` button or the `Ct
 
 | Tab | Group | Field | Default | Range | Takes effect |
 | :--- | :--- | :--- | ---: | ---: | :--- |
-| Client | Interface | Language | Chinese | Chinese or English | Next startup |
+| Client | Interface | Language | Chinese | Chinese or English | Immediately on `Apply` |
 | Client | Server | Board address | `192.168.50.10` | Valid host/IP | After `Apply`, used by `Connect board` |
 | Client | Server | Board port | 8080 | 1 to 65535 | After `Apply`, used by `Connect board` |
 | Client | Server | Connection timeout | 3000 ms | 500 to 30000 ms | Next connection |

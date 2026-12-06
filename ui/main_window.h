@@ -129,6 +129,7 @@ namespace vuprs
             void updateRecordingUi();
             void updateScanControlsUi();
             void updateThreeDView(bool enabled);
+            void retranslateDynamicUi();
             void updateApplyFeedback();
             void updateSaveStatusUi();
             void updateStatusLabels();
@@ -219,6 +220,8 @@ namespace vuprs
             bool connected_ = false;
             bool connecting_ = false;
             bool identityConfirmed_ = false;
+            QString serverVersion_;
+            QString serverProtocol_;
             int settingsPendingAlgorithmAcks_ = 0;
             int settingsPendingScanAcks_ = 0;
             bool settingsApplyActive_ = false;

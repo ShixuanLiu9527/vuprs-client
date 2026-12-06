@@ -107,7 +107,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     const int language_index = this->languageCombo_->findData(language);
     this->languageCombo_->setCurrentIndex(language_index >= 0 ? language_index : 0);
     interface_form->addRow(I18N("语言"), this->languageCombo_);
-    interface_form->addRow(MakeHint(I18N("语言修改后需要重新启动软件生效.")));
+    interface_form->addRow(MakeHint(I18N("点击应用后立即切换界面语言.")));
     client_layout->addWidget(interface_panel);
 
     auto *server_panel = new PanelCard(I18N("服务器"));
@@ -440,7 +440,11 @@ bool vuprs::client::SettingsDialog::applyChanges()
     this->config_.recordingDirectory = directory;
     this->config_.recordingBitDepth = this->recordingBitDepthCombo_->currentData().toInt();
     if (this->languageCombo_ != nullptr)
-        I18n::saveLanguage(this->languageCombo_->currentData().toString());
+    {
+        const QString language = this->languageCombo_->currentData().toString();
+        if (language != I18n::language())
+            I18n::setLanguage(language);
+    }
 
     this->algorithmValues_ = this->currentAlgorithmValues();
     return true;
