@@ -1,10 +1,20 @@
-# VUPRS Client
+<p align="center">
+  <img src="ui/icons/app_icon.svg" alt="VUPRS Client icon" width="120" height="120" />
+</p>
 
-**Vehicle Underbody Positioning and Recognition System - Client**
+<h1 align="center">VUPRS Client</h1>
 
-<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
+<p align="center"><strong>Vehicle Underbody Positioning and Recognition System — Client</strong></p>
 
-<b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
+<p align="center">
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" />
+  <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
+  <img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/github/v/release/ShixuanLiu9527/vuprs-client?style=flat-square&amp;label=release" alt="Latest release" />
+</p>
+
+<p align="center"><b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a></p>
 
 VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects to the board-side server over a single TCP link, renders beamforming waveforms and the spatial scan heat map in real time, and supports inference display, `.vbf`/`.vscn` recording and playback, and CSV export. Part of the [VUPRS](https://github.com/ShixuanLiu9527/vuprs) project.
 
@@ -22,8 +32,8 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 ## Software Interface
 
 <div align="center">
-  <img src="docs/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
-  <img src="docs/images/real_bf.png" alt="VUPRS client BF waveform playback" style="width:44%; height:auto;" />
+  <img src="docs/images/real_scan.png" alt="VUPRS client spatial scan heat map" width="44%" />
+  <img src="docs/images/real_bf.png" alt="VUPRS client BF waveform playback" width="44%" />
   <br/>
   <em>VUPRS client: spatial scan heat map (left) and BF waveform playback (right)</em>
 </div>
@@ -119,6 +129,10 @@ See [Usage](./docs/usage.md) for details.
 | `build.sh` | Build script |
 | `CMakeLists.txt` | Build definition |
 
+## License
+
+Released under the [MIT License](./LICENSE).
+
 ---
 
-_Shixuan Liu 2025_
+_Shixuan Liu 2025–2026_
