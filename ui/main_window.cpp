@@ -621,20 +621,24 @@ void vuprs::client::MainWindow::buildUi()
     this->waveformWidget_->setYMode(WaveformWidget::YMode::ZeroCenterAdaptive);
     wave_plot_layout->addWidget(this->waveformWidget_);
 
-    auto *spectrum_card = new QFrame;
-    spectrum_card->setObjectName(QStringLiteral("plotCard"));
+    auto *spectrum_card = new QWidget;
     auto *spectrum_layout = new QVBoxLayout(spectrum_card);
-    spectrum_layout->setContentsMargins(8, 8, 8, 8);
+    spectrum_layout->setContentsMargins(0, 0, 0, 0);
+    spectrum_layout->setSpacing(0);
 
-    auto *spectrum_controls = new QWidget;
-    auto *spectrum_controls_layout = new QVBoxLayout(spectrum_controls);
-    spectrum_controls_layout->setContentsMargins(0, 0, 0, 0);
-    spectrum_controls_layout->setSpacing(4);
+    this->spectrumTabs_ = new QTabWidget;
+    this->spectrumTabs_->setObjectName(QStringLiteral("spectrumTabs"));
 
-    auto *spectrum_window_row = new QHBoxLayout;
-    spectrum_window_row->setContentsMargins(0, 0, 0, 0);
-    spectrum_window_row->setSpacing(6);
-    spectrum_window_row->addWidget(new QLabel(I18N("窗函数")));
+    auto *spectrum_page = new QWidget;
+    spectrum_page->setObjectName(QStringLiteral("tabPage"));
+    auto *spectrum_page_layout = new QVBoxLayout(spectrum_page);
+    spectrum_page_layout->setContentsMargins(8, 8, 8, 8);
+    spectrum_page_layout->setSpacing(6);
+
+    auto *spectrum_control_row = new QHBoxLayout;
+    spectrum_control_row->setContentsMargins(0, 0, 0, 0);
+    spectrum_control_row->setSpacing(6);
+    spectrum_control_row->addWidget(new QLabel(I18N("窗函数")));
     this->spectrumWindowCombo_ = new QComboBox;
     this->spectrumWindowCombo_->addItem(I18N("矩形"), static_cast<int>(SpectrumWindow::Rectangular));
     this->spectrumWindowCombo_->addItem(I18N("汉宁"), static_cast<int>(SpectrumWindow::Hann));
@@ -643,8 +647,7 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumWindowCombo_->setCurrentIndex(1);
     this->spectrumWindowCombo_->setToolTip(I18N("频谱分析使用的窗函数."));
     this->spectrumWindowCombo_->setMinimumWidth(100);
-    spectrum_window_row->addWidget(this->spectrumWindowCombo_);
-    spectrum_window_row->addStretch(1);
+    spectrum_control_row->addWidget(this->spectrumWindowCombo_);
 
     this->spectrumPlaybackControls_ = new QWidget;
     auto *spectrum_playback_layout = new QHBoxLayout(this->spectrumPlaybackControls_);
@@ -654,48 +657,77 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumRemoveDcButton_->setCheckable(true);
     this->spectrumRemoveDcButton_->setToolTip(I18N("从频谱分析样本中去除直流分量."));
     spectrum_playback_layout->addWidget(this->spectrumRemoveDcButton_);
-
+    this->spectrumResampleButton_ = MakeButton(I18N("重采样"));
+    this->spectrumResampleButton_->setCheckable(true);
+    this->spectrumResampleButton_->setToolTip(I18N("开启后按指定频率重采样频谱分析数据."));
+    spectrum_playback_layout->addWidget(this->spectrumResampleButton_);
     spectrum_playback_layout->addWidget(new QLabel(I18N("重采样频率")));
     this->spectrumResampleSpin_ = new QDoubleSpinBox;
-    this->spectrumResampleSpin_->setRange(0.0, 1000000.0);
+    this->spectrumResampleSpin_->setRange(1.0, 1000000.0);
     this->spectrumResampleSpin_->setDecimals(0);
     this->spectrumResampleSpin_->setSuffix(QStringLiteral(" Hz"));
-    this->spectrumResampleSpin_->setSpecialValueText(I18N("原始"));
-    this->spectrumResampleSpin_->setValue(0.0);
+    this->spectrumResampleSpin_->setValue(50000.0);
     this->spectrumResampleSpin_->setMinimumWidth(100);
-    this->spectrumResampleSpin_->setToolTip(
-        I18N("频谱分析重采样频率, 0 表示使用原始采样率."));
+    this->spectrumResampleSpin_->setEnabled(false);
+    this->spectrumResampleSpin_->setToolTip(I18N("重采样后的分析采样率; 未开启时使用原始 fs."));
     spectrum_playback_layout->addWidget(this->spectrumResampleSpin_);
     this->spectrumResampleApplyButton_ = MakeButton(I18N("应用重采样"));
     this->spectrumResampleApplyButton_->setProperty("accent", true);
     SetButtonIcon(this->spectrumResampleApplyButton_, QStringLiteral("apply"), kIconOnAccent);
+    this->spectrumResampleApplyButton_->setEnabled(false);
     this->spectrumResampleApplyButton_->setToolTip(
         I18N("按当前重采样频率重新计算频谱; 不修改回放波形."));
     spectrum_playback_layout->addWidget(this->spectrumResampleApplyButton_);
-
-    this->spectrumStftButton_ = MakeButton(I18N("STFT"));
-    this->spectrumStftButton_->setCheckable(true);
-    this->spectrumStftButton_->setToolTip(I18N("显示短时傅里叶变换二维时频图."));
-    spectrum_playback_layout->addWidget(this->spectrumStftButton_);
-    this->spectrumStftIntervalLabel_ = new QLabel(I18N("间隔"));
-    spectrum_playback_layout->addWidget(this->spectrumStftIntervalLabel_);
-    this->spectrumStftIntervalSpin_ = new QSpinBox;
-    this->spectrumStftIntervalSpin_->setRange(1, 1000);
-    this->spectrumStftIntervalSpin_->setValue(20);
-    this->spectrumStftIntervalSpin_->setSuffix(QStringLiteral(" ms"));
-    this->spectrumStftIntervalSpin_->setMinimumWidth(80);
-    this->spectrumStftIntervalSpin_->setToolTip(I18N("STFT 相邻帧的时间间隔."));
-    this->spectrumStftIntervalSpin_->setEnabled(false);
-    this->spectrumStftIntervalLabel_->setEnabled(false);
-    spectrum_playback_layout->addWidget(this->spectrumStftIntervalSpin_);
-    spectrum_playback_layout->addStretch(1);
+    spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
+    spectrum_control_row->addStretch(1);
     this->spectrumPlaybackControls_->setVisible(false);
 
-    spectrum_controls_layout->addLayout(spectrum_window_row);
-    spectrum_controls_layout->addWidget(this->spectrumPlaybackControls_);
-    spectrum_layout->addWidget(spectrum_controls);
     this->spectrumWidget_ = new SpectrumWidget;
-    spectrum_layout->addWidget(this->spectrumWidget_, 1);
+    spectrum_page_layout->addLayout(spectrum_control_row);
+    spectrum_page_layout->addWidget(this->spectrumWidget_, 1);
+    this->spectrumTabs_->addTab(spectrum_page, I18N("频谱"));
+
+    auto *stft_page = new QWidget;
+    stft_page->setObjectName(QStringLiteral("tabPage"));
+    auto *stft_page_layout = new QVBoxLayout(stft_page);
+    stft_page_layout->setContentsMargins(8, 8, 8, 8);
+    stft_page_layout->setSpacing(6);
+
+    auto *stft_control_row = new QHBoxLayout;
+    stft_control_row->setContentsMargins(0, 0, 0, 0);
+    stft_control_row->setSpacing(6);
+    stft_control_row->addWidget(new QLabel(I18N("窗函数")));
+    this->stftWindowCombo_ = new QComboBox;
+    this->stftWindowCombo_->addItem(I18N("矩形"), static_cast<int>(SpectrumWindow::Rectangular));
+    this->stftWindowCombo_->addItem(I18N("汉宁"), static_cast<int>(SpectrumWindow::Hann));
+    this->stftWindowCombo_->addItem(I18N("汉明"), static_cast<int>(SpectrumWindow::Hamming));
+    this->stftWindowCombo_->addItem(I18N("布莱克曼"), static_cast<int>(SpectrumWindow::Blackman));
+    this->stftWindowCombo_->setCurrentIndex(1);
+    this->stftWindowCombo_->setToolTip(I18N("STFT 使用的窗函数."));
+    this->stftWindowCombo_->setMinimumWidth(100);
+    stft_control_row->addWidget(this->stftWindowCombo_);
+    this->stftRemoveDcButton_ = MakeButton(I18N("去均值"));
+    this->stftRemoveDcButton_->setCheckable(true);
+    this->stftRemoveDcButton_->setToolTip(I18N("从 STFT 每帧样本中去除直流分量."));
+    stft_control_row->addWidget(this->stftRemoveDcButton_);
+    this->stftIntervalLabel_ = new QLabel(I18N("间隔"));
+    stft_control_row->addWidget(this->stftIntervalLabel_);
+    this->stftIntervalSpin_ = new QSpinBox;
+    this->stftIntervalSpin_->setRange(1, 1000);
+    this->stftIntervalSpin_->setValue(20);
+    this->stftIntervalSpin_->setSuffix(QStringLiteral(" ms"));
+    this->stftIntervalSpin_->setMinimumWidth(80);
+    this->stftIntervalSpin_->setToolTip(I18N("STFT 相邻帧的时间间隔."));
+    stft_control_row->addWidget(this->stftIntervalSpin_);
+    stft_control_row->addStretch(1);
+    this->stftWidget_ = new SpectrumWidget;
+    this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
+    stft_page_layout->addLayout(stft_control_row);
+    stft_page_layout->addWidget(this->stftWidget_, 1);
+    this->spectrumTabs_->addTab(stft_page, QStringLiteral("STFT"));
+    this->spectrumTabs_->setTabToolTip(1,
+        I18N("STFT 使用当前波形窗口数据, 不受重采样影响."));
+    spectrum_layout->addWidget(this->spectrumTabs_);
     spectrum_card->setVisible(false);
     this->spectrumCard_ = spectrum_card;
 
@@ -971,26 +1003,43 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->spectrumWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
             { this->applySpectrumSettings(); });
-    connect(this->spectrumRemoveDcButton_, &QPushButton::toggled,
-            this, [this](bool)
-            { this->applySpectrumSettings(); });
+    connect(this->spectrumRemoveDcButton_, &QPushButton::toggled, this, [this](bool enabled)
+            {
+                SetButtonAccent(this->spectrumRemoveDcButton_, enabled);
+                this->applySpectrumSettings();
+            });
+    connect(this->spectrumResampleButton_, &QPushButton::toggled, this, [this](bool enabled)
+            {
+                SetButtonAccent(this->spectrumResampleButton_, enabled);
+                this->spectrumResampleSpin_->setEnabled(enabled);
+                this->spectrumResampleApplyButton_->setEnabled(enabled);
+                if (!enabled)
+                {
+                    this->spectrumResampleRateHz_ = 0.0;
+                    if (this->playbackSampleRateHz_ > 0.0)
+                        this->spectrumResampleSpin_->setValue(this->playbackSampleRateHz_);
+                }
+                this->applySpectrumSettings();
+            });
     connect(this->spectrumResampleApplyButton_, &QPushButton::clicked, this, [this]()
             {
-                this->spectrumResampleRateHz_ = this->spectrumResampleSpin_->value();
+                if (this->spectrumResampleButton_->isChecked())
+                    this->spectrumResampleRateHz_ = this->spectrumResampleSpin_->value();
                 this->applySpectrumSettings();
             });
-    connect(this->spectrumStftButton_, &QPushButton::toggled, this, [this](bool enabled)
-            {
-                this->spectrumStftIntervalSpin_->setEnabled(enabled);
-                this->spectrumStftIntervalLabel_->setEnabled(enabled);
-                this->applySpectrumSettings();
-            });
-    connect(this->spectrumStftIntervalSpin_, QOverload<int>::of(&QSpinBox::valueChanged),
+    connect(this->stftWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
+            { this->applyStftSettings(); });
+    connect(this->stftRemoveDcButton_, &QPushButton::toggled, this, [this](bool enabled)
             {
-                if (this->spectrumStftButton_->isChecked())
-                    this->applySpectrumSettings();
+                SetButtonAccent(this->stftRemoveDcButton_, enabled);
+                this->applyStftSettings();
             });
+    connect(this->stftIntervalSpin_, QOverload<int>::of(&QSpinBox::valueChanged),
+            this, [this](int)
+            { this->applyStftSettings(); });
+    connect(this->spectrumTabs_, &QTabWidget::currentChanged, this, [this](int)
+            { this->updateSpectrum(); });
     connect(this->yMinSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
             this, &MainWindow::onYRangeChanged);
     connect(this->yMaxSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
@@ -1965,12 +2014,20 @@ void vuprs::client::MainWindow::enterPlayback()
     this->playbackBar_->setVisible(true);
     {
         const QSignalBlocker dc_blocker(this->spectrumRemoveDcButton_);
-        const QSignalBlocker stft_blocker(this->spectrumStftButton_);
-        const QSignalBlocker resample_blocker(this->spectrumResampleSpin_);
+        const QSignalBlocker resample_blocker(this->spectrumResampleButton_);
+        const QSignalBlocker spin_blocker(this->spectrumResampleSpin_);
+        const QSignalBlocker stft_dc_blocker(this->stftRemoveDcButton_);
         this->spectrumRemoveDcButton_->setChecked(false);
-        this->spectrumStftButton_->setChecked(false);
-        this->spectrumResampleSpin_->setValue(0.0);
+        this->spectrumResampleButton_->setChecked(false);
+        this->spectrumResampleSpin_->setValue(
+            this->playbackSampleRateHz_ > 0.0 ? this->playbackSampleRateHz_ : 50000.0);
+        this->spectrumResampleSpin_->setEnabled(false);
+        this->spectrumResampleApplyButton_->setEnabled(false);
         this->spectrumResampleRateHz_ = 0.0;
+        this->stftRemoveDcButton_->setChecked(false);
+        SetButtonAccent(this->spectrumRemoveDcButton_, false);
+        SetButtonAccent(this->spectrumResampleButton_, false);
+        SetButtonAccent(this->stftRemoveDcButton_, false);
     }
     this->updateSpectrumControls();
     this->waveformWidget_->setBuffer(&this->playbackBuffer_);
@@ -2030,12 +2087,18 @@ void vuprs::client::MainWindow::exitPlayback()
     this->playbackSpectrumMaxHz_ = 0.0;
     {
         const QSignalBlocker dc_blocker(this->spectrumRemoveDcButton_);
-        const QSignalBlocker stft_blocker(this->spectrumStftButton_);
-        const QSignalBlocker resample_blocker(this->spectrumResampleSpin_);
+        const QSignalBlocker resample_blocker(this->spectrumResampleButton_);
+        const QSignalBlocker spin_blocker(this->spectrumResampleSpin_);
+        const QSignalBlocker stft_dc_blocker(this->stftRemoveDcButton_);
         this->spectrumRemoveDcButton_->setChecked(false);
-        this->spectrumStftButton_->setChecked(false);
-        this->spectrumResampleSpin_->setValue(0.0);
+        this->spectrumResampleButton_->setChecked(false);
+        this->spectrumResampleSpin_->setEnabled(false);
+        this->spectrumResampleApplyButton_->setEnabled(false);
         this->spectrumResampleRateHz_ = 0.0;
+        this->stftRemoveDcButton_->setChecked(false);
+        SetButtonAccent(this->spectrumRemoveDcButton_, false);
+        SetButtonAccent(this->spectrumResampleButton_, false);
+        SetButtonAccent(this->stftRemoveDcButton_, false);
     }
     this->updateSpectrumControls();
     this->waveformWidget_->setSelectionEnabled(false);
@@ -3119,22 +3182,28 @@ void vuprs::client::MainWindow::onSpectrumToggled(bool enabled)
     else
     {
         this->spectrumWidget_->clear();
+        if (this->stftWidget_ != nullptr)
+            this->stftWidget_->clear();
     }
 }
 
 void vuprs::client::MainWindow::updateSpectrum()
 {
     if (this->spectrumCard_ == nullptr || this->spectrumWidget_ == nullptr ||
-        !this->spectrumCard_->isVisible())
+        this->stftWidget_ == nullptr || !this->spectrumCard_->isVisible())
         return;
-    this->spectrumWidget_->setFrequencyLimit(
-        this->playbackActive_ ? this->playbackSpectrumMaxHz_ : 0.0);
+
+    const bool stft_mode = this->spectrumTabs_ != nullptr &&
+                           this->spectrumTabs_->currentIndex() == 1;
+    SpectrumWidget *widget = stft_mode ? this->stftWidget_ : this->spectrumWidget_;
+    widget->setFrequencyLimit(this->playbackActive_ ? this->playbackSpectrumMaxHz_ : 0.0);
+
     const WaveformBuffer *buffer = this->playbackActive_ ? &this->playbackBuffer_
                                                          : &this->waveformBuffer_;
     const double rate = buffer->sampleRateHz();
     if (rate <= 0.0 || buffer->count() <= 0)
     {
-        this->spectrumWidget_->clear();
+        widget->clear();
         return;
     }
 
@@ -3143,7 +3212,7 @@ void vuprs::client::MainWindow::updateSpectrum()
     const qint64 view_span = std::max<qint64>(1, this->waveformWidget_->viewSpanSamples());
     if (view_span < 256)
     {
-        this->spectrumWidget_->setStatusMessage(I18N("数据过少"));
+        widget->setStatusMessage(I18N("数据过少"));
         return;
     }
     qint64 view_end = std::min<qint64>(
@@ -3155,12 +3224,21 @@ void vuprs::client::MainWindow::updateSpectrum()
     const qint64 valid_points = std::max<qint64>(0, view_end - window_start);
     if (valid_points < 16)
         return;
-    const qint64 fs_half_points = std::max<qint64>(
-        2, static_cast<qint64>(std::llround(rate / 2.0)));
-    const qint64 fft_span = std::min<qint64>(
-        SpectrumWidget::kMaxInputSamples, std::min<qint64>(valid_points, fs_half_points));
-    const qint64 start = std::max<qint64>(window_start, view_end - fft_span);
-    const qint64 end = view_end;
+
+    qint64 start = window_start;
+    qint64 end = view_end;
+    if (!stft_mode)
+    {
+        const qint64 fs_half_points = std::max<qint64>(
+            2, static_cast<qint64>(std::llround(rate / 2.0)));
+        const qint64 fft_span = std::min<qint64>(
+            SpectrumWidget::kMaxInputSamples, std::min<qint64>(valid_points, fs_half_points));
+        start = std::max<qint64>(window_start, view_end - fft_span);
+    }
+    else if (valid_points > SpectrumWidget::kMaxInputSamples)
+    {
+        start = std::max<qint64>(window_start, view_end - SpectrumWidget::kMaxInputSamples);
+    }
     if (end <= start)
         return;
 
@@ -3168,7 +3246,7 @@ void vuprs::client::MainWindow::updateSpectrum()
     buffer->copyRange(start, end, &samples);
     if (samples.size() < 16)
         return;
-    this->spectrumWidget_->setInput(samples, rate);
+    widget->setInput(samples, rate);
 }
 
 void vuprs::client::MainWindow::applySpectrumSettings()
@@ -3182,31 +3260,38 @@ void vuprs::client::MainWindow::applySpectrumSettings()
             static_cast<SpectrumWindow>(this->spectrumWindowCombo_->currentData().toInt()));
     }
     const bool playback = this->playbackActive_;
-    this->spectrumWidget_->setRemoveDc(
-        playback && this->spectrumRemoveDcButton_ != nullptr &&
-        this->spectrumRemoveDcButton_->isChecked());
-    this->spectrumWidget_->setResampleRate(playback ? this->spectrumResampleRateHz_ : 0.0);
-    const bool stft = playback && this->spectrumStftButton_ != nullptr &&
-                      this->spectrumStftButton_->isChecked();
-    this->spectrumWidget_->setDisplayMode(
-        stft ? SpectrumDisplayMode::Stft : SpectrumDisplayMode::Spectrum);
-    if (this->spectrumStftIntervalSpin_ != nullptr)
-        this->spectrumWidget_->setStftIntervalSeconds(
-            this->spectrumStftIntervalSpin_->value() / 1000.0);
+    const bool remove_dc = playback && this->spectrumRemoveDcButton_ != nullptr &&
+                           this->spectrumRemoveDcButton_->isChecked();
+    const bool resample = playback && this->spectrumResampleButton_ != nullptr &&
+                          this->spectrumResampleButton_->isChecked();
+    this->spectrumWidget_->setRemoveDc(remove_dc);
+    this->spectrumWidget_->setResampleRate(resample ? this->spectrumResampleRateHz_ : 0.0);
+    this->spectrumWidget_->setDisplayMode(SpectrumDisplayMode::Spectrum);
+    this->updateSpectrum();
+}
+
+void vuprs::client::MainWindow::applyStftSettings()
+{
+    if (this->stftWidget_ == nullptr)
+        return;
+    if (this->stftWindowCombo_ != nullptr)
+    {
+        this->stftWidget_->setWindow(
+            static_cast<SpectrumWindow>(this->stftWindowCombo_->currentData().toInt()));
+    }
+    this->stftWidget_->setRemoveDc(
+        this->stftRemoveDcButton_ != nullptr && this->stftRemoveDcButton_->isChecked());
+    this->stftWidget_->setResampleRate(0.0);
+    this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
+    if (this->stftIntervalSpin_ != nullptr)
+        this->stftWidget_->setStftIntervalSeconds(this->stftIntervalSpin_->value() / 1000.0);
     this->updateSpectrum();
 }
 
 void vuprs::client::MainWindow::updateSpectrumControls()
 {
-    if (this->spectrumPlaybackControls_ == nullptr)
-        return;
-    this->spectrumPlaybackControls_->setVisible(this->playbackActive_);
-    const bool stft = this->playbackActive_ && this->spectrumStftButton_ != nullptr &&
-                      this->spectrumStftButton_->isChecked();
-    if (this->spectrumStftIntervalSpin_ != nullptr)
-        this->spectrumStftIntervalSpin_->setEnabled(stft);
-    if (this->spectrumStftIntervalLabel_ != nullptr)
-        this->spectrumStftIntervalLabel_->setEnabled(stft);
+    if (this->spectrumPlaybackControls_ != nullptr)
+        this->spectrumPlaybackControls_->setVisible(this->playbackActive_);
 }
 
 void vuprs::client::MainWindow::setConnectingUi(bool connecting)
@@ -3418,8 +3503,6 @@ void vuprs::client::MainWindow::retranslateDynamicUi()
     this->spectrumWidget_->update();
     this->hemisphereWidget_->update();
     this->inferenceBarWidget_->update();
-    if (this->spectrumResampleSpin_ != nullptr)
-        this->spectrumResampleSpin_->setSpecialValueText(I18N("原始"));
 }
 
 void vuprs::client::MainWindow::updateApplyFeedback()

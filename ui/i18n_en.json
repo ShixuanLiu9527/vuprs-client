@@ -414,5 +414,10 @@
   "频谱分析重采样频率, 0 表示使用原始采样率.": "Resample rate for spectrum analysis; 0 uses the original rate.",
   "按当前重采样频率重新计算频谱; 不修改回放波形.": "Recompute the spectrum at the selected resample rate; the playback waveform is unchanged.",
   "显示短时傅里叶变换二维时频图.": "Show the STFT time-frequency heatmap.",
-  "STFT 相邻帧的时间间隔.": "Time interval between adjacent STFT frames."
+  "STFT 相邻帧的时间间隔.": "Time interval between adjacent STFT frames.",
+  "重采样": "Resample",
+  "开启后按指定频率重采样频谱分析数据.": "Resample the spectrum analysis data at the selected rate.",
+  "重采样后的分析采样率; 未开启时使用原始 fs.": "Analysis sample rate after resampling; uses the original fs when disabled.",
+  "从 STFT 每帧样本中去除直流分量.": "Remove the DC component from each STFT frame.",
+  "STFT 使用当前波形窗口数据, 不受重采样影响.": "STFT uses the current waveform window and is not affected by resampling."
 }

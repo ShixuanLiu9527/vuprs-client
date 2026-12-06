@@ -109,6 +109,7 @@ namespace vuprs
             void updateWaveformApplyFeedback();
             void updateSpectrum();
             void applySpectrumSettings();
+            void applyStftSettings();
             void updateSpectrumControls();
 
         private:
@@ -317,11 +318,15 @@ namespace vuprs
             QComboBox *spectrumWindowCombo_ = nullptr;
             QWidget *spectrumPlaybackControls_ = nullptr;
             QPushButton *spectrumRemoveDcButton_ = nullptr;
+            QPushButton *spectrumResampleButton_ = nullptr;
             QDoubleSpinBox *spectrumResampleSpin_ = nullptr;
             QPushButton *spectrumResampleApplyButton_ = nullptr;
-            QPushButton *spectrumStftButton_ = nullptr;
-            QLabel *spectrumStftIntervalLabel_ = nullptr;
-            QSpinBox *spectrumStftIntervalSpin_ = nullptr;
+            QTabWidget *spectrumTabs_ = nullptr;
+            SpectrumWidget *stftWidget_ = nullptr;
+            QComboBox *stftWindowCombo_ = nullptr;
+            QPushButton *stftRemoveDcButton_ = nullptr;
+            QLabel *stftIntervalLabel_ = nullptr;
+            QSpinBox *stftIntervalSpin_ = nullptr;
             double spectrumResampleRateHz_ = 0.0;
             double playbackSpectrumMaxHz_ = 0.0;
             double appliedWindowSeconds_ = 0.0;
