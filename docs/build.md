@@ -234,6 +234,8 @@ Release preconditions:
 
 For example, version `1.0.0` requires tag `v1.0.0` and file `docs/releases/v1.0.0.md`.
 
+CI pins Qt **6.8.3**, the latest 6.8 LTS patch available in Qt's online repository. Qt 6.8.5 is not currently published there, so the release runner cannot install it. The project only uses Qt modules and APIs available in 6.8.3; the CI build is the final compatibility check.
+
 ### Developer flow
 
 ```bash
@@ -271,7 +273,7 @@ Check tag == v<CMake project version>
 Check docs/releases/v1.0.0.md exists
         |
         v
-Install Qt 6.11 MinGW 64-bit and MinGW tools
+Install Qt 6.8.3 MinGW 64-bit and MinGW tools
         |
         v
 Run ./build.sh (build + tests)

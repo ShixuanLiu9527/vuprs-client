@@ -228,6 +228,8 @@ on:
 
 例如版本 `1.0.0` 需要标签 `v1.0.0` 和文件 `docs/releases/v1.0.0.md`.
 
+CI 固定使用 Qt **6.8.3**, 这是 Qt 在线仓库当前可下载的 6.8 LTS 最新补丁版本. Qt 6.8.5 尚未发布到该仓库, 因此 GitHub runner 无法安装. 项目使用的 Qt 模块和 API 均应在 6.8.3 中可用, 最终以 CI 编译结果为准.
+
 ### 开发者操作流程
 
 ```bash
@@ -259,7 +261,7 @@ GitHub 启动 windows-latest 虚拟机
         ↓
 校验 docs/releases/v1.0.0.md 存在
         ↓
-安装 Qt 6.11 MinGW 64 位和 MinGW 工具链
+安装 Qt 6.8.3 MinGW 64 位和 MinGW 工具链
         ↓
 运行 ./build.sh (构建 + 测试)
         ↓
