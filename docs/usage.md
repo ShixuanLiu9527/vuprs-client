@@ -244,7 +244,7 @@ The default for both live display and `.vbf` playback is `Zero-center adaptive`.
 
 ### 7.3 Spectrum
 
-The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the displayed window, using at least 256 samples, ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. If the displayed window is shorter than 256 samples, the spectrum switches off automatically. Hover or drag over the panel to read the frequency and amplitude of a vertical cursor.
+The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the displayed window, using at least 256 samples, ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. If the displayed window is shorter than 256 samples, the spectrum panel stays visible and shows `Not enough data`. Hover or drag over the panel to read the frequency and amplitude of a vertical cursor.
 
 The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 

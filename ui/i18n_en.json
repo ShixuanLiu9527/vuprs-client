@@ -390,5 +390,6 @@
   "深色": "Dark",
   "浅色": "Light",
   "语言和主题修改后立即生效.": "Language and theme changes apply immediately.",
-  "界面主题: dark 或 light": "Interface theme: dark or light"
+  "界面主题: dark 或 light": "Interface theme: dark or light",
+  "数据过少": "Not enough data"
 }

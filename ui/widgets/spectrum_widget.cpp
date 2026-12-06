@@ -76,10 +76,27 @@ void vuprs::client::SpectrumWidget::setInput(const QVector<float> &samples, doub
             return;
         this->pendingSamples_ = samples;
         this->pendingRate_ = sampleRateHz;
+        this->statusMessage_.clear();
         this->pending_ = true;
         ++this->pendingGeneration_;
     }
     this->condition_.notify_one();
+}
+
+void vuprs::client::SpectrumWidget::setStatusMessage(const QString &message)
+{
+    {
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        this->pending_ = false;
+        this->pendingSamples_.clear();
+        this->result_ = Result();
+        this->hasData_ = false;
+        this->statusMessage_ = message;
+        this->cursorVisible_ = false;
+        this->cursorDragging_ = false;
+        ++this->resultGeneration_;
+    }
+    this->update();
 }
 
 void vuprs::client::SpectrumWidget::clear()
@@ -90,6 +107,7 @@ void vuprs::client::SpectrumWidget::clear()
         this->pendingSamples_.clear();
         this->result_ = Result();
         this->hasData_ = false;
+        this->statusMessage_.clear();
         this->cursorVisible_ = false;
         this->cursorDragging_ = false;
         ++this->resultGeneration_;
@@ -306,10 +324,12 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
 
     Result result;
     bool has_data = false;
+    QString status_message;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         result = this->result_;
         has_data = this->hasData_;
+        status_message = this->statusMessage_;
     }
 
     painter.setPen(kText);
@@ -320,7 +340,8 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     {
         painter.setPen(kAxis);
         painter.drawText(QRect(0, 36, this->width(), this->height() - 36),
-                         Qt::AlignCenter, I18N("等待波形数据..."));
+                         Qt::AlignCenter,
+                         status_message.isEmpty() ? I18N("等待波形数据...") : status_message);
         return;
     }
 

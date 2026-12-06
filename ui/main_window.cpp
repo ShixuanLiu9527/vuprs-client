@@ -630,7 +630,7 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumCard_ = spectrum_card;
 
     this->wavePlotSplitter_ = new QSplitter(Qt::Vertical);
-    this->wavePlotSplitter_->setHandleWidth(8);
+    this->wavePlotSplitter_->setHandleWidth(4);
     this->wavePlotSplitter_->addWidget(wave_plot_card);
     this->wavePlotSplitter_->addWidget(spectrum_card);
     this->wavePlotSplitter_->setStretchFactor(0, 3);
@@ -729,7 +729,7 @@ void vuprs::client::MainWindow::buildUi()
     inference_card_layout->addWidget(inference_panel);
 
     auto *content_splitter = new QSplitter(Qt::Horizontal);
-    content_splitter->setHandleWidth(8);
+    content_splitter->setHandleWidth(4);
     content_splitter->addWidget(hemisphere_card);
     content_splitter->addWidget(inference_card);
     content_splitter->setStretchFactor(0, 3);
@@ -786,7 +786,7 @@ void vuprs::client::MainWindow::buildUi()
     this->tabs_->addTab(status_page, I18N("系统状态"));
 
     auto *splitter = new QSplitter(Qt::Horizontal);
-    splitter->setHandleWidth(8);
+    splitter->setHandleWidth(4);
     splitter->addWidget(scroll);
     splitter->addWidget(this->tabs_);
     splitter->setStretchFactor(0, 0);
@@ -2966,7 +2966,7 @@ void vuprs::client::MainWindow::updateSpectrum()
     const qint64 view_span = std::max<qint64>(1, this->waveformWidget_->viewSpanSamples());
     if (view_span < 256)
     {
-        this->spectrumToggleButton_->setChecked(false);
+        this->spectrumWidget_->setStatusMessage(I18N("数据过少"));
         return;
     }
     qint64 view_end = std::min<qint64>(
