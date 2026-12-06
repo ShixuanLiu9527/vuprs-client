@@ -6,6 +6,7 @@
 #include <vector>
 #include <fftw3.h>
 #include <QFontMetrics>
+#include <QImage>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -242,6 +243,44 @@ void vuprs::client::SpectrumWidget::setFrequencyLimit(double maxFrequencyHz)
     this->settings_.frequencyLimitHz = std::isfinite(maxFrequencyHz) && maxFrequencyHz > 0.0
                                            ? maxFrequencyHz
                                            : 0.0;
+}
+
+bool vuprs::client::SpectrumWidget::hasData() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->hasData_;
+}
+
+bool vuprs::client::SpectrumWidget::spectrumExportData(ExportData *data) const
+{
+    if (data == nullptr)
+        return false;
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (!this->hasData_ || this->result_.stft || this->result_.magnitudes.isEmpty())
+        return false;
+    data->frequencies = this->result_.frequencies;
+    data->magnitudes = this->result_.magnitudes;
+    data->sampleRateHz = this->result_.sampleRateHz;
+    data->sourceSamples = this->result_.sourceSamples;
+    data->fftSize = this->result_.fftSize;
+    return true;
+}
+
+QImage vuprs::client::SpectrumWidget::renderImage(const QSize &logicalSize, qreal scale)
+{
+    scale = std::max(1.0, scale);
+    const QSize logical = logicalSize.isValid() && logicalSize.width() > 0 &&
+                                  logicalSize.height() > 0
+                              ? logicalSize
+                              : this->size();
+    QImage image(logical * scale, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(1.0);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.scale(scale, scale);
+    this->paintScene(painter, logical, false);
+    return image;
 }
 
 void vuprs::client::SpectrumWidget::workerLoop()
@@ -526,8 +565,13 @@ QSize vuprs::client::SpectrumWidget::minimumSizeHint() const
 
 QRect vuprs::client::SpectrumWidget::plotRect() const
 {
-    return QRect(72, 34, std::max(80, this->width() - 92),
-                 std::max(40, this->height() - 64));
+    return this->plotRectForSize(this->size());
+}
+
+QRect vuprs::client::SpectrumWidget::plotRectForSize(const QSize &size) const
+{
+    return QRect(72, 34, std::max(80, size.width() - 92),
+                 std::max(40, size.height() - 64));
 }
 
 void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
@@ -597,9 +641,15 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
+    this->paintScene(painter, this->size(), true);
+}
+
+void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &size,
+                                               bool drawCursor)
+{
     painter.setRenderHint(QPainter::Antialiasing, true);
     QPainterPath background;
-    background.addRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    background.addRoundedRect(QRectF(QPoint(0, 0), size).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
     painter.fillPath(background, kBackground);
 
     Result result;
@@ -615,7 +665,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     }
 
     painter.setPen(kText);
-    painter.drawText(QRect(16, 8, this->width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
+    painter.drawText(QRect(16, 8, size.width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
                      mode == SpectrumDisplayMode::Stft ? I18N("时频图") : I18N("频谱"));
 
     if (!has_data ||
@@ -624,7 +674,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
              : result.magnitudes.isEmpty()))
     {
         painter.setPen(kAxis);
-        painter.drawText(QRect(0, 36, this->width(), this->height() - 36),
+        painter.drawText(QRect(0, 36, size.width(), size.height() - 36),
                          Qt::AlignCenter,
                          status_message.isEmpty() ? I18N("等待波形数据...") : status_message);
         return;
@@ -632,7 +682,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
 
     if (mode == SpectrumDisplayMode::Stft && result.stft)
     {
-        const QRect plot = this->plotRect();
+        const QRect plot = this->plotRectForSize(size);
         QRect heat = plot;
         const bool show_bar = plot.width() > 180;
         if (show_bar)
@@ -669,9 +719,12 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         {
             const int y = heat.top() + heat.height() * i / 4;
             painter.setPen(kAxis);
+            QString frequency_text = FormatFrequency(max_frequency * (4 - i) / 4.0);
+            if (i == 0)
+                frequency_text += QStringLiteral(" Hz");
             painter.drawText(QRect(2, y - 9, heat.left() - 8, 18),
                              Qt::AlignRight | Qt::AlignVCenter,
-                             FormatFrequency(max_frequency * (4 - i) / 4.0));
+                             frequency_text);
             const int x = heat.left() + heat.width() * i / 4;
             painter.drawText(QRect(x - 36, heat.bottom() + 4, 72, 16),
                              Qt::AlignHCenter | Qt::AlignTop,
@@ -702,7 +755,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         return;
     }
 
-    const QRect plot = this->plotRect();
+    const QRect plot = this->plotRectForSize(size);
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.fillRect(plot, kPlotBackground);
 
@@ -777,7 +830,8 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     painter.setPen(QPen(kCurve, 1.4));
     painter.drawPath(curve);
 
-    if (this->cursorVisible_ && this->cursorX_ >= plot.left() && this->cursorX_ <= plot.right())
+    if (drawCursor && this->cursorVisible_ && this->cursorX_ >= plot.left() &&
+        this->cursorX_ <= plot.right())
     {
         const double frequency = static_cast<double>(this->cursorX_ - plot.left()) /
                                  std::max(1, plot.width()) * max_frequency;

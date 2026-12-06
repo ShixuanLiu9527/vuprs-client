@@ -88,6 +88,8 @@ namespace vuprs
             void onRecordClicked();
             void onOpenPlayback();
             void onExportPlaybackCsv();
+            void onExportSpectrumCsv();
+            void onExportStftPng();
             void onOpenSettings();
             void onPlaybackToggle();
             void onPlaybackClose();

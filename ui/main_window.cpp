@@ -23,6 +23,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonValue>
 #include <QKeySequence>
@@ -41,11 +42,13 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStringConverter>
 #include <QStringList>
 #include <QStyle>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTextDocument>
+#include <QTextStream>
 #include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -120,6 +123,22 @@ namespace
             this->setTabBar(new EqualWidthTabBar(this));
         }
     };
+
+    QString SpectrumWindowName(vuprs::client::SpectrumWindow window)
+    {
+        switch (window)
+        {
+        case vuprs::client::SpectrumWindow::Rectangular:
+            return QStringLiteral("Rectangular");
+        case vuprs::client::SpectrumWindow::Hamming:
+            return QStringLiteral("Hamming");
+        case vuprs::client::SpectrumWindow::Blackman:
+            return QStringLiteral("Blackman");
+        case vuprs::client::SpectrumWindow::Hann:
+        default:
+            return QStringLiteral("Hann");
+        }
+    }
 
     QFormLayout *MakeFormLayout()
     {
@@ -679,6 +698,7 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumWindowCombo_->setCurrentIndex(1);
     this->spectrumWindowCombo_->setToolTip(I18N("频谱分析使用的窗函数."));
     this->spectrumWindowCombo_->setMinimumWidth(100);
+    this->spectrumWindowCombo_->setFocusPolicy(Qt::NoFocus);
     spectrum_control_row->addWidget(this->spectrumWindowCombo_);
 
     this->spectrumPlaybackControls_ = new QWidget;
@@ -711,6 +731,10 @@ void vuprs::client::MainWindow::buildUi()
         I18N("按当前重采样频率重新计算频谱; 不修改回放波形."));
     spectrum_playback_layout->addWidget(this->spectrumResampleApplyButton_);
     spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
+    auto *spectrum_export_button = MakeButton(I18N("导出 CSV..."));
+    spectrum_export_button->setToolTip(
+        I18N("将当前频谱导出为 CSV; 使用重采样时导出重采样后的结果."));
+    spectrum_control_row->addWidget(spectrum_export_button);
     spectrum_control_row->addStretch(1);
     this->spectrumPlaybackControls_->setVisible(false);
 
@@ -737,6 +761,7 @@ void vuprs::client::MainWindow::buildUi()
     this->stftWindowCombo_->setCurrentIndex(1);
     this->stftWindowCombo_->setToolTip(I18N("STFT 使用的窗函数."));
     this->stftWindowCombo_->setMinimumWidth(100);
+    this->stftWindowCombo_->setFocusPolicy(Qt::NoFocus);
     stft_control_row->addWidget(this->stftWindowCombo_);
     this->stftRemoveDcButton_ = MakeButton(I18N("去均值"));
     this->stftRemoveDcButton_->setCheckable(true);
@@ -757,6 +782,10 @@ void vuprs::client::MainWindow::buildUi()
     this->stftApplyButton_->setToolTip(
         I18N("应用 STFT 窗函数、去均值与间隔设置并重新计算."));
     stft_control_row->addWidget(this->stftApplyButton_);
+    auto *stft_export_button = MakeButton(I18N("导出 PNG..."));
+    stft_export_button->setToolTip(
+        I18N("将当前时频图导出为 PNG; 图片包含时间轴、频率轴及单位."));
+    stft_control_row->addWidget(stft_export_button);
     stft_control_row->addStretch(1);
     this->stftWidget_ = new SpectrumWidget;
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
@@ -1085,6 +1114,10 @@ void vuprs::client::MainWindow::buildUi()
             });
     connect(this->stftApplyButton_, &QPushButton::clicked, this, [this]()
             { this->applyStftSettings(); });
+    connect(spectrum_export_button, &QPushButton::clicked,
+            this, &MainWindow::onExportSpectrumCsv);
+    connect(stft_export_button, &QPushButton::clicked,
+            this, &MainWindow::onExportStftPng);
     connect(this->spectrumTabs_, &QTabWidget::currentChanged, this, [this](int)
             { this->updateSpectrum(); });
     connect(this->yMinSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
@@ -2532,6 +2565,105 @@ void vuprs::client::MainWindow::onExportPlaybackCsv()
     this->statusBar()->showMessage(
         I18N("CSV 导出完成: %1(%2 行)").arg(QFileInfo(csv_path).fileName()).arg(result.rows),
         5000);
+}
+
+void vuprs::client::MainWindow::onExportSpectrumCsv()
+{
+    SpectrumWidget::ExportData data;
+    if (this->spectrumWidget_ == nullptr || !this->spectrumWidget_->spectrumExportData(&data))
+    {
+        this->statusBar()->showMessage(I18N("当前没有可导出的频谱数据"), 3000);
+        return;
+    }
+
+    QString suggested = QStringLiteral("spectrum.csv");
+    if (this->playbackActive_ && !this->playbackPath_.isEmpty())
+    {
+        const QFileInfo info(this->playbackPath_);
+        suggested = info.absolutePath() + QLatin1Char('/') +
+                    info.completeBaseName() + QStringLiteral("_spectrum.csv");
+    }
+    const QString path = QFileDialog::getSaveFileName(
+        this, I18N("导出频谱 CSV"), suggested,
+        I18N("CSV 文件 (*.csv);;所有文件 (*)"));
+    if (path.isEmpty())
+        return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        QMessageBox::warning(this, I18N("导出频谱 CSV"),
+                             I18N("无法写入 CSV 文件: %1").arg(file.errorString()));
+        return;
+    }
+    QTextStream out(&file);
+    out.setEncoding(QStringConverter::Utf8);
+    out << "# Sample rate: " << QString::number(data.sampleRateHz, 'f', 3) << " Hz\n";
+    out << "# Samples: " << data.sourceSamples << "\n";
+    out << "# FFT size: " << data.fftSize << "\n";
+    out << "# Bins: " << data.frequencies.size() << "\n";
+    if (this->spectrumWindowCombo_ != nullptr)
+    {
+        out << "# Window: "
+            << SpectrumWindowName(static_cast<SpectrumWindow>(
+                   this->spectrumWindowCombo_->currentData().toInt()))
+            << "\n";
+    }
+    out << "# Remove DC: "
+        << (this->spectrumRemoveDcButton_ != nullptr &&
+                    this->spectrumRemoveDcButton_->isChecked()
+                ? "yes"
+                : "no")
+        << "\n";
+    out << "# Resample rate: "
+        << (this->spectrumResampleRateHz_ > 0.0
+                ? QString::number(this->spectrumResampleRateHz_, 'f', 3) + QStringLiteral(" Hz")
+                : QStringLiteral("none"))
+        << "\n";
+    out << "Frequency (Hz),Amplitude\n";
+    const int count = std::min(data.frequencies.size(), data.magnitudes.size());
+    for (int i = 0; i < count; ++i)
+    {
+        out << QString::number(data.frequencies[i], 'g', 12) << ','
+            << QString::number(data.magnitudes[i], 'e', 8) << '\n';
+    }
+    file.close();
+    this->statusBar()->showMessage(
+        I18N("已导出频谱 CSV: %1").arg(QFileInfo(path).fileName()), 4000);
+    this->logMessage(LOG("已导出频谱 CSV: ") + path);
+}
+
+void vuprs::client::MainWindow::onExportStftPng()
+{
+    if (this->stftWidget_ == nullptr || !this->stftWidget_->hasData())
+    {
+        this->statusBar()->showMessage(I18N("当前没有可导出的时频图"), 3000);
+        return;
+    }
+
+    QString suggested = QStringLiteral("stft.png");
+    if (this->playbackActive_ && !this->playbackPath_.isEmpty())
+    {
+        const QFileInfo info(this->playbackPath_);
+        suggested = info.absolutePath() + QLatin1Char('/') +
+                    info.completeBaseName() + QStringLiteral("_stft.png");
+    }
+    const QString path = QFileDialog::getSaveFileName(
+        this, I18N("导出 STFT 图片"), suggested,
+        I18N("PNG 图片 (*.png);;所有文件 (*)"));
+    if (path.isEmpty())
+        return;
+
+    const QImage image = this->stftWidget_->renderImage(QSize(960, 540), 2.0);
+    if (image.isNull() || !image.save(path, "PNG"))
+    {
+        QMessageBox::warning(this, I18N("导出 STFT 图片"),
+                             I18N("无法写入 PNG 文件"));
+        return;
+    }
+    this->statusBar()->showMessage(
+        I18N("已导出 STFT 图片: %1").arg(QFileInfo(path).fileName()), 4000);
+    this->logMessage(LOG("已导出 STFT 图片: ") + path);
 }
 
 void vuprs::client::MainWindow::onOpenSettings()

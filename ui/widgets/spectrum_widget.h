@@ -8,6 +8,8 @@
 #include <QVector>
 #include <QWidget>
 
+class QImage;
+class QPainter;
 class QTimer;
 
 namespace vuprs
@@ -57,6 +59,19 @@ namespace vuprs
             void setStftIntervalSeconds(double seconds);
             void setFrequencyLimit(double maxFrequencyHz);
 
+            struct ExportData
+            {
+                QVector<double> frequencies;
+                QVector<double> magnitudes;
+                double sampleRateHz = 0.0;
+                int sourceSamples = 0;
+                int fftSize = 0;
+            };
+
+            bool hasData() const;
+            bool spectrumExportData(ExportData *data) const;
+            QImage renderImage(const QSize &logicalSize, qreal scale);
+
             QSize sizeHint() const override;
             QSize minimumSizeHint() const override;
 
@@ -105,9 +120,11 @@ namespace vuprs
                                const Settings &settings);
             void destroyPlan();
             QRect plotRect() const;
+            QRect plotRectForSize(const QSize &size) const;
+            void paintScene(QPainter &painter, const QSize &size, bool drawCursor);
 
             std::thread worker_;
-            std::mutex mutex_;
+            mutable std::mutex mutex_;
             std::condition_variable condition_;
             bool stop_ = false;
             bool pending_ = false;
