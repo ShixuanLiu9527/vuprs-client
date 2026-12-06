@@ -262,7 +262,7 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *left = new QWidget;
     auto *left_layout = new QVBoxLayout(left);
-    left_layout->setContentsMargins(2, 2, 2, 2);
+    left_layout->setContentsMargins(2, 2, 0, 2);
     left_layout->setSpacing(8);
 
     /* Connection */
@@ -460,7 +460,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *wave_page = new QWidget;
     wave_page->setObjectName(QStringLiteral("tabPage"));
     auto *wave_layout = new QVBoxLayout(wave_page);
-    wave_layout->setContentsMargins(10, 10, 10, 10);
+    wave_layout->setContentsMargins(4, 10, 10, 10);
     wave_layout->setSpacing(8);
     auto *wave_controls_card = new QFrame;
     wave_controls_card->setObjectName(QStringLiteral("surfaceCard"));
@@ -630,7 +630,7 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumCard_ = spectrum_card;
 
     this->wavePlotSplitter_ = new QSplitter(Qt::Vertical);
-    this->wavePlotSplitter_->setHandleWidth(4);
+    this->wavePlotSplitter_->setHandleWidth(2);
     this->wavePlotSplitter_->addWidget(wave_plot_card);
     this->wavePlotSplitter_->addWidget(spectrum_card);
     this->wavePlotSplitter_->setStretchFactor(0, 3);
@@ -641,7 +641,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *heat_page = new QWidget;
     heat_page->setObjectName(QStringLiteral("tabPage"));
     auto *heat_layout = new QVBoxLayout(heat_page);
-    heat_layout->setContentsMargins(10, 10, 10, 10);
+    heat_layout->setContentsMargins(4, 10, 10, 10);
     heat_layout->setSpacing(8);
     auto *heat_controls_card = new QFrame;
     heat_controls_card->setObjectName(QStringLiteral("surfaceCard"));
@@ -729,7 +729,7 @@ void vuprs::client::MainWindow::buildUi()
     inference_card_layout->addWidget(inference_panel);
 
     auto *content_splitter = new QSplitter(Qt::Horizontal);
-    content_splitter->setHandleWidth(4);
+    content_splitter->setHandleWidth(2);
     content_splitter->addWidget(hemisphere_card);
     content_splitter->addWidget(inference_card);
     content_splitter->setStretchFactor(0, 3);
@@ -743,7 +743,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *status_page = new QWidget;
     status_page->setObjectName(QStringLiteral("tabPage"));
     auto *status_page_layout = new QVBoxLayout(status_page);
-    status_page_layout->setContentsMargins(10, 10, 10, 10);
+    status_page_layout->setContentsMargins(4, 10, 10, 10);
     status_page_layout->setSpacing(8);
 
     auto *status_panel = new PanelCard(I18N("运行状态"));
@@ -786,7 +786,7 @@ void vuprs::client::MainWindow::buildUi()
     this->tabs_->addTab(status_page, I18N("系统状态"));
 
     auto *splitter = new QSplitter(Qt::Horizontal);
-    splitter->setHandleWidth(4);
+    splitter->setHandleWidth(2);
     splitter->addWidget(scroll);
     splitter->addWidget(this->tabs_);
     splitter->setStretchFactor(0, 0);
