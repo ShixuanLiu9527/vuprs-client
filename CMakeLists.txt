@@ -53,6 +53,7 @@ add_executable(vuprs_client
     ui/widgets/inference_bar_widget.cpp
     ui/widgets/panel_card.cpp
     ui/widgets/toggle_switch.cpp
+    ui/widgets/watermark.cpp
     ui/theme.cpp
     ui/icons.qrc
 )

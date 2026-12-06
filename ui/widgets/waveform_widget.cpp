@@ -9,6 +9,7 @@
 #include <QPolygon>
 #include <QWheelEvent>
 #include "ui/i18n.h"
+#include "ui/widgets/watermark.h"
 
 namespace
 {
@@ -461,8 +462,10 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
 void vuprs::client::WaveformWidget::drawNoData(QPainter &painter)
 {
+    const QRect plot = this->plotRect();
+    drawAppWatermark(painter, plot);
     painter.setPen(kAxis);
-    painter.drawText(this->plotRect(), Qt::AlignCenter, I18N("等待波束形成数据..."));
+    painter.drawText(plot, Qt::AlignCenter, I18N("等待波束形成数据..."));
 }
 
 void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)

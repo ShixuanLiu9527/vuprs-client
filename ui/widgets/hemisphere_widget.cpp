@@ -10,6 +10,7 @@
 #include <QResizeEvent>
 #include <QWheelEvent>
 #include "ui/i18n.h"
+#include "ui/widgets/watermark.h"
 
 namespace
 {
@@ -522,6 +523,7 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
                      std::max(160, this->height() - 88));
     if (!this->hasFrame_)
     {
+        drawAppWatermark(painter, view);
         painter.setPen(kAxis);
         painter.drawText(view, Qt::AlignCenter, I18N("等待空间扫描数据..."));
         this->drawTitle(painter);
@@ -890,6 +892,7 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
 
     if (!this->hasFrame_)
     {
+        drawAppWatermark(painter, circle);
         painter.setPen(kAxis);
         painter.drawText(circle, Qt::AlignCenter, I18N("等待空间扫描数据..."));
         this->drawOverlay(painter);
