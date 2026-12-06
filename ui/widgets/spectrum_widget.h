@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <vector>
 #include <QVector>
 #include <QWidget>
 
@@ -13,6 +14,20 @@ namespace vuprs
 {
     namespace client
     {
+        enum class SpectrumWindow
+        {
+            Rectangular,
+            Hann,
+            Hamming,
+            Blackman
+        };
+
+        enum class SpectrumDisplayMode
+        {
+            Spectrum,
+            Stft
+        };
+
         /**
          * @brief Frequency spectrum of the currently displayed waveform window.
          *
@@ -35,6 +50,13 @@ namespace vuprs
             void setStatusMessage(const QString &message);
             void clear();
 
+            void setWindow(SpectrumWindow window);
+            void setRemoveDc(bool enabled);
+            void setResampleRate(double targetRateHz);
+            void setDisplayMode(SpectrumDisplayMode mode);
+            void setStftIntervalSeconds(double seconds);
+            void setFrequencyLimit(double maxFrequencyHz);
+
             QSize sizeHint() const override;
             QSize minimumSizeHint() const override;
 
@@ -46,17 +68,41 @@ namespace vuprs
             void leaveEvent(QEvent *event) override;
 
         private:
+            struct Settings
+            {
+                SpectrumWindow window = SpectrumWindow::Hann;
+                bool removeDc = false;
+                double resampleRateHz = 0.0;
+                SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
+                double stftIntervalSeconds = 0.02;
+                double frequencyLimitHz = 0.0;
+            };
+
             struct Result
             {
                 QVector<double> frequencies;
                 QVector<double> magnitudes;
                 double sampleRateHz = 0.0;
+                double displayMaxHz = 0.0;
                 int sourceSamples = 0;
                 int fftSize = 0;
+                bool stft = false;
+                QVector<double> stftTimes;
+                QVector<double> stftFrequencies;
+                QVector<float> stftMagnitudes;
+                int stftFrames = 0;
+                int stftBins = 0;
+                double stftMaxMagnitude = 0.0;
+                double stftDurationSeconds = 0.0;
             };
 
             void workerLoop();
-            Result compute(const QVector<float> &samples, double sampleRateHz);
+            Result compute(const QVector<float> &samples, double sampleRateHz,
+                           const Settings &settings);
+            Result computeSpectrum(const std::vector<double> &samples, double sampleRateHz,
+                                   const Settings &settings);
+            Result computeStft(const std::vector<double> &samples, double sampleRateHz,
+                               const Settings &settings);
             void destroyPlan();
             QRect plotRect() const;
 
@@ -67,6 +113,7 @@ namespace vuprs
             bool pending_ = false;
             QVector<float> pendingSamples_;
             double pendingRate_ = 0.0;
+            Settings settings_;
             quint64 pendingGeneration_ = 0;
             quint64 resultGeneration_ = 0;
             Result result_;
