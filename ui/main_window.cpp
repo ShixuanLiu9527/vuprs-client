@@ -730,11 +730,11 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumResampleApplyButton_->setToolTip(
         I18N("按当前重采样频率重新计算频谱; 不修改回放波形."));
     spectrum_playback_layout->addWidget(this->spectrumResampleApplyButton_);
-    spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
     auto *spectrum_export_button = MakeButton(I18N("导出 CSV..."));
     spectrum_export_button->setToolTip(
         I18N("将当前频谱导出为 CSV; 使用重采样时导出重采样后的结果."));
-    spectrum_control_row->addWidget(spectrum_export_button);
+    spectrum_playback_layout->addWidget(spectrum_export_button);
+    spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
     spectrum_control_row->addStretch(1);
     this->spectrumPlaybackControls_->setVisible(false);
 
