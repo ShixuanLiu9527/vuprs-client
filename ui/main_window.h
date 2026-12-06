@@ -110,6 +110,7 @@ namespace vuprs
             void updateSpectrum();
             void applySpectrumSettings();
             void applyStftSettings();
+            void updateStftApplyState();
             void updateSpectrumControls();
 
         private:
@@ -328,6 +329,7 @@ namespace vuprs
             QLabel *stftIntervalLabel_ = nullptr;
             QSpinBox *stftIntervalSpin_ = nullptr;
             QPushButton *stftApplyButton_ = nullptr;
+            bool stftSettingsDirty_ = false;
             double spectrumResampleRateHz_ = 0.0;
             double playbackSpectrumMaxHz_ = 0.0;
             double appliedWindowSeconds_ = 0.0;

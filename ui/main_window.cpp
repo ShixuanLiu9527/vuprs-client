@@ -94,7 +94,11 @@ namespace
     class EqualWidthTabBar : public QTabBar
     {
     public:
-        using QTabBar::QTabBar;
+        explicit EqualWidthTabBar(QWidget *parent = nullptr)
+            : QTabBar(parent)
+        {
+            this->setDrawBase(false);
+        }
 
         QSize tabSizeHint(int index) const override
         {
@@ -1061,8 +1065,24 @@ void vuprs::client::MainWindow::buildUi()
                     this->spectrumResampleRateHz_ = this->spectrumResampleSpin_->value();
                 this->applySpectrumSettings();
             });
+    connect(this->stftWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int)
+            {
+                this->stftSettingsDirty_ = true;
+                this->updateStftApplyState();
+            });
     connect(this->stftRemoveDcButton_, &QPushButton::toggled, this, [this](bool enabled)
-            { SetButtonAccent(this->stftRemoveDcButton_, enabled); });
+            {
+                SetButtonAccent(this->stftRemoveDcButton_, enabled);
+                this->stftSettingsDirty_ = true;
+                this->updateStftApplyState();
+            });
+    connect(this->stftIntervalSpin_, QOverload<int>::of(&QSpinBox::valueChanged),
+            this, [this](int)
+            {
+                this->stftSettingsDirty_ = true;
+                this->updateStftApplyState();
+            });
     connect(this->stftApplyButton_, &QPushButton::clicked, this, [this]()
             { this->applyStftSettings(); });
     connect(this->spectrumTabs_, &QTabWidget::currentChanged, this, [this](int)
@@ -3314,7 +3334,19 @@ void vuprs::client::MainWindow::applyStftSettings()
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
     if (this->stftIntervalSpin_ != nullptr)
         this->stftWidget_->setStftIntervalSeconds(this->stftIntervalSpin_->value() / 1000.0);
+    this->stftSettingsDirty_ = false;
+    this->updateStftApplyState();
     this->updateSpectrum();
+}
+
+void vuprs::client::MainWindow::updateStftApplyState()
+{
+    if (this->stftApplyButton_ == nullptr)
+        return;
+    if (this->stftSettingsDirty_)
+        this->stftApplyButton_->setIcon(QIcon());
+    else
+        SetButtonIcon(this->stftApplyButton_, QStringLiteral("apply"), kIconOnAccent);
 }
 
 void vuprs::client::MainWindow::updateSpectrumControls()
