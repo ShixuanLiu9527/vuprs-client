@@ -76,6 +76,48 @@ QTabWidget#mainTabs QTabBar::tab:selected:hover {
     background: #2b3b4c;
 }
 
+QTabWidget#spectrumTabs {
+    background: transparent;
+    border: none;
+}
+
+QTabWidget#spectrumTabs::pane {
+    background: #202932;
+    border: 1px solid #34404c;
+    border-radius: 10px;
+    top: -1px;
+}
+
+QTabWidget#spectrumTabs QTabBar {
+    background: transparent;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab {
+    background: #1b232c;
+    color: #9fadbb;
+    border: 1px solid #34404c;
+    border-radius: 6px;
+    padding: 4px 14px;
+    margin-right: 6px;
+    margin-bottom: 6px;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:selected {
+    background: #2b3b4c;
+    color: #d7e6f3;
+    border-color: #4e6d8a;
+    font-weight: 600;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:hover {
+    background: #25303b;
+    color: #d7e6f3;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:selected:hover {
+    background: #2b3b4c;
+}
+
 QFrame#panelAccent {
     background: #5b7fa2;
     border: none;
@@ -549,6 +591,48 @@ QTabWidget#mainTabs QTabBar::tab:hover {
 }
 
 QTabWidget#mainTabs QTabBar::tab:selected:hover {
+    background: #ffffff;
+}
+
+QTabWidget#spectrumTabs {
+    background: transparent;
+    border: none;
+}
+
+QTabWidget#spectrumTabs::pane {
+    background: #ffffff;
+    border: 1px solid #d8e1ec;
+    border-radius: 10px;
+    top: -1px;
+}
+
+QTabWidget#spectrumTabs QTabBar {
+    background: transparent;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab {
+    background: #eef2f8;
+    color: #5a6a80;
+    border: 1px solid #d8e1ec;
+    border-radius: 6px;
+    padding: 4px 14px;
+    margin-right: 6px;
+    margin-bottom: 6px;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:selected {
+    background: #ffffff;
+    color: #2f5f95;
+    border-color: #3f6fa8;
+    font-weight: 600;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:hover {
+    background: #e7edf4;
+    color: #2f5f95;
+}
+
+QTabWidget#spectrumTabs QTabBar::tab:selected:hover {
     background: #ffffff;
 }
 

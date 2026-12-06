@@ -88,6 +88,8 @@ namespace vuprs
             void onRecordClicked();
             void onOpenPlayback();
             void onExportPlaybackCsv();
+            void onExportSpectrumCsv();
+            void onExportStftPng();
             void onOpenSettings();
             void onPlaybackToggle();
             void onPlaybackClose();
@@ -108,6 +110,11 @@ namespace vuprs
             void onSpectrumToggled(bool enabled);
             void updateWaveformApplyFeedback();
             void updateSpectrum();
+            void applySpectrumSettings();
+            void applyStftSettings();
+            void updateSpectrumResampleApplyState();
+            void updateStftApplyState();
+            void updateSpectrumControls();
 
         private:
             void buildUi();
@@ -312,6 +319,22 @@ namespace vuprs
             QPushButton *windowApplyButton_ = nullptr;
             QPushButton *yApplyButton_ = nullptr;
             QPushButton *spectrumToggleButton_ = nullptr;
+            QComboBox *spectrumWindowCombo_ = nullptr;
+            QWidget *spectrumPlaybackControls_ = nullptr;
+            QPushButton *spectrumRemoveDcButton_ = nullptr;
+            QPushButton *spectrumResampleButton_ = nullptr;
+            QDoubleSpinBox *spectrumResampleSpin_ = nullptr;
+            QPushButton *spectrumResampleApplyButton_ = nullptr;
+            QTabWidget *spectrumTabs_ = nullptr;
+            SpectrumWidget *stftWidget_ = nullptr;
+            QComboBox *stftWindowCombo_ = nullptr;
+            QPushButton *stftRemoveDcButton_ = nullptr;
+            QLabel *stftIntervalLabel_ = nullptr;
+            QSpinBox *stftIntervalSpin_ = nullptr;
+            QPushButton *stftApplyButton_ = nullptr;
+            bool stftSettingsDirty_ = false;
+            double spectrumResampleRateHz_ = 0.0;
+            double playbackSpectrumMaxHz_ = 0.0;
             double appliedWindowSeconds_ = 0.0;
             bool windowApplyValid_ = false;
             int appliedYMode_ = 3;
