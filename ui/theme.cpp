@@ -34,21 +34,24 @@ QFrame#plotCard {
     border-radius: 10px;
 }
 
-QFrame#mainTabsCard {
+QTabWidget#mainTabs::pane {
     background: #202932;
     border: 1px solid #34404c;
     border-radius: 10px;
+    top: -1px;
 }
 
-QFrame#mainTabsCard QTabWidget::pane {
+QTabWidget#mainTabs QTabBar {
+    background: #202932;
+    border: 1px solid #34404c;
+    border-bottom: none;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+}
+
+QTabWidget#mainTabs QTabBar::tab {
     background: transparent;
     border: none;
-    border-radius: 0;
-    top: 0;
-}
-
-QFrame#mainTabsCard QTabBar {
-    background: transparent;
 }
 
 QFrame#panelAccent {
@@ -485,21 +488,24 @@ QFrame#plotCard {
     border-radius: 10px;
 }
 
-QFrame#mainTabsCard {
+QTabWidget#mainTabs::pane {
     background: #ffffff;
     border: 1px solid #d8e1ec;
     border-radius: 10px;
+    top: -1px;
 }
 
-QFrame#mainTabsCard QTabWidget::pane {
+QTabWidget#mainTabs QTabBar {
+    background: #ffffff;
+    border: 1px solid #d8e1ec;
+    border-bottom: none;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+}
+
+QTabWidget#mainTabs QTabBar::tab {
     background: transparent;
     border: none;
-    border-radius: 0;
-    top: 0;
-}
-
-QFrame#mainTabsCard QTabBar {
-    background: transparent;
 }
 
 QFrame#panelAccent {

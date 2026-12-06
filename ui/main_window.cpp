@@ -811,16 +811,12 @@ void vuprs::client::MainWindow::buildUi()
     left_column->setMinimumWidth(300);
     left_column->setMaximumWidth(380);
 
-    auto *tabs_card = new QFrame;
-    tabs_card->setObjectName(QStringLiteral("mainTabsCard"));
-    auto *tabs_card_layout = new QVBoxLayout(tabs_card);
-    tabs_card_layout->setContentsMargins(8, 8, 8, 8);
-    tabs_card_layout->addWidget(this->tabs_);
+    this->tabs_->setObjectName(QStringLiteral("mainTabs"));
 
     auto *splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(2);
     splitter->addWidget(left_column);
-    splitter->addWidget(tabs_card);
+    splitter->addWidget(this->tabs_);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({340, 880});
