@@ -212,30 +212,108 @@ If `build-portable` or `dist` contains stale output, delete those directories fi
 
 ## Automated GitHub Release
 
-The workflow `.github/workflows/windows-release.yml` builds and publishes a GitHub Release when a version tag is pushed.
+The workflow is defined in `.github/workflows/windows-release.yml`. It runs on a GitHub-hosted `windows-latest` runner, not on the developer's computer.
 
-Requirements for a release tag:
+### Trigger
+
+The only trigger is a pushed Git tag whose name starts with `v`:
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+```
+
+A normal branch push, a pull request, or a commit to `main` does **not** start a release.
+
+Release preconditions:
 
 - The tag must be `v<version>` and match the version in `CMakeLists.txt`.
 - The release notes file must exist at `docs/releases/<tag>.md`.
 
-The workflow:
+For example, version `1.0.0` requires tag `v1.0.0` and file `docs/releases/v1.0.0.md`.
 
-1. Installs Qt 6.11 MinGW 64-bit and the matching MinGW toolchain.
-2. Runs `./build.sh` (build and tests).
-3. Installs Inno Setup and runs `scripts/build_installer.ps1 -SkipBuild`.
-4. Creates `dist/SHA256SUMS.txt`.
-5. Uploads the installer, portable zip and checksums as workflow artifacts.
-6. Creates or updates the GitHub Release for the tag with those files and the matching release notes.
-
-Example:
+### Developer flow
 
 ```bash
-git tag v1.0.0
+# 1. Merge the release PR and update main
+git checkout main
+git pull --rebase
+
+# 2. Create an annotated tag for the release commit
+git tag -a v1.0.0 -m "VUPRS Client 1.0.0"
+
+# 3. Push only this tag to trigger GitHub Actions
 git push origin v1.0.0
 ```
 
-The workflow does not sign binaries. Add a certificate and `signtool` step to the workflow if code signing is required.
+A plain `git push` does not push tags. The tag push is the release trigger.
+
+### GitHub Actions flow
+
+```text
+git push origin v1.0.0
+        |
+        v
+GitHub receives the tag event
+        |
+        v
+GitHub starts a windows-latest runner
+        |
+        v
+Checkout the tagged commit
+        |
+        v
+Check tag == v<CMake project version>
+        |
+        v
+Check docs/releases/v1.0.0.md exists
+        |
+        v
+Install Qt 6.11 MinGW 64-bit and MinGW tools
+        |
+        v
+Run ./build.sh (build + tests)
+        |
+        v
+Install Inno Setup
+        |
+        v
+Run scripts/build_installer.ps1 -SkipBuild
+        |
+        v
+Create dist/SHA256SUMS.txt
+        |
+        v
+Upload installer, portable zip and checksums
+        |
+        v
+Create/update the GitHub Release for v1.0.0
+```
+
+The workflow has `contents: write` permission and uses the temporary `GITHUB_TOKEN` to create the Release and upload assets. It does not need a personal access token.
+
+Release assets:
+
+- `VUPRS-Client-<version>-x64-setup.exe`
+- `VUPRS-Client-portable.zip`
+- `SHA256SUMS.txt`
+- Release notes from `docs/releases/<tag>.md`
+
+The same files are also uploaded as a GitHub Actions workflow artifact.
+
+### Monitor and retry
+
+- Open the repository's **Actions** tab to watch the run and inspect logs.
+- Open the **Releases** page to see the published release and assets.
+- If a transient failure occurs, use **Re-run jobs** in the Actions run. The tag does not need to be recreated.
+- Do not move a tag after it has been published. If the source changes, create a new version and a new tag.
+- The current workflow has no `workflow_dispatch` trigger; releases are started only by pushing a `v*` tag.
+
+### Code signing
+
+The workflow currently does not sign the executable or installer. Add a certificate-backed `signtool` step if code signing is required.
 
 ## Troubleshooting
 
