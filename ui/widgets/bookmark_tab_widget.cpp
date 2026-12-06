@@ -14,8 +14,8 @@
 
 namespace
 {
-    constexpr int kTabHeight = 34;
-    constexpr int kTabOverlap = 12;
+    constexpr int kTabHeight = 40;
+    constexpr int kTabOverlap = 8;
     constexpr int kTabGap = 4;
 }
 
