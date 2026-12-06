@@ -744,13 +744,7 @@ void vuprs::client::MainWindow::buildUi()
     heat_layout->addWidget(this->scanHintLabel_);
     this->tabs_->addTab(heat_page, I18N("空间扫描"));
 
-    auto *status_page = new QWidget;
-    status_page->setObjectName(QStringLiteral("tabPage"));
-    auto *status_page_layout = new QVBoxLayout(status_page);
-    status_page_layout->setContentsMargins(4, 10, 10, 10);
-    status_page_layout->setSpacing(8);
-
-    auto *status_panel = new PanelCard(I18N("运行状态"));
+    auto *status_panel = new PanelCard(I18N("系统状态"));
     auto *status_grid = new QGridLayout;
     status_grid->setContentsMargins(0, 0, 0, 0);
     status_grid->setHorizontalSpacing(18);
@@ -772,7 +766,6 @@ void vuprs::client::MainWindow::buildUi()
     status_grid->addWidget(this->dataStatusLabel_, 2, 0, 1, 2);
     status_grid->addWidget(this->saveStatusLabel_, 3, 0, 1, 2);
     status_panel->contentLayout()->addLayout(status_grid);
-    status_page_layout->addWidget(status_panel);
 
     this->logView_ = new QPlainTextEdit;
     this->logView_->setObjectName(QStringLiteral("logView"));
@@ -783,15 +776,33 @@ void vuprs::client::MainWindow::buildUi()
     log_font.setPointSize(9);
     this->logView_->setFont(log_font);
     this->logView_->document()->setDocumentMargin(0);
+    this->logView_->setMinimumHeight(140);
+    this->logView_->setMaximumHeight(240);
+    this->logView_->setVisible(false);
 
-    auto *log_panel = new PanelCard(I18N("日志"));
-    log_panel->contentLayout()->addWidget(this->logView_, 1);
-    status_page_layout->addWidget(log_panel, 1);
-    this->tabs_->addTab(status_page, I18N("系统状态"));
+    this->logToggleButton_ = MakeButton(I18N("日志"));
+    this->logToggleButton_->setCheckable(true);
+    this->logToggleButton_->setToolTip(I18N("展开/收起日志"));
+    SetButtonIcon(this->logToggleButton_, QStringLiteral("chevron_down"), kIconIdle);
+    auto *log_toggle_row = new QHBoxLayout;
+    log_toggle_row->setContentsMargins(0, 0, 0, 0);
+    log_toggle_row->addWidget(this->logToggleButton_);
+    log_toggle_row->addStretch(1);
+    status_panel->contentLayout()->addLayout(log_toggle_row);
+    status_panel->contentLayout()->addWidget(this->logView_);
+
+    auto *left_column = new QWidget;
+    auto *left_column_layout = new QVBoxLayout(left_column);
+    left_column_layout->setContentsMargins(0, 0, 0, 0);
+    left_column_layout->setSpacing(8);
+    left_column_layout->addWidget(scroll, 1);
+    left_column_layout->addWidget(status_panel);
+    left_column->setMinimumWidth(300);
+    left_column->setMaximumWidth(380);
 
     auto *splitter = new QSplitter(Qt::Horizontal);
     splitter->setHandleWidth(2);
-    splitter->addWidget(scroll);
+    splitter->addWidget(left_column);
     splitter->addWidget(this->tabs_);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
@@ -824,6 +835,13 @@ void vuprs::client::MainWindow::buildUi()
                 SetButtonAccent(this->inferenceToggleButton_, enabled);
                 if (this->inferenceCard_ != nullptr)
                     this->inferenceCard_->setVisible(enabled);
+            });
+    connect(this->logToggleButton_, &QPushButton::toggled, this, [this](bool expanded)
+            {
+                this->logView_->setVisible(expanded);
+                SetButtonIcon(this->logToggleButton_,
+                              expanded ? QStringLiteral("chevron_up") : QStringLiteral("chevron_down"),
+                              kIconIdle);
             });
     connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
             { this->pauseScanPlayback(); });

@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption scan_playback_option(QStringLiteral("scan-playback"), I18N("启动后打开 .vscn 扫描回放"), QStringLiteral("file"));
     const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), I18N("截图到文件后退出"), QStringLiteral("file"));
     const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), I18N("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
-    const QCommandLineOption tab_option(QStringLiteral("tab"), I18N("截图时标签页: 0=输出波形 1=空间扫描 2=系统状态"), QStringLiteral("index"), QStringLiteral("0"));
+    const QCommandLineOption tab_option(QStringLiteral("tab"), I18N("截图时标签页: 0=输出波形 1=空间扫描"), QStringLiteral("index"), QStringLiteral("0"));
     const QCommandLineOption language_option(QStringLiteral("lang"), I18N("界面语言: zh 或 en"), QStringLiteral("lang"));
     const QCommandLineOption theme_option(QStringLiteral("theme"), I18N("界面主题: dark 或 light"), QStringLiteral("theme"));
     parser.addOption(host_option);
