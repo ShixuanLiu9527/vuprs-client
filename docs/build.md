@@ -210,6 +210,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1 
 
 If `build-portable` or `dist` contains stale output, delete those directories first or use `-SkipBuild`/`-SkipPortable` carefully.
 
+## Automated GitHub Release
+
+The workflow `.github/workflows/windows-release.yml` builds and publishes a GitHub Release when a version tag is pushed.
+
+Requirements for a release tag:
+
+- The tag must be `v<version>` and match the version in `CMakeLists.txt`.
+- The release notes file must exist at `docs/releases/<tag>.md`.
+
+The workflow:
+
+1. Installs Qt 6.11 MinGW 64-bit and the matching MinGW toolchain.
+2. Runs `./build.sh` (build and tests).
+3. Installs Inno Setup and runs `scripts/build_installer.ps1 -SkipBuild`.
+4. Creates `dist/SHA256SUMS.txt`.
+5. Uploads the installer, portable zip and checksums as workflow artifacts.
+6. Creates or updates the GitHub Release for the tag with those files and the matching release notes.
+
+Example:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow does not sign binaries. Add a certificate and `signtool` step to the workflow if code signing is required.
+
 ## Troubleshooting
 
 - **Qt not found**: set `QT_ROOT` to the Qt `mingw_64` directory.

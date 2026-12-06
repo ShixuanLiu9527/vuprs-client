@@ -81,6 +81,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
 
 The installer is written to `dist/VUPRS-Client-<version>-x64-setup.exe`. It creates a Start menu shortcut, offers an optional desktop shortcut, and can register `.vbf` and `.vscn` file associations. Uninstalling removes the application and associations while leaving user configuration and recordings in place. Use `-SkipBuild`, `-SkipPortable` or `-InnoSetupCompiler` to control the build.
 
+Tagged releases are built and published automatically by GitHub Actions. See [Automated GitHub Release](docs/build.md#automated-github-release).
+
 ## Run
 
 ```bash

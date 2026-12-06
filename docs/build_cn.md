@@ -204,6 +204,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1 
 
 如果 `build-portable` 或 `dist` 里还有旧产物, 可以先删除, 或谨慎使用 `-SkipBuild` / `-SkipPortable`.
 
+## 自动发布 GitHub Release
+
+GitHub Actions 工作流位于 `.github/workflows/windows-release.yml`, 推送版本标签时会自动构建并发布 GitHub Release.
+
+发布标签要求:
+
+- 标签必须为 `v<版本号>`, 且与 `CMakeLists.txt` 中的版本一致.
+- 发布说明文件必须存在: `docs/releases/<标签>.md`.
+
+工作流会:
+
+1. 安装 Qt 6.11 MinGW 64 位和对应的 MinGW 工具链.
+2. 运行 `./build.sh` (构建并运行测试).
+3. 安装 Inno Setup, 运行 `scripts/build_installer.ps1 -SkipBuild`.
+4. 生成 `dist/SHA256SUMS.txt`.
+5. 把安装包, 绿色版 zip 和校验文件上传为工作流产物.
+6. 使用对应发布说明创建或更新该标签的 GitHub Release.
+
+示例:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+当前工作流不包含代码签名; 如果需要签名, 可加入证书和 `signtool` 步骤.
+
 ## 常见问题
 
 - **找不到 Qt**: 设置 `QT_ROOT` 为 Qt 的 `mingw_64` 目录.

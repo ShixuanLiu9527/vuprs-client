@@ -81,6 +81,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
 
 安装包输出到 `dist/VUPRS-Client-<版本>-x64-setup.exe`, 会创建开始菜单快捷方式, 可选桌面快捷方式, 并可关联 `.vbf` / `.vscn` 文件. 卸载会删除程序和文件关联, 但保留用户配置和录制文件. 可用 `-SkipBuild`, `-SkipPortable`, `-InnoSetupCompiler` 控制构建过程.
 
+推送 `v*` 版本标签会由 GitHub Actions 自动构建并发布 Release, 详见 [自动发布 GitHub Release](build_cn.md).
+
 ## 运行
 
 ```bash
