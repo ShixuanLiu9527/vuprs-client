@@ -83,6 +83,7 @@ namespace vuprs
             QDoubleSpinBox *snapshotWindowSpin_ = nullptr;
             QDoubleSpinBox *covarianceIndexSpin_ = nullptr;
             QLabel *algorithmStatusLabel_ = nullptr;
+            QWidget *algorithmPage_ = nullptr;
             QTabWidget *tabs_ = nullptr;
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QComboBox *recordingBitDepthCombo_ = nullptr;

@@ -659,9 +659,13 @@ void vuprs::client::MainWindow::buildUi()
     this->threeDButton_->setCheckable(true);
     this->threeDButton_->setToolTip(
         I18N("三维半球显示开关; 开启后左键拖动旋转, 右键拖动平移, 滚轮缩放."));
+    this->inferenceToggleButton_ = MakeButton(I18N("推理"));
+    this->inferenceToggleButton_->setCheckable(true);
+    this->inferenceToggleButton_->setToolTip(I18N("显示/隐藏右侧推理结果."));
     heat_toolbar->addWidget(mode_label);
     heat_toolbar->addWidget(this->scanModeCombo_);
     heat_toolbar->addWidget(this->threeDButton_);
+    heat_toolbar->addWidget(this->inferenceToggleButton_);
     heat_toolbar->addStretch(1);
 
     this->scanPlaybackBar_ = new QWidget;
@@ -694,8 +698,7 @@ void vuprs::client::MainWindow::buildUi()
     this->hemisphereWidget_ = new HemisphereWidget;
     this->inferenceBarWidget_ = new InferenceBarWidget;
     this->scanHintLabel_ = MakeHint(I18N(
-        "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
-        "右侧为推理 tensor 的 0-100% 横向柱状图."));
+        "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 推理结果可通过工具栏的“推理”开关显示."));
     this->threeDButton_->setChecked(
         QSettings().value(QStringLiteral("scan/threeD"), false).toBool());
     this->updateThreeDView(this->threeDButton_->isChecked());
@@ -722,17 +725,18 @@ void vuprs::client::MainWindow::buildUi()
     hemisphere_layout->setContentsMargins(8, 8, 8, 8);
     hemisphere_layout->addWidget(this->hemisphereWidget_);
 
-    auto *inference_card = new QFrame;
-    inference_card->setObjectName(QStringLiteral("plotCard"));
-    auto *inference_card_layout = new QVBoxLayout(inference_card);
+    this->inferenceCard_ = new QFrame;
+    this->inferenceCard_->setObjectName(QStringLiteral("plotCard"));
+    auto *inference_card_layout = new QVBoxLayout(this->inferenceCard_);
     inference_card_layout->setContentsMargins(8, 8, 8, 8);
     inference_card_layout->addWidget(inference_panel);
 
     auto *content_splitter = new QSplitter(Qt::Horizontal);
     content_splitter->setHandleWidth(2);
     content_splitter->addWidget(hemisphere_card);
-    content_splitter->addWidget(inference_card);
+    content_splitter->addWidget(this->inferenceCard_);
     content_splitter->setStretchFactor(0, 3);
+    this->inferenceCard_->setVisible(false);
     content_splitter->setStretchFactor(1, 1);
     content_splitter->setSizes({750, 250});
     heat_layout->addWidget(content_splitter, 1);
@@ -815,6 +819,12 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->scanModeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::onScanModeChanged);
     connect(this->threeDButton_, &QPushButton::toggled, this, &MainWindow::updateThreeDView);
+    connect(this->inferenceToggleButton_, &QPushButton::toggled, this, [this](bool enabled)
+            {
+                SetButtonAccent(this->inferenceToggleButton_, enabled);
+                if (this->inferenceCard_ != nullptr)
+                    this->inferenceCard_->setVisible(enabled);
+            });
     connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
             { this->pauseScanPlayback(); });
     connect(this->recordButton_, &QPushButton::clicked, this, &MainWindow::onRecordClicked);
@@ -3148,8 +3158,8 @@ void vuprs::client::MainWindow::updateThreeDView(bool enabled)
     {
         this->scanHintLabel_->setText(
             enabled ? I18N("三维半球: 左键拖动旋转, 右键或中键拖动平移, 滚轮缩放, 双击复位.")
-                    : I18N("鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, "
-                           "右侧为推理 tensor 的 0-100% 横向柱状图."));
+                    : I18N("鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. "
+                           "推理结果可通过工具栏的“推理”开关显示."));
     }
     QSettings().setValue(QStringLiteral("scan/threeD"), enabled);
 }

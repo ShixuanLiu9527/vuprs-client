@@ -25,16 +25,11 @@ namespace vuprs
 
         protected:
             void paintEvent(QPaintEvent *event) override;
-            void mousePressEvent(QMouseEvent *event) override;
-            void mouseMoveEvent(QMouseEvent *event) override;
-            void mouseReleaseEvent(QMouseEvent *event) override;
 
         private:
             QRectF trackRect() const;
-            void setPositionFromX(double x);
 
             qreal position_ = 0.0;
-            bool dragging_ = false;
             QPropertyAnimation *animation_ = nullptr;
         };
     }

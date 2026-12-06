@@ -340,6 +340,8 @@ namespace vuprs
             QLabel *playbackTimeLabel_ = nullptr;
             QComboBox *scanModeCombo_ = nullptr;
             QPushButton *threeDButton_ = nullptr;
+            QPushButton *inferenceToggleButton_ = nullptr;
+            QWidget *inferenceCard_ = nullptr;
             QLabel *scanHintLabel_ = nullptr;
             QWidget *scanPlaybackBar_ = nullptr;
             QPushButton *scanPlaybackToggleButton_ = nullptr;

@@ -175,6 +175,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
 
     auto *algorithm_page = new QWidget;
     algorithm_page->setObjectName(QStringLiteral("settingsPage"));
+    this->algorithmPage_ = algorithm_page;
     auto *algorithm_layout = new QVBoxLayout(algorithm_page);
     algorithm_layout->setContentsMargins(10, 10, 10, 10);
     algorithm_layout->setSpacing(8);
@@ -285,7 +286,6 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
         I18N("本地 Mock 连接 127.0.0.1:18080. 需要先启动 vuprs mock 服务.")));
     developer_layout->addWidget(developer_panel);
     developer_layout->addStretch(1);
-    tabs->addTab(developer_page, I18N("开发者"));
 
     auto *software_page = new QWidget;
     software_page->setObjectName(QStringLiteral("settingsPage"));
@@ -325,6 +325,7 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     software_layout->addWidget(interface_panel);
     software_layout->addStretch(1);
     tabs->addTab(software_page, I18N("软件设置"));
+    tabs->addTab(developer_page, I18N("开发者"));
 
     connect(mock_button, &QPushButton::clicked, this, &SettingsDialog::mockConnectRequested);
 
@@ -492,13 +493,22 @@ bool vuprs::client::SettingsDialog::applyChanges()
 
 void vuprs::client::SettingsDialog::setServerReady(bool ready)
 {
+    const bool was_ready = this->serverReady_;
     this->serverReady_ = ready;
-    if (this->tabs_ != nullptr)
-        this->tabs_->setTabEnabled(1, ready);
-    if (this->algorithmStatusLabel_ != nullptr && !ready)
+    if (this->algorithmPage_ != nullptr)
+        this->algorithmPage_->setEnabled(ready);
+    if (this->algorithmStatusLabel_ != nullptr)
     {
-        this->algorithmStatusLabel_->setText(
-            I18N("服务器身份未确认, 算法与扫描设置暂不可修改."));
+        if (!ready)
+        {
+            this->algorithmStatusLabel_->setText(
+                I18N("服务器身份未确认, 算法与扫描设置暂不可修改."));
+        }
+        else if (!was_ready)
+        {
+            this->algorithmStatusLabel_->setText(
+                I18N("读取/检查 会立即请求服务器. 修改后点击底部 应用 保存并下发参数."));
+        }
     }
 }
 

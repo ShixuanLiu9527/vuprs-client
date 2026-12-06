@@ -462,11 +462,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
 void vuprs::client::WaveformWidget::drawNoData(QPainter &painter)
 {
-    const QRect plot = this->plotRect();
-    drawAppWatermark(painter, plot);
-    const QRect text_rect = watermarkTextRect(plot, QFontMetrics(painter.font()).height());
-    painter.setPen(kAxis);
-    painter.drawText(text_rect, Qt::AlignCenter, I18N("等待波束形成数据..."));
+    drawEmptyState(painter, this->rect(), I18N("等待波束形成数据..."), kAxis);
 }
 
 void vuprs::client::WaveformWidget::drawSelection(QPainter &painter)
