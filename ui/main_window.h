@@ -327,6 +327,7 @@ namespace vuprs
             QPushButton *stftRemoveDcButton_ = nullptr;
             QLabel *stftIntervalLabel_ = nullptr;
             QSpinBox *stftIntervalSpin_ = nullptr;
+            QPushButton *stftApplyButton_ = nullptr;
             double spectrumResampleRateHz_ = 0.0;
             double playbackSpectrumMaxHz_ = 0.0;
             double appliedWindowSeconds_ = 0.0;

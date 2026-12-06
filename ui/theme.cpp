@@ -99,7 +99,7 @@ QTabWidget#spectrumTabs QTabBar::tab {
     border-radius: 6px;
     padding: 4px 14px;
     margin-right: 6px;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 QTabWidget#spectrumTabs QTabBar::tab:selected {
@@ -617,7 +617,7 @@ QTabWidget#spectrumTabs QTabBar::tab {
     border-radius: 6px;
     padding: 4px 14px;
     margin-right: 6px;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 QTabWidget#spectrumTabs QTabBar::tab:selected {

@@ -419,5 +419,6 @@
   "开启后按指定频率重采样频谱分析数据.": "Resample the spectrum analysis data at the selected rate.",
   "重采样后的分析采样率; 未开启时使用原始 fs.": "Analysis sample rate after resampling; uses the original fs when disabled.",
   "从 STFT 每帧样本中去除直流分量.": "Remove the DC component from each STFT frame.",
-  "STFT 使用当前波形窗口数据, 不受重采样影响.": "STFT uses the current waveform window and is not affected by resampling."
+  "STFT 使用当前波形窗口数据, 不受重采样影响.": "STFT uses the current waveform window and is not affected by resampling.",
+  "应用 STFT 窗函数、去均值与间隔设置并重新计算.": "Apply the STFT window, DC removal and interval, then recompute."
 }

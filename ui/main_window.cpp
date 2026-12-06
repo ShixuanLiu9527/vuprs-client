@@ -43,6 +43,7 @@
 #include <QStatusBar>
 #include <QStringList>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTextDocument>
 #include <QThread>
@@ -88,6 +89,33 @@ namespace
         button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
         return button;
     }
+
+    /** Tab bar whose tabs all use the widest tab's width. */
+    class EqualWidthTabBar : public QTabBar
+    {
+    public:
+        using QTabBar::QTabBar;
+
+        QSize tabSizeHint(int index) const override
+        {
+            QSize hint = QTabBar::tabSizeHint(index);
+            int width = hint.width();
+            for (int i = 0; i < this->count(); ++i)
+                width = std::max(width, QTabBar::tabSizeHint(i).width());
+            hint.setWidth(width);
+            return hint;
+        }
+    };
+
+    class EqualWidthTabWidget : public QTabWidget
+    {
+    public:
+        explicit EqualWidthTabWidget(QWidget *parent = nullptr)
+            : QTabWidget(parent)
+        {
+            this->setTabBar(new EqualWidthTabBar(this));
+        }
+    };
 
     QFormLayout *MakeFormLayout()
     {
@@ -623,10 +651,10 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *spectrum_card = new QWidget;
     auto *spectrum_layout = new QVBoxLayout(spectrum_card);
-    spectrum_layout->setContentsMargins(0, 0, 0, 0);
+    spectrum_layout->setContentsMargins(0, 3, 0, 0);
     spectrum_layout->setSpacing(0);
 
-    this->spectrumTabs_ = new QTabWidget;
+    this->spectrumTabs_ = new EqualWidthTabWidget;
     this->spectrumTabs_->setObjectName(QStringLiteral("spectrumTabs"));
 
     auto *spectrum_page = new QWidget;
@@ -719,6 +747,12 @@ void vuprs::client::MainWindow::buildUi()
     this->stftIntervalSpin_->setMinimumWidth(80);
     this->stftIntervalSpin_->setToolTip(I18N("STFT 相邻帧的时间间隔."));
     stft_control_row->addWidget(this->stftIntervalSpin_);
+    this->stftApplyButton_ = MakeButton(I18N("应用"));
+    this->stftApplyButton_->setProperty("accent", true);
+    SetButtonIcon(this->stftApplyButton_, QStringLiteral("apply"), kIconOnAccent);
+    this->stftApplyButton_->setToolTip(
+        I18N("应用 STFT 窗函数、去均值与间隔设置并重新计算."));
+    stft_control_row->addWidget(this->stftApplyButton_);
     stft_control_row->addStretch(1);
     this->stftWidget_ = new SpectrumWidget;
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
@@ -1027,16 +1061,9 @@ void vuprs::client::MainWindow::buildUi()
                     this->spectrumResampleRateHz_ = this->spectrumResampleSpin_->value();
                 this->applySpectrumSettings();
             });
-    connect(this->stftWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this](int)
-            { this->applyStftSettings(); });
     connect(this->stftRemoveDcButton_, &QPushButton::toggled, this, [this](bool enabled)
-            {
-                SetButtonAccent(this->stftRemoveDcButton_, enabled);
-                this->applyStftSettings();
-            });
-    connect(this->stftIntervalSpin_, QOverload<int>::of(&QSpinBox::valueChanged),
-            this, [this](int)
+            { SetButtonAccent(this->stftRemoveDcButton_, enabled); });
+    connect(this->stftApplyButton_, &QPushButton::clicked, this, [this]()
             { this->applyStftSettings(); });
     connect(this->spectrumTabs_, &QTabWidget::currentChanged, this, [this](int)
             { this->updateSpectrum(); });
@@ -2073,6 +2100,7 @@ void vuprs::client::MainWindow::enterPlayback()
     this->updatePlaybackUi();
     this->lastSpectrumUpdateMs_ = 0;
     this->applySpectrumSettings();
+    this->applyStftSettings();
 }
 
 void vuprs::client::MainWindow::exitPlayback()
@@ -2139,6 +2167,7 @@ void vuprs::client::MainWindow::exitPlayback()
     this->spectrumWidget_->clear();
     this->lastSpectrumUpdateMs_ = 0;
     this->applySpectrumSettings();
+    this->applyStftSettings();
     this->logMessage(LOG("已退出 .vbf 回放"));
 }
 
