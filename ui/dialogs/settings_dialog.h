@@ -79,6 +79,7 @@ namespace vuprs
             QLineEdit *recordingDirectoryEdit_ = nullptr;
             QComboBox *recordingBitDepthCombo_ = nullptr;
             QComboBox *languageCombo_ = nullptr;
+            QComboBox *themeCombo_ = nullptr;
             QPushButton *applyButton_ = nullptr;
             bool serverReady_ = true;
             bool applying_ = false;

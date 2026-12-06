@@ -56,6 +56,46 @@ namespace
         }
         return QColor(stops.back().r, stops.back().g, stops.back().b);
     }
+
+    QPainterPath RoundedPolygon(const QPolygonF &polygon, double radius)
+    {
+        QPainterPath path;
+        if (polygon.size() < 3 || radius <= 0.0)
+        {
+            path.addPolygon(polygon);
+            return path;
+        }
+        for (int i = 0; i < polygon.size(); ++i)
+        {
+            const QPointF previous = polygon[(i + polygon.size() - 1) % polygon.size()];
+            const QPointF current = polygon[i];
+            const QPointF next = polygon[(i + 1) % polygon.size()];
+            QPointF in = previous - current;
+            QPointF out = next - current;
+            const double in_length = std::hypot(in.x(), in.y());
+            const double out_length = std::hypot(out.x(), out.y());
+            if (in_length < 1e-6 || out_length < 1e-6)
+            {
+                if (i == 0)
+                    path.moveTo(current);
+                else
+                    path.lineTo(current);
+                continue;
+            }
+            in /= in_length;
+            out /= out_length;
+            const double corner = std::min(radius, std::min(in_length, out_length) * 0.45);
+            const QPointF start = current + in * corner;
+            const QPointF end = current + out * corner;
+            if (i == 0)
+                path.moveTo(start);
+            else
+                path.lineTo(start);
+            path.quadTo(current, end);
+        }
+        path.closeSubpath();
+        return path;
+    }
 }
 
 vuprs::client::HemisphereWidget::HemisphereWidget(QWidget *parent)
@@ -506,13 +546,11 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
     const double sy = std::sin(yaw);
     const double cp = std::cos(pitch);
     const double sp = std::sin(pitch);
-    const double alt_begin = std::max(0.0, this->frame_.altMinDeg);
-    const double alt_begin_rad = alt_begin * PI / 180.0;
-    const double rim_radius = std::cos(alt_begin_rad);
-    const double plate_radius = rim_radius + 0.12;
-    const double plate_z = std::sin(alt_begin_rad);
-    const double top_extent = std::max(cp, plate_radius * rim_radius * sp + plate_z * cp);
-    const double bottom_extent = std::max(0.0, plate_radius * rim_radius * sp - plate_z * cp);
+    const double alt_begin = 0.0;
+    const double rim_radius = 1.0;
+    const double plate_radius = 1.12;
+    const double top_extent = std::max(cp, plate_radius * sp);
+    const double bottom_extent = plate_radius * sp;
     const double vertical_extent = std::max(0.4, top_extent + bottom_extent);
     double scale = std::min((view.width() - 24) * 0.5,
                             (view.height() - 24) / vertical_extent);
@@ -529,6 +567,16 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
         const double x = radius * std::cos(alt) * std::sin(az);
         const double y = radius * std::cos(alt) * std::cos(az);
         const double z = std::sin(alt);
+        const double x1 = x * cy - y * sy;
+        const double y1 = x * sy + y * cy;
+        if (depth != nullptr)
+            *depth = -y1 * cp + z * sp;
+        return QPointF(center.x() + x1 * scale,
+                       center.y() - (y1 * sp + z * cp) * scale);
+    };
+
+    const auto projectXYZ = [&](double x, double y, double z, double *depth)
+    {
         const double x1 = x * cy - y * sy;
         const double y1 = x * sy + y * cy;
         if (depth != nullptr)
@@ -596,8 +644,10 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
             polygon << project(alt0, az, &d0) << project(alt0, az + 4, &d1)
                     << project(alt1, az + 4, &d2) << project(alt1, az, &d3);
 
-            const double color_t = sampleColor((alt0 + alt1) * 0.5, az + 2.0);
-            const double alt_c = (alt0 + alt1) * 0.5 * PI / 180.0;
+            const double center_alt = (alt0 + alt1) * 0.5;
+            const bool has_data = center_alt >= this->frame_.altMinDeg;
+            const double color_t = has_data ? sampleColor(center_alt, az + 2.0) : 0.0;
+            const double alt_c = center_alt * PI / 180.0;
             const double az_c = (az + 2.0) * PI / 180.0;
             const double nx = std::cos(alt_c) * std::sin(az_c);
             const double ny = std::cos(alt_c) * std::cos(az_c);
@@ -606,7 +656,7 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
             const double ny1 = nx * sy + ny * cy;
             const double light = std::max(0.0, nx1 * 0.18 + (-ny1 * cp + nz * sp) * 0.50 + (ny1 * sp + nz * cp) * 0.78);
             const double shade = 0.62 + 0.38 * std::min(1.0, light);
-            QColor color = this->colorFor(color_t);
+            QColor color = has_data ? this->colorFor(color_t) : QColor(45, 58, 72);
             color = QColor(static_cast<int>(color.red() * shade),
                            static_cast<int>(color.green() * shade),
                            static_cast<int>(color.blue() * shade));
@@ -666,11 +716,108 @@ void vuprs::client::HemisphereWidget::paint3D(QPainter &painter)
             previous_depth = depth;
         }
     }
+    const double data_min = std::max(0.0, std::min(90.0, this->frame_.altMinDeg));
+    if (data_min > 0.5)
+    {
+        QPolygonF boundary;
+        for (int az = 0; az <= 360; az += 4)
+            boundary << project(data_min, az, nullptr);
+        painter.setPen(QPen(QColor(210, 190, 120, 150), 1.0, Qt::DashLine));
+        painter.drawPolyline(boundary);
+    }
     QPolygonF rim;
     for (int az = 0; az <= 360; az += 4)
         rim << project(alt_begin, az, nullptr);
     painter.setPen(QPen(QColor(150, 178, 200, 210), 1.4));
     painter.drawPolyline(rim);
+
+    /* Device reference: a flat square box centred on the origin, base on XOY. */
+    {
+        const double half = 0.15;
+        const double height = 0.03;
+        struct Point3
+        {
+            double x;
+            double y;
+            double z;
+        };
+        struct BoxFace
+        {
+            QPolygonF polygon;
+            QColor color;
+            double depth = 0.0;
+        };
+        QVector<BoxFace> faces;
+        const auto addFace = [&](std::initializer_list<Point3> points, const QColor &color)
+        {
+            BoxFace face;
+            face.color = color;
+            double depth_sum = 0.0;
+            for (const Point3 &point : points)
+            {
+                double depth = 0.0;
+                face.polygon << projectXYZ(point.x, point.y, point.z, &depth);
+                depth_sum += depth;
+            }
+            face.depth = depth_sum / std::max<size_t>(1, points.size());
+            faces.push_back(face);
+        };
+        addFace({{-half, -half, 0.0}, {half, -half, 0.0}, {half, half, 0.0}, {-half, half, 0.0}},
+                QColor(20, 44, 58));
+        addFace({{-half, -half, 0.0}, {half, -half, 0.0}, {half, -half, height}, {-half, -half, height}},
+                QColor(34, 68, 86));
+        addFace({{half, half, 0.0}, {-half, half, 0.0}, {-half, half, height}, {half, half, height}},
+                QColor(30, 58, 74));
+        addFace({{half, -half, 0.0}, {half, half, 0.0}, {half, half, height}, {half, -half, height}},
+                QColor(27, 54, 68));
+        addFace({{-half, half, 0.0}, {-half, -half, 0.0}, {-half, -half, height}, {-half, half, height}},
+                QColor(40, 80, 98));
+        addFace({{-half, -half, height}, {half, -half, height}, {half, half, height}, {-half, half, height}},
+                QColor(52, 100, 122));
+        std::sort(faces.begin(), faces.end(), [](const BoxFace &a, const BoxFace &b)
+                  { return a.depth < b.depth; });
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        for (const BoxFace &face : faces)
+        {
+            painter.setPen(QPen(QColor(130, 160, 180, 170), 1.0));
+            painter.setBrush(face.color);
+            painter.drawPath(RoundedPolygon(face.polygon, 4.0));
+        }
+
+        const auto drawAxis = [&](double x, double y, double z, const QColor &color,
+                                  const QString &label)
+        {
+            const QPointF origin = projectXYZ(0.0, 0.0, 0.0, nullptr);
+            const QPointF tip = projectXYZ(x, y, z, nullptr);
+            painter.setPen(QPen(color, 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawLine(origin, tip);
+            QPointF direction = tip - origin;
+            const double length = std::hypot(direction.x(), direction.y());
+            if (length > 1.0)
+            {
+                direction /= length;
+                const QPointF normal(-direction.y(), direction.x());
+                QPolygonF arrow;
+                arrow << tip << (tip - direction * 9.0 + normal * 4.0)
+                      << (tip - direction * 9.0 - normal * 4.0);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(color);
+                painter.drawPolygon(arrow);
+            }
+            painter.setPen(color);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawText(QRectF(tip.x() + 5, tip.y() - 10, 20, 18),
+                             Qt::AlignLeft | Qt::AlignVCenter, label);
+        };
+        drawAxis(0.5, 0.0, 0.0, QColor(255, 120, 110), QStringLiteral("X"));
+        drawAxis(0.0, 0.5, 0.0, QColor(120, 220, 150), QStringLiteral("Y"));
+        drawAxis(0.0, 0.0, 0.5, QColor(110, 165, 255), QStringLiteral("Z"));
+        const QPointF origin = projectXYZ(0.0, 0.0, 0.0, nullptr);
+        painter.setPen(QPen(QColor(255, 200, 120), 2));
+        painter.setBrush(QColor(255, 200, 120));
+        painter.drawEllipse(origin, 3.0, 3.0);
+    }
 
     painter.setPen(kAxis);
     const double label_alt = alt_begin;
@@ -838,6 +985,49 @@ void vuprs::client::HemisphereWidget::paintEvent(QPaintEvent *event)
         }
     }
 
+    /* XYZ reference in the 2D top view: X right, Y up, Z out of the screen. */
+    {
+        const QPointF origin = circle.center();
+        const double axis_length = circle.width() * 0.22;
+        const auto draw2DAxis = [&](const QPointF &tip, const QColor &color, const QString &label)
+        {
+            painter.setPen(QPen(color, 1.6));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawLine(origin, tip);
+            QPointF direction = tip - origin;
+            const double length = std::hypot(direction.x(), direction.y());
+            if (length > 1.0)
+            {
+                direction /= length;
+                const QPointF normal(-direction.y(), direction.x());
+                QPolygonF arrow;
+                arrow << tip << (tip - direction * 7.0 + normal * 3.5)
+                      << (tip - direction * 7.0 - normal * 3.5);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(color);
+                painter.drawPolygon(arrow);
+            }
+            painter.setPen(color);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawText(QRectF(tip.x() + 4, tip.y() - 9, 20, 18),
+                             Qt::AlignLeft | Qt::AlignVCenter, label);
+        };
+        const QColor axis_x(255, 120, 110);
+        const QColor axis_y(120, 220, 150);
+        const QColor axis_z(110, 165, 255);
+        draw2DAxis(origin + QPointF(axis_length, 0.0), axis_x, QStringLiteral("X"));
+        draw2DAxis(origin + QPointF(0.0, -axis_length), axis_y, QStringLiteral("Y"));
+        painter.setPen(QPen(axis_z, 1.6));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(origin, 6.0, 6.0);
+        painter.setBrush(axis_z);
+        painter.setPen(Qt::NoPen);
+        painter.drawEllipse(origin, 2.0, 2.0);
+        painter.setPen(axis_z);
+        painter.drawText(QRectF(origin.x() - 22, origin.y() - 22, 18, 18),
+                         Qt::AlignCenter, QStringLiteral("Z"));
+    }
+
     this->drawColorBar(painter);
     this->drawTitle(painter);
     this->drawOverlay(painter);
@@ -944,7 +1134,7 @@ void vuprs::client::HemisphereWidget::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (this->threeD_)
     {
-        this->viewYawDeg_ = 0.0;
+        this->viewYawDeg_ = -20.0;
         this->viewPitchDeg_ = 40.0;
         this->viewZoom_ = 1.0;
         this->viewPan_ = QPointF();

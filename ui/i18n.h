@@ -20,6 +20,8 @@ namespace vuprs
             static void setLanguage(const QString &language);
             static void setLanguageChangedCallback(LanguageChangedCallback callback);
             static QString text(const char *source);
+            static QString englishText(const char *source);
+            static QString englishText(const QString &source);
         };
     }
 }
@@ -28,6 +30,12 @@ namespace vuprs
 inline QString I18N(const char *source)
 {
     return vuprs::client::I18n::text(source);
+}
+
+/** English-only text for diagnostic log messages. */
+inline QString LOG(const char *source)
+{
+    return vuprs::client::I18n::englishText(source);
 }
 
 #endif

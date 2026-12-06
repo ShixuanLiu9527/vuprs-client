@@ -5,6 +5,7 @@
 #include <QFont>
 #include <QIcon>
 #include <QPixmap>
+#include <QSettings>
 #include <QTimer>
 #include "ui/app_icon.h"
 #include "ui/i18n.h"
@@ -32,7 +33,6 @@ int main(int argc, char *argv[])
     app_font.setStyleStrategy(QFont::PreferAntialias);
     QApplication::setFont(app_font);
     app.setWindowIcon(vuprs::client::makeAppIcon());
-    app.setStyleSheet(vuprs::client::appStyleSheet());
 
     QCommandLineParser parser;
     parser.setApplicationDescription(I18N("VUPRS 上位机"));
@@ -47,6 +47,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption screenshot_delay_option(QStringLiteral("screenshot-delay"), I18N("截图前等待毫秒"), QStringLiteral("ms"), QStringLiteral("1500"));
     const QCommandLineOption tab_option(QStringLiteral("tab"), I18N("截图时标签页: 0=输出波形 1=空间扫描 2=系统状态"), QStringLiteral("index"), QStringLiteral("0"));
     const QCommandLineOption language_option(QStringLiteral("lang"), I18N("界面语言: zh 或 en"), QStringLiteral("lang"));
+    const QCommandLineOption theme_option(QStringLiteral("theme"), I18N("界面主题: dark 或 light"), QStringLiteral("theme"));
     parser.addOption(host_option);
     parser.addOption(port_option);
     parser.addOption(connect_option);
@@ -56,9 +57,16 @@ int main(int argc, char *argv[])
     parser.addOption(screenshot_delay_option);
     parser.addOption(tab_option);
     parser.addOption(language_option);
+    parser.addOption(theme_option);
     parser.process(app);
     vuprs::client::I18n::initialize(
         parser.isSet(language_option) ? parser.value(language_option) : QString());
+    QString theme = parser.isSet(theme_option)
+                        ? parser.value(theme_option).trimmed().toLower()
+                        : QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString();
+    if (theme != QStringLiteral("light"))
+        theme = QStringLiteral("dark");
+    app.setStyleSheet(vuprs::client::appStyleSheet(theme == QStringLiteral("dark")));
 
     vuprs::client::MainWindow window;
     window.show();

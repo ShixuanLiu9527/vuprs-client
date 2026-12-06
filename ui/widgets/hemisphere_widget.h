@@ -93,7 +93,7 @@ namespace vuprs
             int hoverIndex_ = -1;
 
             bool threeD_ = false;
-            double viewYawDeg_ = 0.0;
+            double viewYawDeg_ = -20.0;
             double viewPitchDeg_ = 40.0;
             double viewZoom_ = 1.0;
             QPointF viewPan_;

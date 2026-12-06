@@ -239,3 +239,16 @@ QString vuprs::client::I18n::text(const char *source)
     loadEnglish();
     return gEnglish.value(chinese, chinese);
 }
+
+QString vuprs::client::I18n::englishText(const char *source)
+{
+    loadEnglish();
+    const QString chinese = QString::fromUtf8(source);
+    return gEnglish.value(chinese, chinese);
+}
+
+QString vuprs::client::I18n::englishText(const QString &source)
+{
+    loadEnglish();
+    return gEnglish.value(source, source);
+}

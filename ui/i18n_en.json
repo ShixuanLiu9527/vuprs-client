@@ -386,5 +386,9 @@
   "鼠标悬停查看 alt/az/功率; 双击可将位置填入波束指向. 左侧为扫描数据, 右侧为推理 tensor 的 0-100% 横向柱状图.": "Hover to inspect alt/az/power; double-click to set the pointing. Scan data is on the left, inference tensor 0-100% bars on the right.",
   "应用算法中...": "Applying algo...",
   "应用指向中...": "Applying point...",
-  "点击应用后立即切换界面语言.": "The interface language switches immediately after Apply."
+  "主题": "Theme",
+  "深色": "Dark",
+  "浅色": "Light",
+  "语言和主题修改后立即生效.": "Language and theme changes apply immediately.",
+  "界面主题: dark 或 light": "Interface theme: dark or light"
 }

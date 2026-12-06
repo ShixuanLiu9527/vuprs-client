@@ -1,6 +1,7 @@
 #include "ui/dialogs/settings_dialog.h"
 
 #include <algorithm>
+#include <QApplication>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -19,6 +20,7 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include "ui/app_icon.h"
+#include "ui/theme.h"
 #include "ui/widgets/panel_card.h"
 #include "ui/i18n.h"
 
@@ -95,20 +97,6 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     auto *client_layout = new QVBoxLayout(client_page);
     client_layout->setContentsMargins(10, 10, 10, 10);
     client_layout->setSpacing(8);
-
-    auto *interface_panel = new PanelCard(I18N("界面"));
-    auto *interface_form = MakeFormLayout();
-    interface_panel->contentLayout()->addLayout(interface_form);
-    this->languageCombo_ = new QComboBox;
-    this->languageCombo_->addItem(QStringLiteral("中文"), QStringLiteral("zh"));
-    this->languageCombo_->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    const QString language = QSettings().value(QStringLiteral("ui/language"),
-                                               QStringLiteral("zh")).toString();
-    const int language_index = this->languageCombo_->findData(language);
-    this->languageCombo_->setCurrentIndex(language_index >= 0 ? language_index : 0);
-    interface_form->addRow(I18N("语言"), this->languageCombo_);
-    interface_form->addRow(MakeHint(I18N("点击应用后立即切换界面语言.")));
-    client_layout->addWidget(interface_panel);
 
     auto *server_panel = new PanelCard(I18N("服务器"));
     auto *server_form = MakeFormLayout();
@@ -297,6 +285,36 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     developer_layout->addWidget(developer_panel);
     developer_layout->addStretch(1);
     tabs->addTab(developer_page, I18N("开发者"));
+
+    auto *software_page = new QWidget;
+    software_page->setObjectName(QStringLiteral("settingsPage"));
+    auto *software_layout = new QVBoxLayout(software_page);
+    software_layout->setContentsMargins(10, 10, 10, 10);
+    software_layout->setSpacing(8);
+    auto *interface_panel = new PanelCard(I18N("界面"));
+    auto *interface_form = MakeFormLayout();
+    interface_panel->contentLayout()->addLayout(interface_form);
+    this->languageCombo_ = new QComboBox;
+    this->languageCombo_->addItem(QStringLiteral("中文"), QStringLiteral("zh"));
+    this->languageCombo_->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    const QString language = QSettings().value(QStringLiteral("ui/language"),
+                                               QStringLiteral("zh")).toString();
+    const int language_index = this->languageCombo_->findData(language);
+    this->languageCombo_->setCurrentIndex(language_index >= 0 ? language_index : 0);
+    this->themeCombo_ = new QComboBox;
+    this->themeCombo_->addItem(I18N("深色"), QStringLiteral("dark"));
+    this->themeCombo_->addItem(I18N("浅色"), QStringLiteral("light"));
+    const QString theme = QSettings().value(QStringLiteral("ui/theme"),
+                                            QStringLiteral("dark")).toString();
+    const int theme_index = this->themeCombo_->findData(theme);
+    this->themeCombo_->setCurrentIndex(theme_index >= 0 ? theme_index : 0);
+    interface_form->addRow(I18N("语言"), this->languageCombo_);
+    interface_form->addRow(I18N("主题"), this->themeCombo_);
+    interface_form->addRow(MakeHint(I18N("语言和主题修改后立即生效.")));
+    software_layout->addWidget(interface_panel);
+    software_layout->addStretch(1);
+    tabs->addTab(software_page, I18N("软件设置"));
+
     connect(mock_button, &QPushButton::clicked, this, &SettingsDialog::mockConnectRequested);
 
     layout->addWidget(tabs, 1);
@@ -444,6 +462,17 @@ bool vuprs::client::SettingsDialog::applyChanges()
         const QString language = this->languageCombo_->currentData().toString();
         if (language != I18n::language())
             I18n::setLanguage(language);
+    }
+    if (this->themeCombo_ != nullptr)
+    {
+        const QString theme = this->themeCombo_->currentData().toString() == QStringLiteral("light")
+                                  ? QStringLiteral("light")
+                                  : QStringLiteral("dark");
+        if (theme != QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString())
+        {
+            qApp->setStyleSheet(vuprs::client::appStyleSheet(theme == QStringLiteral("dark")));
+            QSettings().setValue(QStringLiteral("ui/theme"), theme);
+        }
     }
 
     this->algorithmValues_ = this->currentAlgorithmValues();
