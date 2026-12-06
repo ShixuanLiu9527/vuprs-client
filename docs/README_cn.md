@@ -71,6 +71,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
 
 产物为 `build-portable/VUPRS-Client/` 和 `build-portable/VUPRS-Client-portable.zip`. 目标电脑无需安装 Qt, 拷贝或解压整个目录后运行 `vuprs_client.exe` 即可. 加 `-SkipBuild` 可直接打包当前 exe; `-BuildDir`, `-OutDir`, `-NoZip` 可覆盖默认路径或跳过压缩.
 
+需要用户级 Windows 安装包时, 安装 Inno Setup 6.5 或更新版本, 然后运行:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
+```
+
+安装包输出到 `dist/VUPRS-Client-<版本>-x64-setup.exe`, 会创建开始菜单快捷方式, 可选桌面快捷方式, 并可关联 `.vbf` / `.vscn` 文件. 卸载会删除程序和文件关联, 但保留用户配置和录制文件. 可用 `-SkipBuild`, `-SkipPortable`, `-InnoSetupCompiler` 控制构建过程.
+
 ## 运行
 
 ```bash
