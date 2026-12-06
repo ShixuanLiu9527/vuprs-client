@@ -6,3 +6,4 @@ recordings/
 *.vscn
 *.vscn.part
 *.user
+dist/

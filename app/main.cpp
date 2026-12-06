@@ -7,6 +7,7 @@
 #include <QPixmap>
 #include <QSettings>
 #include <QTimer>
+#include "app_version.h"
 #include "ui/app_icon.h"
 #include "ui/i18n.h"
 #include "ui/main_window.h"
@@ -17,7 +18,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("VUPRS"));
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(VUPRS_CLIENT_VERSION));
     vuprs::client::I18n::initialize();
     QApplication::setStyle(QStringLiteral("Fusion"));
     QFont app_font;

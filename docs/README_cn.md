@@ -61,6 +61,8 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 默认 Release 构建, 构建后运行测试, 产物为 `build/vuprs_client.exe`. Qt/MinGW 路径可通过 `QT_ROOT` 和 `MINGW_BIN` 覆盖.
 
+完整流程见 [构建与打包流程](build_cn.md).
+
 ## 打包
 
 生成可拷贝到其它 Windows 电脑的绿色版目录和 zip (包含 Qt DLL, 平台插件和 MinGW 运行库):
@@ -70,6 +72,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
 ```
 
 产物为 `build-portable/VUPRS-Client/` 和 `build-portable/VUPRS-Client-portable.zip`. 目标电脑无需安装 Qt, 拷贝或解压整个目录后运行 `vuprs_client.exe` 即可. 加 `-SkipBuild` 可直接打包当前 exe; `-BuildDir`, `-OutDir`, `-NoZip` 可覆盖默认路径或跳过压缩.
+
+需要用户级 Windows 安装包时, 安装 Inno Setup 6.5 或更新版本, 然后运行:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
+```
+
+安装包输出到 `dist/VUPRS-Client-<版本>-x64-setup.exe`, 会创建开始菜单快捷方式, 可选桌面快捷方式, 并可关联 `.vbf` / `.vscn` 文件. 卸载会删除程序和文件关联, 但保留用户配置和录制文件. 可用 `-SkipBuild`, `-SkipPortable`, `-InnoSetupCompiler` 控制构建过程.
+
+推送 `v*` 版本标签会由 GitHub Actions 自动构建并发布 Release, 详见 [自动发布 GitHub Release](build_cn.md).
 
 ## 运行
 

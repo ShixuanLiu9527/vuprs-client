@@ -61,6 +61,8 @@ Run in Git Bash:
 
 Release build by default; tests run after the build and the output is `build/vuprs_client.exe`. Override the Qt/MinGW paths with `QT_ROOT` and `MINGW_BIN`.
 
+See [Build and packaging flow](docs/build.md) for the complete Windows pipeline from CMake to installer.
+
 ## Package
 
 Build a portable Windows folder and zip (Qt DLLs, platform plugins and the MinGW runtime included):
@@ -70,6 +72,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
 ```
 
 The result is `build-portable/VUPRS-Client/` and `build-portable/VUPRS-Client-portable.zip`. Copy or unzip the whole folder on the target PC; Qt does not need to be installed. Use `-SkipBuild` to package the current executable, and `-BuildDir`, `-OutDir` or `-NoZip` to override the defaults.
+
+To build a per-user Windows installer, install Inno Setup 6.5 or newer, then run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
+```
+
+The installer is written to `dist/VUPRS-Client-<version>-x64-setup.exe`. It creates a Start menu shortcut, offers an optional desktop shortcut, and can register `.vbf` and `.vscn` file associations. Uninstalling removes the application and associations while leaving user configuration and recordings in place. Use `-SkipBuild`, `-SkipPortable` or `-InnoSetupCompiler` to control the build.
+
+Tagged releases are built and published automatically by GitHub Actions. See [Automated GitHub Release](docs/build.md#automated-github-release).
 
 ## Run
 

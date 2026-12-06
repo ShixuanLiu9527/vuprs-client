@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(vuprs_client LANGUAGES CXX)
+project(vuprs_client VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,9 +57,14 @@ add_executable(vuprs_client
     ui/theme.cpp
     ui/icons.qrc
 )
-target_include_directories(vuprs_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3/api)
+target_include_directories(vuprs_client PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3/api
+    ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(vuprs_client PRIVATE vuprs_client_core Qt6::Widgets Qt6::Svg fftw3)
 if(WIN32)
+    set(APP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ui/icons/app_icon.ico")
+    configure_file(app/windows/vuprs_client.rc.in ${CMAKE_CURRENT_BINARY_DIR}/vuprs_client.rc @ONLY)
+    target_sources(vuprs_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vuprs_client.rc)
     set_target_properties(vuprs_client PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 if(NOT MSVC)
@@ -67,6 +72,7 @@ if(NOT MSVC)
 endif()
 
 configure_file(docs/client_config.json ${CMAKE_CURRENT_BINARY_DIR}/client_config.json COPYONLY)
+configure_file(app/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/app_version.h @ONLY)
 
 include(CTest)
 if(BUILD_TESTING)
