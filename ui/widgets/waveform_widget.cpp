@@ -341,7 +341,6 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     painter.fillPath(background_path, kBackground);
     painter.setRenderHint(QPainter::Antialiasing, false);
     const QRect plot = this->plotRect();
-    painter.fillRect(plot, kPlotBackground);
 
     if (this->buffer_ == nullptr || this->buffer_->count() <= 0)
     {
@@ -357,6 +356,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
         this->drawNoData(painter);
         return;
     }
+    painter.fillRect(plot, kPlotBackground);
 
     float minimum = -1.0f;
     float maximum = 1.0f;

@@ -6,6 +6,7 @@
 #include <vector>
 #include <fftw3.h>
 #include <QFontMetrics>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
@@ -35,6 +36,7 @@ vuprs::client::SpectrumWidget::SpectrumWidget(QWidget *parent)
     this->setMinimumWidth(320);
     this->setMinimumHeight(150);
     this->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    this->setMouseTracking(true);
     this->worker_ = std::thread([this]() { this->workerLoop(); });
 
     this->refreshTimer_ = new QTimer(this);
@@ -88,6 +90,8 @@ void vuprs::client::SpectrumWidget::clear()
         this->pendingSamples_.clear();
         this->result_ = Result();
         this->hasData_ = false;
+        this->cursorVisible_ = false;
+        this->cursorDragging_ = false;
         ++this->resultGeneration_;
     }
     this->update();
@@ -222,6 +226,75 @@ QSize vuprs::client::SpectrumWidget::minimumSizeHint() const
     return QSize(320, 150);
 }
 
+QRect vuprs::client::SpectrumWidget::plotRect() const
+{
+    return QRect(72, 34, std::max(80, this->width() - 92),
+                 std::max(40, this->height() - 64));
+}
+
+void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
+{
+    const QRect plot = this->plotRect();
+    if (event->button() == Qt::LeftButton &&
+        plot.contains(event->position().toPoint()))
+    {
+        this->cursorDragging_ = true;
+        this->cursorVisible_ = true;
+        this->cursorX_ = std::max(plot.left(), std::min(plot.right(), event->position().toPoint().x()));
+        this->update();
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
+{
+    const QRect plot = this->plotRect();
+    const int x = event->position().toPoint().x();
+    if (this->cursorDragging_)
+    {
+        this->cursorX_ = std::max(plot.left(), std::min(plot.right(), x));
+        this->cursorVisible_ = true;
+        this->update();
+        event->accept();
+        return;
+    }
+    if (plot.contains(event->position().toPoint()))
+    {
+        this->cursorX_ = x;
+        this->cursorVisible_ = true;
+        this->update();
+    }
+    else if (this->cursorVisible_)
+    {
+        this->cursorVisible_ = false;
+        this->update();
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton && this->cursorDragging_)
+    {
+        this->cursorDragging_ = false;
+        event->accept();
+        return;
+    }
+    QWidget::mouseReleaseEvent(event);
+}
+
+void vuprs::client::SpectrumWidget::leaveEvent(QEvent *event)
+{
+    if (!this->cursorDragging_)
+    {
+        this->cursorVisible_ = false;
+        this->update();
+    }
+    QWidget::leaveEvent(event);
+}
+
 void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -239,25 +312,29 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         has_data = this->hasData_;
     }
 
-    const QRect plot(50, 34, std::max(80, this->width() - 70),
-                     std::max(40, this->height() - 64));
-    painter.setRenderHint(QPainter::Antialiasing, false);
-    painter.fillRect(plot, kPlotBackground);
-
-    painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(kText);
     painter.drawText(QRect(16, 8, this->width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
                      I18N("频谱"));
 
-    double max_value = 1.0;
-    double min_value = 0.0;
-    if (has_data)
+    if (!has_data || result.magnitudes.isEmpty())
     {
-        max_value = *std::max_element(result.magnitudes.begin(), result.magnitudes.end());
-        if (!std::isfinite(max_value) || max_value <= 0.0)
-            max_value = 1.0;
-        max_value *= 1.05;
+        painter.setPen(kAxis);
+        painter.drawText(QRect(0, 36, this->width(), this->height() - 36),
+                         Qt::AlignCenter, I18N("等待波形数据..."));
+        return;
     }
+
+    const QRect plot = this->plotRect();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.fillRect(plot, kPlotBackground);
+
+    double max_value = *std::max_element(result.magnitudes.begin(), result.magnitudes.end());
+    if (!std::isfinite(max_value) || max_value <= 0.0)
+        max_value = 1.0;
+    max_value *= 1.05;
+    const double min_value = 0.0;
+    const double value_span = std::max(1e-12, max_value - min_value);
+
     painter.setPen(QPen(kGrid, 1));
     for (int i = 0; i <= 4; ++i)
     {
@@ -272,7 +349,7 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     }
     painter.setPen(kAxis);
 
-    const double nyquist = result.sampleRateHz > 0.0 ? result.sampleRateHz / 2.0 : 0.0;
+    const double nyquist = result.sampleRateHz / 2.0;
     for (int i = 0; i <= 4; ++i)
     {
         const int x = plot.left() + plot.width() * i / 4;
@@ -281,17 +358,9 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
         painter.setPen(kAxis);
         painter.drawText(QRect(x - 30, plot.bottom() + 4, 60, 16),
                          Qt::AlignHCenter | Qt::AlignTop,
-                         has_data ? FormatFrequency(nyquist * i / 4.0)
-                                  : QStringLiteral("-"));
-    }
-    if (!has_data || result.magnitudes.isEmpty())
-    {
-        painter.setPen(kAxis);
-        painter.drawText(plot, Qt::AlignCenter, I18N("等待波形数据..."));
-        return;
+                         FormatFrequency(nyquist * i / 4.0));
     }
 
-    const double value_span = std::max(1e-12, max_value - min_value);
     const int bins = result.magnitudes.size();
     const int columns = std::max(1, plot.width());
     QPainterPath curve;
@@ -327,4 +396,41 @@ void vuprs::client::SpectrumWidget::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(QPen(kCurve, 1.4));
     painter.drawPath(curve);
+
+    if (this->cursorVisible_ && this->cursorX_ >= plot.left() && this->cursorX_ <= plot.right())
+    {
+        const double frequency = static_cast<double>(this->cursorX_ - plot.left()) /
+                                 std::max(1, plot.width()) * nyquist;
+        const int bin = std::max(0, std::min(
+            bins - 1, static_cast<int>(std::lround(frequency / std::max(1.0, nyquist) * (bins - 1)))));
+        const double magnitude = result.magnitudes[bin];
+        const double clamped = std::max(min_value, std::min(max_value, magnitude));
+        const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;
+
+        painter.setPen(QPen(QColor(255, 190, 80, 210), 1.0, Qt::DashLine));
+        painter.drawLine(QPointF(this->cursorX_, plot.top()),
+                         QPointF(this->cursorX_, plot.bottom()));
+        painter.setPen(QPen(QColor(255, 210, 110), 1.5));
+        painter.setBrush(QColor(255, 210, 110));
+        painter.drawEllipse(QPointF(this->cursorX_, y), 3.5, 3.5);
+        painter.setBrush(Qt::NoBrush);
+
+        const QString text = QStringLiteral("f=%1 Hz  A=%2")
+                                 .arg(FormatFrequency(result.frequencies[bin]))
+                                 .arg(QString::number(magnitude, 'e', 2));
+        const QFontMetrics metrics(this->font());
+        const int text_width = metrics.horizontalAdvance(text) + 14;
+        const int text_height = 20;
+        int text_x = this->cursorX_ + 10;
+        if (text_x + text_width > plot.right())
+            text_x = this->cursorX_ - text_width - 10;
+        const QRectF label(text_x, plot.top() + 8, text_width, text_height);
+        QPainterPath label_background;
+        label_background.addRoundedRect(label, 5, 5);
+        painter.fillPath(label_background, QColor(10, 16, 22, 210));
+        painter.setPen(QPen(QColor(255, 190, 80, 180), 1));
+        painter.drawPath(label_background);
+        painter.setPen(kText);
+        painter.drawText(label, Qt::AlignCenter, text);
+    }
 }

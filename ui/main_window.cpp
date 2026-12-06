@@ -1850,6 +1850,8 @@ void vuprs::client::MainWindow::enterPlayback()
     this->playbackToggleButton_->setText(I18N("播放"));
     this->tabs_->setCurrentIndex(0);
     this->updatePlaybackUi();
+    this->lastSpectrumUpdateMs_ = 0;
+    this->updateSpectrum();
 }
 
 void vuprs::client::MainWindow::exitPlayback()
@@ -1896,6 +1898,9 @@ void vuprs::client::MainWindow::exitPlayback()
     this->playheadSample_ = 0;
     this->playbackPath_.clear();
     this->playbackBuffer_ = WaveformBuffer();
+    this->spectrumWidget_->clear();
+    this->lastSpectrumUpdateMs_ = 0;
+    this->updateSpectrum();
     this->logMessage(LOG("已退出 .vbf 回放"));
 }
 
@@ -2951,18 +2956,25 @@ void vuprs::client::MainWindow::updateSpectrum()
                                                          : &this->waveformBuffer_;
     const double rate = buffer->sampleRateHz();
     if (rate <= 0.0 || buffer->count() <= 0)
+    {
+        this->spectrumWidget_->clear();
         return;
+    }
 
     const qint64 first = buffer->firstSampleIndex();
     const qint64 last = buffer->lastSampleIndex();
-    const qint64 view_span = this->waveformWidget_->viewSpanSamples();
+    const qint64 view_span = std::max<qint64>(1, this->waveformWidget_->viewSpanSamples());
+    if (view_span < 256)
+    {
+        this->spectrumToggleButton_->setChecked(false);
+        return;
+    }
     qint64 view_end = std::min<qint64>(
         last, this->waveformWidget_->viewStartSamples() + std::max<qint64>(1, view_span));
     if (view_end <= first)
         view_end = last;
-    const qint64 fft_span = std::max<qint64>(
-        16, std::min<qint64>(SpectrumWidget::kMaxInputSamples,
-                             static_cast<qint64>(std::llround(rate))));
+    const qint64 target_span = std::max<qint64>(256, view_span);
+    const qint64 fft_span = std::min<qint64>(SpectrumWidget::kMaxInputSamples, target_span);
     const qint64 start = std::max<qint64>(first, view_end - fft_span);
     const qint64 end = view_end;
     if (end <= start)
