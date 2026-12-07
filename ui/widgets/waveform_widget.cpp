@@ -467,8 +467,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
         const double delta_seconds =
             std::abs(this->measureB_ - this->measureA_) * this->viewSpan_ / fs;
         const QString delta_text =
-            QStringLiteral("Δt=%1 s")
-                .arg(delta_seconds, 0, 'f', delta_seconds >= 1.0 ? 3 : 6);
+            QStringLiteral("Δt=%1 s").arg(delta_seconds, 0, 'f', 3);
         painter.setPen(kMeasureA);
         const int delta_width = metrics.horizontalAdvance(delta_text);
         right_reserved = delta_width + 10;

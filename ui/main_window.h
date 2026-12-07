@@ -134,6 +134,8 @@ namespace vuprs
             void sendEnableScanCommand(const QString &reason);
             void clearData();
             void updateConnectionStatus(const QString &detail);
+            void updateConnectSpinner();
+            void updateConnectSpinnerState();
             void updateRecordingUi();
             void updateRecordPulse();
             void updateScanControlsUi();
@@ -279,6 +281,8 @@ namespace vuprs
             QTimer *dataTimer_ = nullptr;
             QTimer *statusTimer_ = nullptr;
             QTimer *recordPulseTimer_ = nullptr;
+            QTimer *connectSpinnerTimer_ = nullptr;
+            int connectSpinnerAngle_ = 0;
             QTimer *playbackTimer_ = nullptr;
             QTimer *scanPlaybackTimer_ = nullptr;
 
@@ -313,6 +317,7 @@ namespace vuprs
             QLabel *runningLabel_ = nullptr;
             QLabel *inferenceLabel_ = nullptr;
             QLabel *faultLabel_ = nullptr;
+            QLabel *protocolLabel_ = nullptr;
             QLabel *dataStatusLabel_ = nullptr;
             QLabel *saveStatusLabel_ = nullptr;
 

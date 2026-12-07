@@ -32,6 +32,9 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPen>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QProgressDialog>
 #include <QPushButton>
@@ -234,8 +237,12 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     this->recordPulseTimer_ = new QTimer(this);
     this->recordPulseTimer_->setInterval(40);
     connect(this->recordPulseTimer_, &QTimer::timeout, this, &MainWindow::updateRecordPulse);
+    this->connectSpinnerTimer_ = new QTimer(this);
+    this->connectSpinnerTimer_->setInterval(80);
+    connect(this->connectSpinnerTimer_, &QTimer::timeout, this, &MainWindow::updateConnectSpinner);
     this->updateRecordingUi();
     this->updateScanRecordingUi();
+    this->updateSpectrumControls();
     this->updateScanControlsUi();
     this->updateApplyFeedback();
     this->updateWaveformApplyFeedback();
@@ -353,10 +360,8 @@ void vuprs::client::MainWindow::buildUi()
     connection_buttons->addWidget(this->disconnectButton_);
     connection_form->addRow(connection_buttons);
     this->connectionLabel_ = new QLabel(I18N("未连接"));
-    this->serverInfoLabel_ = new QLabel(I18N("协议版本 1"));
+    this->serverInfoLabel_ = new QLabel;
     this->serverInfoLabel_->setWordWrap(true);
-    connection_form->addRow(this->connectionLabel_);
-    connection_form->addRow(this->serverInfoLabel_);
     this->disconnectButton_->setEnabled(false);
     this->boardButton_->setToolTip(
         I18N("使用设置中保存的板卡地址/端口连接; "
@@ -941,6 +946,7 @@ void vuprs::client::MainWindow::buildUi()
     this->runningLabel_ = new QLabel(I18N("运行: 否"));
     this->inferenceLabel_ = new QLabel(I18N("推理: 未就绪"));
     this->faultLabel_ = new QLabel(I18N("故障ID: -"));
+    this->protocolLabel_ = new QLabel(I18N("协议版本: 1"));
     this->scanStatusLabel_ = new QLabel(I18N("扫描: 未开启"));
     this->dataStatusLabel_ = new QLabel(I18N("接收: 0.0 fps | 字节 0"));
     this->dataStatusLabel_->setWordWrap(true);
@@ -952,8 +958,11 @@ void vuprs::client::MainWindow::buildUi()
     status_grid->addWidget(this->inferenceLabel_, 0, 1);
     status_grid->addWidget(this->faultLabel_, 1, 0);
     status_grid->addWidget(this->scanStatusLabel_, 1, 1);
-    status_grid->addWidget(this->dataStatusLabel_, 2, 0, 1, 2);
-    status_grid->addWidget(this->saveStatusLabel_, 3, 0, 1, 2);
+    status_grid->addWidget(this->protocolLabel_, 2, 0);
+    status_grid->addWidget(this->dataStatusLabel_, 3, 0, 1, 2);
+    status_grid->addWidget(this->saveStatusLabel_, 4, 0, 1, 2);
+    status_grid->addWidget(this->connectionLabel_, 5, 0, 1, 2);
+    status_grid->addWidget(this->serverInfoLabel_, 6, 0, 1, 2);
     this->systemStatusContent_ = new QWidget;
     auto *status_content_layout = new QVBoxLayout(this->systemStatusContent_);
     status_content_layout->setContentsMargins(0, 0, 0, 0);
@@ -1179,7 +1188,7 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *help_menu = new QMenu(this);
     QAction *github_action = help_menu->addAction(I18N("开发者 GitHub"));
-    github_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/link.svg"), kIconIdle, 16));
+    github_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/web.svg"), kIconIdle, 16));
     connect(github_action, &QAction::triggered, this, []()
             {
                 QDesktopServices::openUrl(
@@ -1196,7 +1205,7 @@ void vuprs::client::MainWindow::buildUi()
                              QString::fromLatin1(__DATE__)));
             });
     QAction *release_action = help_menu->addAction(I18N("发布说明"));
-    release_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
+    release_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/web.svg"), kIconIdle, 16));
     connect(release_action, &QAction::triggered, this, []()
             {
                 QDesktopServices::openUrl(QUrl(
@@ -1380,6 +1389,8 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
         this->connecting_ = true;
         this->setConnectingUi(true);
         this->updateConnectionStatus(I18N("连接中..."));
+        this->statusBar()->showMessage(I18N("连接中..."), 4000);
+        this->updateConnectSpinnerState();
         this->logMessage(LOG("连接状态: ") + I18n::englishText(detail));
         return;
     }
@@ -1399,14 +1410,24 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
             this->noteSettingsApplyFailure(I18N("连接已断开"));
     }
     this->setConnectedUi(connected);
-    this->updateConnectionStatus(connected ? I18N("已连接, 确认服务器身份...")
-                                           : I18n::text(detail));
+    if (connected)
+    {
+        this->updateConnectionStatus(I18N("已连接"));
+        this->serverInfoLabel_->clear();
+        this->statusBar()->showMessage(I18N("已连接, 确认服务器身份..."), 5000);
+    }
+    else
+    {
+        this->updateConnectionStatus(I18N("未连接"));
+        this->serverInfoLabel_->clear();
+        this->statusBar()->showMessage(I18n::text(detail), 5000);
+    }
+    this->updateConnectSpinnerState();
     this->updateApplyFeedback();
     this->logMessage(LOG("连接状态: ") + I18n::englishText(detail));
     if (connected)
     {
         this->clearData();
-        this->serverInfoLabel_->setText(I18N("等待服务器身份确认..."));
         this->sendCommand(QStringLiteral("ack"));
     }
     else
@@ -1460,8 +1481,12 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         {
             this->identityConfirmed_ = false;
             this->setConnectedUi(true);
-            this->updateConnectionStatus(I18N("服务器身份确认失败"));
-            this->serverInfoLabel_->setText(I18N("服务器身份确认失败: ") + info);
+            this->updateConnectionStatus(I18N("连接失败"));
+            this->serverInfoLabel_->clear();
+            this->connectSpinnerTimer_->stop();
+            SetButtonIcon(this->boardButton_, QStringLiteral("link"), kIconOnAccent);
+            this->statusBar()->showMessage(
+                I18N("服务器身份确认失败: %1").arg(info), 6000);
             this->logMessage(LOG("服务器身份确认失败: ") + info);
             if (this->settingsDialog_ != nullptr)
                 this->settingsDialog_->setServerReady(false);
@@ -1573,11 +1598,15 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         this->identityConfirmed_ = true;
         this->setConnectedUi(true);
         this->updateConnectionStatus(I18N("已连接"));
+        this->updateConnectSpinnerState();
+        this->updateStatusLabels();
+        this->statusBar()->showMessage(I18N("服务器身份已确认"), 4000);
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setServerReady(true);
         this->logMessage(LOG("服务器身份已确认: %1, 协议 %2")
                              .arg(version.isEmpty() ? LOG("未知") : version, protocol));
-        this->serverInfoLabel_->setText(I18N("服务器: %1  协议: %2").arg(version, protocol));
+        this->serverInfoLabel_->setText(I18N("服务器: %1").arg(
+            version.isEmpty() ? I18N("未知") : version));
         this->applyInferenceMetadata(params);
         const QJsonObject limits = params.value(QStringLiteral("limits")).toObject();
         if (!limits.isEmpty())
@@ -3449,13 +3478,14 @@ void vuprs::client::MainWindow::updateSpectrum()
         this->stftWidget_ == nullptr || !this->spectrumCard_->isVisible())
         return;
 
-    const bool stft_mode = this->spectrumTabs_ != nullptr &&
+    const bool playback = this->playbackActive_;
+    const bool stft_mode = playback && this->spectrumTabs_ != nullptr &&
                            this->spectrumTabs_->currentIndex() == 1;
     SpectrumWidget *widget = stft_mode ? this->stftWidget_ : this->spectrumWidget_;
-    widget->setFrequencyLimit(this->playbackActive_ ? this->playbackSpectrumMaxHz_ : 0.0);
+    widget->setFrequencyLimit(0.0);
 
-    const WaveformBuffer *buffer = this->playbackActive_ ? &this->playbackBuffer_
-                                                         : &this->waveformBuffer_;
+    const WaveformBuffer *buffer = playback ? &this->playbackBuffer_
+                                            : &this->waveformBuffer_;
     const double rate = buffer->sampleRateHz();
     if (rate <= 0.0 || buffer->count() <= 0)
     {
@@ -3466,11 +3496,6 @@ void vuprs::client::MainWindow::updateSpectrum()
     const qint64 first = buffer->firstSampleIndex();
     const qint64 last = buffer->lastSampleIndex();
     const qint64 view_span = std::max<qint64>(1, this->waveformWidget_->viewSpanSamples());
-    if (view_span < 256)
-    {
-        widget->setStatusMessage(I18N("数据过少"));
-        return;
-    }
     qint64 view_end = std::min<qint64>(
         last, this->waveformWidget_->viewStartSamples() + std::max<qint64>(1, view_span));
     if (view_end <= first)
@@ -3478,22 +3503,42 @@ void vuprs::client::MainWindow::updateSpectrum()
     const qint64 window_start = std::max<qint64>(
         first, this->waveformWidget_->viewStartSamples());
     const qint64 valid_points = std::max<qint64>(0, view_end - window_start);
-    if (valid_points < 16)
-        return;
 
     qint64 start = window_start;
     qint64 end = view_end;
-    if (!stft_mode)
+    if (!playback)
     {
-        const qint64 fs_half_points = std::max<qint64>(
+        // Runtime: fixed 0.5 s window ending at the latest visible sample.
+        const qint64 live_span = std::max<qint64>(
             2, static_cast<qint64>(std::llround(rate / 2.0)));
-        const qint64 fft_span = std::min<qint64>(
-            SpectrumWidget::kMaxInputSamples, std::min<qint64>(valid_points, fs_half_points));
-        start = std::max<qint64>(window_start, view_end - fft_span);
+        if (view_end - first < live_span)
+        {
+            widget->setStatusMessage(I18N("数据过少"));
+            return;
+        }
+        const qint64 span = std::min<qint64>(SpectrumWidget::kMaxInputSamples, live_span);
+        start = std::max<qint64>(first, view_end - span);
     }
-    else if (valid_points > SpectrumWidget::kMaxInputSamples)
+    else if (stft_mode)
     {
-        start = std::max<qint64>(window_start, view_end - SpectrumWidget::kMaxInputSamples);
+        if (valid_points > SpectrumWidget::kMaxInputSamples)
+            start = std::max<qint64>(window_start, view_end - SpectrumWidget::kMaxInputSamples);
+    }
+    else
+    {
+        if (view_span < 256)
+        {
+            widget->setStatusMessage(I18N("数据过少"));
+            return;
+        }
+        if (valid_points < 16)
+            return;
+        // Playback: analyse the whole displayed time range (at least 256 points).
+        const qint64 window_points = std::max<qint64>(256, view_span);
+        const qint64 fft_span = std::min<qint64>(
+            SpectrumWidget::kMaxInputSamples,
+            std::min<qint64>(valid_points, window_points));
+        start = std::max<qint64>(window_start, view_end - fft_span);
     }
     if (end <= start)
         return;
@@ -3576,6 +3621,12 @@ void vuprs::client::MainWindow::updateSpectrumControls()
 {
     if (this->spectrumPlaybackControls_ != nullptr)
         this->spectrumPlaybackControls_->setVisible(this->playbackActive_);
+    if (this->spectrumTabs_ != nullptr)
+    {
+        this->spectrumTabs_->setTabVisible(1, this->playbackActive_);
+        if (!this->playbackActive_ && this->spectrumTabs_->currentIndex() == 1)
+            this->spectrumTabs_->setCurrentIndex(0);
+    }
 }
 
 void vuprs::client::MainWindow::setConnectingUi(bool connecting)
@@ -3633,6 +3684,44 @@ void vuprs::client::MainWindow::updateConnectionStatus(const QString &detail)
     this->connectionLabel_->setPalette(palette);
 }
 
+void vuprs::client::MainWindow::updateConnectSpinner()
+{
+    if (this->boardButton_ == nullptr)
+        return;
+    this->connectSpinnerAngle_ = (this->connectSpinnerAngle_ + 30) % 360;
+    QPixmap pixmap(16, 16);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPen pen(kIconOnAccent, 2.0);
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
+    painter.drawArc(QRectF(2.0, 2.0, 12.0, 12.0),
+                    -this->connectSpinnerAngle_ * 16, 280 * 16);
+    painter.end();
+    this->boardButton_->setIcon(QIcon(pixmap));
+}
+
+void vuprs::client::MainWindow::updateConnectSpinnerState()
+{
+    if (this->connectSpinnerTimer_ == nullptr)
+        return;
+    const bool spinning = this->connecting_ ||
+                          (this->connected_ && !this->identityConfirmed_);
+    if (spinning)
+    {
+        if (!this->connectSpinnerTimer_->isActive())
+        {
+            this->connectSpinnerAngle_ = 0;
+            this->connectSpinnerTimer_->start();
+        }
+        this->updateConnectSpinner();
+        return;
+    }
+    this->connectSpinnerTimer_->stop();
+    SetButtonIcon(this->boardButton_, QStringLiteral("link"), kIconOnAccent);
+}
+
 void vuprs::client::MainWindow::clearData()
 {
     this->waveformBuffer_.clear();
@@ -3670,6 +3759,9 @@ void vuprs::client::MainWindow::updateStatusLabels()
 {
     this->runningLabel_->setText(I18N("运行: %1").arg(this->deviceRunning_ ? I18N("是") : I18N("否")));
     this->inferenceLabel_->setText(I18N("推理: %1").arg(this->inferenceReady_ ? I18N("可用") : I18N("未就绪")));
+    this->protocolLabel_->setText(
+        I18N("协议版本: %1")
+            .arg(this->serverProtocol_.isEmpty() ? QStringLiteral("1") : this->serverProtocol_));
     if (this->connected_)
     {
         if (this->faultValid_ && this->faultIdentity_ >= 0)
@@ -3804,20 +3896,19 @@ void vuprs::client::MainWindow::retranslateDynamicUi()
     if (!this->connected_)
     {
         this->updateConnectionStatus(I18N("未连接"));
-        this->serverInfoLabel_->setText(I18N("协议版本 1"));
+        this->serverInfoLabel_->clear();
     }
     else if (!this->identityConfirmed_)
     {
-        this->updateConnectionStatus(I18N("已连接, 确认服务器身份..."));
-        this->serverInfoLabel_->setText(I18N("等待服务器身份确认..."));
+        this->updateConnectionStatus(I18N("已连接"));
+        this->serverInfoLabel_->clear();
     }
     else
     {
         this->updateConnectionStatus(I18N("已连接"));
         this->serverInfoLabel_->setText(
-            I18N("服务器: %1  协议: %2")
-                .arg(this->serverVersion_.isEmpty() ? I18N("未知") : this->serverVersion_,
-                     this->serverProtocol_));
+            I18N("服务器: %1")
+                .arg(this->serverVersion_.isEmpty() ? I18N("未知") : this->serverVersion_));
     }
     this->beamformerCombo_->setToolTip(
         I18N("当前波束算法: %1 (协议值 %2). 可选 DCRCB, MVDR, CBF, No BF; "

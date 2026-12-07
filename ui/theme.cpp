@@ -53,29 +53,32 @@ QTabWidget#mainTabs QTabBar {
 }
 
 QTabWidget#mainTabs QTabBar::tab {
-    background: #1b232c;
-    color: #9fadbb;
-    border: 1px solid #34404c;
-    border-radius: 7px;
-    padding: 8px 18px;
+    background: #2a3540;
+    color: #d3dde6;
+    border: 1px solid #3f4c59;
+    border-radius: 6px;
+    padding: 4px 10px;
     margin-right: 6px;
     margin-bottom: 4px;
 }
 
 QTabWidget#mainTabs QTabBar::tab:selected {
-    background: #2b3b4c;
-    color: #d7e6f3;
-    border-color: #4e6d8a;
-    font-weight: 600;
+    background: #2a3540;
+    color: #d3dde6;
+    border: 2px solid #5b7fa2;
+    padding: 3px 9px;
 }
 
 QTabWidget#mainTabs QTabBar::tab:hover {
-    background: #25303b;
-    color: #d7e6f3;
+    background: #34414d;
+    border-color: #6c8aa6;
+    color: #e8f0f7;
 }
 
 QTabWidget#mainTabs QTabBar::tab:selected:hover {
-    background: #2b3b4c;
+    background: #2a3540;
+    color: #d3dde6;
+    border: 2px solid #5b7fa2;
 }
 
 QTabWidget#spectrumTabs {
@@ -387,9 +390,9 @@ QPlainTextEdit {
 }
 
 QPlainTextEdit#logView {
-    border: none;
-    border-radius: 0;
-    padding: 0;
+    border: 1px solid #34414e;
+    border-radius: 8px;
+    padding: 6px;
 }
 
 QSlider::groove:horizontal {
@@ -571,29 +574,32 @@ QTabWidget#mainTabs QTabBar {
 }
 
 QTabWidget#mainTabs QTabBar::tab {
-    background: #eef2f8;
-    color: #5a6a80;
-    border: 1px solid #d8e1ec;
-    border-radius: 7px;
-    padding: 8px 18px;
+    background: #ffffff;
+    color: #2b3a4d;
+    border: 1px solid #c9d5e3;
+    border-radius: 6px;
+    padding: 4px 10px;
     margin-right: 6px;
     margin-bottom: 4px;
 }
 
 QTabWidget#mainTabs QTabBar::tab:selected {
     background: #ffffff;
-    color: #2f5f95;
-    border-color: #3f6fa8;
-    font-weight: 600;
+    color: #2b3a4d;
+    border: 2px solid #3f6fa8;
+    padding: 3px 9px;
 }
 
 QTabWidget#mainTabs QTabBar::tab:hover {
-    background: #e7edf4;
+    background: #f3f6fa;
+    border-color: #8ba7c5;
     color: #2f5f95;
 }
 
 QTabWidget#mainTabs QTabBar::tab:selected:hover {
     background: #ffffff;
+    color: #2b3a4d;
+    border: 2px solid #3f6fa8;
 }
 
 QTabWidget#spectrumTabs {
@@ -882,9 +888,9 @@ QPlainTextEdit {
 }
 
 QPlainTextEdit#logView {
-    border: none;
-    border-radius: 0;
-    padding: 0;
+    border: 1px solid #d8e1ec;
+    border-radius: 8px;
+    padding: 6px;
 }
 
 QSlider::groove:horizontal {
