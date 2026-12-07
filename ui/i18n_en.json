@@ -446,5 +446,15 @@
   "协议版本: %1": "Protocol version: %1",
   "连接失败": "Connection failed",
   "服务器身份已确认": "Server identity confirmed",
-  "服务器身份确认失败: %1": "Server identity confirmation failed: %1"
+  "服务器身份确认失败: %1": "Server identity confirmation failed: %1",
+  "连接状态: %1": "Connection status: %1",
+  "频率范围": "Frequency range",
+  "应用间隔": "Apply interval",
+  "频率上限应大于下限": "The frequency upper bound must be greater than the lower bound.",
+  "频谱显示与导出的最低频率.": "Lower frequency bound for the spectrum display and export.",
+  "频谱显示与导出的最高频率.": "Upper frequency bound for the spectrum display and export.",
+  "时频图显示与导出的最低频率.": "Lower frequency bound for the STFT display and export.",
+  "时频图显示与导出的最高频率.": "Upper frequency bound for the STFT display and export.",
+  "应用频谱频率显示范围.": "Apply the spectrum frequency range.",
+  "应用时频图频率显示范围.": "Apply the STFT frequency range."
 }

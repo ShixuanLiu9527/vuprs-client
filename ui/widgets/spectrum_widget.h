@@ -43,7 +43,7 @@ namespace vuprs
 
         public:
             /** Upper bound for samples used by one FFT update. */
-            static constexpr int kMaxInputSamples = 262144;
+            static constexpr int kMaxInputSamples = 2097152;
 
             explicit SpectrumWidget(QWidget *parent = nullptr);
             ~SpectrumWidget() override;
@@ -57,7 +57,7 @@ namespace vuprs
             void setResampleRate(double targetRateHz);
             void setDisplayMode(SpectrumDisplayMode mode);
             void setStftIntervalSeconds(double seconds);
-            void setFrequencyLimit(double maxFrequencyHz);
+            void setFrequencyRange(double minHz, double maxHz);
 
             struct ExportData
             {
@@ -90,6 +90,7 @@ namespace vuprs
                 double resampleRateHz = 0.0;
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
+                double frequencyMinHz = 0.0;
                 double frequencyLimitHz = 0.0;
             };
 
@@ -98,6 +99,7 @@ namespace vuprs
                 QVector<double> frequencies;
                 QVector<double> magnitudes;
                 double sampleRateHz = 0.0;
+                double displayMinHz = 0.0;
                 double displayMaxHz = 0.0;
                 int sourceSamples = 0;
                 int fftSize = 0;

@@ -726,6 +726,31 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumWindowCombo_->setFocusPolicy(Qt::NoFocus);
     spectrum_control_row->addWidget(this->spectrumWindowCombo_);
 
+    spectrum_control_row->addWidget(new QLabel(I18N("频率范围")));
+    this->spectrumFreqMinSpin_ = new QDoubleSpinBox;
+    this->spectrumFreqMinSpin_->setRange(0.0, 1000000.0);
+    this->spectrumFreqMinSpin_->setDecimals(0);
+    this->spectrumFreqMinSpin_->setSuffix(QStringLiteral(" Hz"));
+    this->spectrumFreqMinSpin_->setMinimumWidth(88);
+    this->spectrumFreqMinSpin_->setValue(0.0);
+    this->spectrumFreqMinSpin_->setToolTip(I18N("频谱显示与导出的最低频率."));
+    spectrum_control_row->addWidget(this->spectrumFreqMinSpin_);
+    spectrum_control_row->addWidget(new QLabel(QStringLiteral("–")));
+    this->spectrumFreqMaxSpin_ = new QDoubleSpinBox;
+    this->spectrumFreqMaxSpin_->setRange(0.0, 1000000.0);
+    this->spectrumFreqMaxSpin_->setDecimals(0);
+    this->spectrumFreqMaxSpin_->setSuffix(QStringLiteral(" Hz"));
+    this->spectrumFreqMaxSpin_->setMinimumWidth(88);
+    this->spectrumFreqMaxSpin_->setValue(
+        std::max(1.0, this->algorithmValues_.upperFrequency));
+    this->spectrumFreqMaxSpin_->setToolTip(I18N("频谱显示与导出的最高频率."));
+    spectrum_control_row->addWidget(this->spectrumFreqMaxSpin_);
+    this->spectrumFreqApplyButton_ = MakeButton(I18N("应用"));
+    this->spectrumFreqApplyButton_->setProperty("accent", true);
+    SetButtonIcon(this->spectrumFreqApplyButton_, QStringLiteral("apply"), kIconOnAccent);
+    this->spectrumFreqApplyButton_->setToolTip(I18N("应用频谱频率显示范围."));
+    spectrum_control_row->addWidget(this->spectrumFreqApplyButton_);
+
     this->spectrumPlaybackControls_ = new QWidget;
     auto *spectrum_playback_layout = new QHBoxLayout(this->spectrumPlaybackControls_);
     spectrum_playback_layout->setContentsMargins(0, 0, 0, 0);
@@ -801,12 +826,37 @@ void vuprs::client::MainWindow::buildUi()
     this->stftIntervalSpin_->setMinimumWidth(80);
     this->stftIntervalSpin_->setToolTip(I18N("STFT 相邻帧的时间间隔."));
     stft_control_row->addWidget(this->stftIntervalSpin_);
-    this->stftApplyButton_ = MakeButton(I18N("应用"));
+    this->stftApplyButton_ = MakeButton(I18N("应用间隔"));
     this->stftApplyButton_->setProperty("accent", true);
     SetButtonIcon(this->stftApplyButton_, QStringLiteral("apply"), kIconOnAccent);
     this->stftApplyButton_->setToolTip(
         I18N("应用 STFT 窗函数、去均值与间隔设置并重新计算."));
     stft_control_row->addWidget(this->stftApplyButton_);
+
+    stft_control_row->addWidget(new QLabel(I18N("频率范围")));
+    this->stftFreqMinSpin_ = new QDoubleSpinBox;
+    this->stftFreqMinSpin_->setRange(0.0, 1000000.0);
+    this->stftFreqMinSpin_->setDecimals(0);
+    this->stftFreqMinSpin_->setSuffix(QStringLiteral(" Hz"));
+    this->stftFreqMinSpin_->setMinimumWidth(88);
+    this->stftFreqMinSpin_->setValue(0.0);
+    this->stftFreqMinSpin_->setToolTip(I18N("时频图显示与导出的最低频率."));
+    stft_control_row->addWidget(this->stftFreqMinSpin_);
+    stft_control_row->addWidget(new QLabel(QStringLiteral("–")));
+    this->stftFreqMaxSpin_ = new QDoubleSpinBox;
+    this->stftFreqMaxSpin_->setRange(0.0, 1000000.0);
+    this->stftFreqMaxSpin_->setDecimals(0);
+    this->stftFreqMaxSpin_->setSuffix(QStringLiteral(" Hz"));
+    this->stftFreqMaxSpin_->setMinimumWidth(88);
+    this->stftFreqMaxSpin_->setValue(
+        std::max(1.0, this->algorithmValues_.upperFrequency));
+    this->stftFreqMaxSpin_->setToolTip(I18N("时频图显示与导出的最高频率."));
+    stft_control_row->addWidget(this->stftFreqMaxSpin_);
+    this->stftFreqApplyButton_ = MakeButton(I18N("应用"));
+    this->stftFreqApplyButton_->setProperty("accent", true);
+    SetButtonIcon(this->stftFreqApplyButton_, QStringLiteral("apply"), kIconOnAccent);
+    this->stftFreqApplyButton_->setToolTip(I18N("应用时频图频率显示范围."));
+    stft_control_row->addWidget(this->stftFreqApplyButton_);
     auto *stft_export_button = MakeButton(I18N("导出 PNG..."));
     stft_export_button->setToolTip(
         I18N("将当前时频图导出为 PNG; 图片包含时间轴、频率轴及单位."));
@@ -814,6 +864,10 @@ void vuprs::client::MainWindow::buildUi()
     stft_control_row->addStretch(1);
     this->stftWidget_ = new SpectrumWidget;
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
+    const double initial_frequency_max =
+        std::max(1.0, this->algorithmValues_.upperFrequency);
+    this->spectrumWidget_->setFrequencyRange(0.0, initial_frequency_max);
+    this->stftWidget_->setFrequencyRange(0.0, initial_frequency_max);
     stft_page_layout->addLayout(stft_control_row);
     stft_page_layout->addWidget(this->stftWidget_, 1);
     this->spectrumTabs_->addTab(stft_page, QStringLiteral("STFT"));
@@ -1145,6 +1199,30 @@ void vuprs::client::MainWindow::buildUi()
             });
     connect(this->stftApplyButton_, &QPushButton::clicked, this, [this]()
             { this->applyStftSettings(); });
+    connect(this->spectrumFreqApplyButton_, &QPushButton::clicked, this, [this]()
+            {
+                const double min_hz = this->spectrumFreqMinSpin_->value();
+                const double max_hz = this->spectrumFreqMaxSpin_->value();
+                if (max_hz <= min_hz)
+                {
+                    this->statusBar()->showMessage(I18N("频率上限应大于下限"), 4000);
+                    return;
+                }
+                this->spectrumWidget_->setFrequencyRange(min_hz, max_hz);
+                this->updateSpectrum();
+            });
+    connect(this->stftFreqApplyButton_, &QPushButton::clicked, this, [this]()
+            {
+                const double min_hz = this->stftFreqMinSpin_->value();
+                const double max_hz = this->stftFreqMaxSpin_->value();
+                if (max_hz <= min_hz)
+                {
+                    this->statusBar()->showMessage(I18N("频率上限应大于下限"), 4000);
+                    return;
+                }
+                this->stftWidget_->setFrequencyRange(min_hz, max_hz);
+                this->updateSpectrum();
+            });
     connect(spectrum_export_button, &QPushButton::clicked,
             this, &MainWindow::onExportSpectrumCsv);
     connect(stft_export_button, &QPushButton::clicked,
@@ -3482,7 +3560,6 @@ void vuprs::client::MainWindow::updateSpectrum()
     const bool stft_mode = playback && this->spectrumTabs_ != nullptr &&
                            this->spectrumTabs_->currentIndex() == 1;
     SpectrumWidget *widget = stft_mode ? this->stftWidget_ : this->spectrumWidget_;
-    widget->setFrequencyLimit(0.0);
 
     const WaveformBuffer *buffer = playback ? &this->playbackBuffer_
                                             : &this->waveformBuffer_;
@@ -3521,8 +3598,7 @@ void vuprs::client::MainWindow::updateSpectrum()
     }
     else if (stft_mode)
     {
-        if (valid_points > SpectrumWidget::kMaxInputSamples)
-            start = std::max<qint64>(window_start, view_end - SpectrumWidget::kMaxInputSamples);
+        // Playback STFT uses the same full time range as the waveform.
     }
     else
     {
@@ -3635,7 +3711,7 @@ void vuprs::client::MainWindow::setConnectingUi(bool connecting)
         return;
     this->boardButton_->setEnabled(false);
     this->disconnectButton_->setEnabled(false);
-    this->connectionLabel_->setText(I18N("连接中..."));
+    this->updateConnectionStatus(I18N("连接中..."));
     this->updateConnectionButtons();
 }
 
@@ -3677,7 +3753,7 @@ void vuprs::client::MainWindow::setConnectedUi(bool connected)
 
 void vuprs::client::MainWindow::updateConnectionStatus(const QString &detail)
 {
-    this->connectionLabel_->setText(detail);
+    this->connectionLabel_->setText(I18N("连接状态: %1").arg(detail));
     QPalette palette = this->connectionLabel_->palette();
     palette.setColor(QPalette::WindowText,
                      this->serverReady() ? QColor(21, 128, 61) : QColor(180, 83, 9));

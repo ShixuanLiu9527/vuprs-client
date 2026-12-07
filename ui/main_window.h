@@ -328,6 +328,9 @@ namespace vuprs
             QPushButton *yApplyButton_ = nullptr;
             QPushButton *spectrumToggleButton_ = nullptr;
             QComboBox *spectrumWindowCombo_ = nullptr;
+            QDoubleSpinBox *spectrumFreqMinSpin_ = nullptr;
+            QDoubleSpinBox *spectrumFreqMaxSpin_ = nullptr;
+            QPushButton *spectrumFreqApplyButton_ = nullptr;
             QWidget *spectrumPlaybackControls_ = nullptr;
             QPushButton *spectrumRemoveDcButton_ = nullptr;
             QPushButton *spectrumResampleButton_ = nullptr;
@@ -340,6 +343,9 @@ namespace vuprs
             QLabel *stftIntervalLabel_ = nullptr;
             QSpinBox *stftIntervalSpin_ = nullptr;
             QPushButton *stftApplyButton_ = nullptr;
+            QDoubleSpinBox *stftFreqMinSpin_ = nullptr;
+            QDoubleSpinBox *stftFreqMaxSpin_ = nullptr;
+            QPushButton *stftFreqApplyButton_ = nullptr;
             bool stftSettingsDirty_ = false;
             double spectrumResampleRateHz_ = 0.0;
             double playbackSpectrumMaxHz_ = 0.0;
