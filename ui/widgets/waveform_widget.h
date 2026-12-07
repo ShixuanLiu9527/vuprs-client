@@ -106,6 +106,7 @@ namespace vuprs
             double measureA_ = 1.0 / 3.0;
             double measureB_ = 2.0 / 3.0;
             int measureDrag_ = 0;
+            int measureHover_ = 0;
         };
     }
 }
