@@ -47,6 +47,7 @@ namespace vuprs
             YMode yMode() const { return this->yMode_; }
             void setYFixedRange(double minimum, double maximum);
             void setYZeroRange(double amplitude);
+            void setMeasureCursorsVisible(bool visible);
 
         signals:
             void autoFollowChanged(bool enabled);
@@ -77,7 +78,9 @@ namespace vuprs
             void yRangeForView(qint64 first, qint64 last, float *minimum, float *maximum) const;
             void drawPlayhead(QPainter &painter);
             void drawSelection(QPainter &painter);
+            void drawMeasureCursors(QPainter &painter);
             void drawOverlay(QPainter &painter);
+            int measureCursorAt(const QPoint &position) const;
 
             WaveformBuffer *buffer_ = nullptr;
             bool autoFollow_ = true;
@@ -101,6 +104,11 @@ namespace vuprs
             qint64 selectionAnchorSample_ = 0;
             qint64 selectionCurrentSample_ = 0;
             int selectionAnchorX_ = 0;
+            double measureA_ = 1.0 / 3.0;
+            double measureB_ = 2.0 / 3.0;
+            int measureDrag_ = 0;
+            int measureHover_ = 0;
+            bool measureCursorsVisible_ = false;
         };
     }
 }

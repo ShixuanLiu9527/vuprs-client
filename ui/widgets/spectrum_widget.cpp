@@ -21,6 +21,8 @@ namespace
     const QColor kAxis(170, 190, 210);
     const QColor kText(225, 235, 245);
     const QColor kCurve(70, 210, 180);
+    const QColor kStftA(255, 159, 67);
+    const QColor kStftB(179, 136, 255);
     constexpr double kPi = 3.14159265358979323846;
     constexpr int kStftFrameSize = 1024;
     constexpr int kMaxStftFrames = 2000;
@@ -182,6 +184,8 @@ void vuprs::client::SpectrumWidget::setStatusMessage(const QString &message)
         this->statusMessage_ = message;
         this->cursorVisible_ = false;
         this->cursorDragging_ = false;
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
         ++this->resultGeneration_;
     }
     this->update();
@@ -198,6 +202,8 @@ void vuprs::client::SpectrumWidget::clear()
         this->statusMessage_.clear();
         this->cursorVisible_ = false;
         this->cursorDragging_ = false;
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
         ++this->resultGeneration_;
     }
     this->update();
@@ -237,12 +243,42 @@ void vuprs::client::SpectrumWidget::setStftIntervalSeconds(double seconds)
                                               : 0.02;
 }
 
-void vuprs::client::SpectrumWidget::setFrequencyLimit(double maxFrequencyHz)
+void vuprs::client::SpectrumWidget::setTimeOffsetSeconds(double seconds)
 {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    this->settings_.frequencyLimitHz = std::isfinite(maxFrequencyHz) && maxFrequencyHz > 0.0
-                                           ? maxFrequencyHz
-                                           : 0.0;
+    this->settings_.timeOffsetSeconds =
+        std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
+}
+
+void vuprs::client::SpectrumWidget::setStftPowerMode(bool powerDb)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.stftPowerDb = powerDb;
+}
+
+void vuprs::client::SpectrumWidget::setStftMeasureCursorsVisible(bool visible)
+{
+    this->stftMeasureCursorsVisible_ = visible;
+    if (!visible)
+    {
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
+        this->unsetCursor();
+    }
+    this->update();
+}
+
+void vuprs::client::SpectrumWidget::setFrequencyRange(double minHz, double maxHz)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (!std::isfinite(minHz) || minHz < 0.0)
+        minHz = 0.0;
+    if (!std::isfinite(maxHz) || maxHz < 0.0)
+        maxHz = 0.0;
+    if (maxHz > 0.0 && maxHz <= minHz)
+        maxHz = minHz + 1.0;
+    this->settings_.frequencyMinHz = minHz;
+    this->settings_.frequencyLimitHz = maxHz;
 }
 
 bool vuprs::client::SpectrumWidget::hasData() const
@@ -349,11 +385,6 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     double effectiveRate = sampleRateHz;
     std::vector<double> data = ResampleSamples(samples, sampleRateHz,
                                                settings.resampleRateHz, &effectiveRate);
-    if (static_cast<int>(data.size()) > kMaxInputSamples)
-    {
-        data.erase(data.begin(),
-                   data.begin() + (static_cast<int>(data.size()) - kMaxInputSamples));
-    }
     if (data.size() < 2)
         return result;
 
@@ -361,6 +392,12 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::compute(
     result.sourceSamples = static_cast<int>(data.size());
     if (settings.displayMode == SpectrumDisplayMode::Stft)
         return this->computeStft(data, effectiveRate, settings);
+    if (static_cast<int>(data.size()) > kMaxInputSamples)
+    {
+        data.erase(data.begin(),
+                   data.begin() + (static_cast<int>(data.size()) - kMaxInputSamples));
+    }
+    result.sourceSamples = static_cast<int>(data.size());
     return this->computeSpectrum(data, effectiveRate, settings);
 }
 
@@ -427,15 +464,20 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeSpec
     const fftw_complex *spectrum = static_cast<const fftw_complex *>(this->planOutput_);
     const int all_bins = fft_size / 2 + 1;
     const double nyquist = sampleRateHz / 2.0;
-    const double max_hz = settings.frequencyLimitHz > 0.0
-                              ? std::min(settings.frequencyLimitHz, nyquist)
-                              : nyquist;
+    const double min_hz = std::clamp(settings.frequencyMinHz, 0.0, nyquist);
+    double max_hz = settings.frequencyLimitHz > 0.0
+                        ? std::min(settings.frequencyLimitHz, nyquist)
+                        : nyquist;
+    if (max_hz <= min_hz)
+        max_hz = std::min(nyquist, min_hz + 1.0);
+    int first_bin = static_cast<int>(std::floor(min_hz * fft_size / sampleRateHz));
+    first_bin = std::max(0, std::min(all_bins - 1, first_bin));
     int last_bin = static_cast<int>(std::floor(max_hz * fft_size / sampleRateHz));
-    last_bin = std::max(1, std::min(all_bins - 1, last_bin));
+    last_bin = std::max(first_bin, std::min(all_bins - 1, last_bin));
 
-    result.frequencies.reserve(last_bin + 1);
-    result.magnitudes.reserve(last_bin + 1);
-    for (int k = 0; k <= last_bin; ++k)
+    result.frequencies.reserve(last_bin - first_bin + 1);
+    result.magnitudes.reserve(last_bin - first_bin + 1);
+    for (int k = first_bin; k <= last_bin; ++k)
     {
         const double magnitude =
             std::sqrt(spectrum[k][0] * spectrum[k][0] + spectrum[k][1] * spectrum[k][1]) /
@@ -444,7 +486,8 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeSpec
         result.frequencies.push_back(static_cast<double>(k) * sampleRateHz / fft_size);
         result.magnitudes.push_back(magnitude * gain);
     }
-    result.displayMaxHz = result.frequencies.isEmpty() ? 0.0 : result.frequencies.last();
+    result.displayMinHz = min_hz;
+    result.displayMaxHz = max_hz;
     return result;
 }
 
@@ -462,19 +505,29 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     if (frame_size < 16)
         return result;
     result.fftSize = frame_size;
+    result.stftStartSeconds = settings.timeOffsetSeconds;
     result.stftDurationSeconds = static_cast<double>(samples.size()) / sampleRateHz;
 
     const double nyquist = sampleRateHz / 2.0;
-    const double max_hz = settings.frequencyLimitHz > 0.0
-                              ? std::min(settings.frequencyLimitHz, nyquist)
-                              : nyquist;
-    int bins = static_cast<int>(std::floor(max_hz * frame_size / sampleRateHz)) + 1;
-    bins = std::max(2, std::min(frame_size / 2 + 1, bins));
+    const double min_hz = std::clamp(settings.frequencyMinHz, 0.0, nyquist);
+    double max_hz = settings.frequencyLimitHz > 0.0
+                        ? std::min(settings.frequencyLimitHz, nyquist)
+                        : nyquist;
+    if (max_hz <= min_hz)
+        max_hz = std::min(nyquist, min_hz + 1.0);
+    const int all_bins = frame_size / 2 + 1;
+    int first_bin = static_cast<int>(std::floor(min_hz * frame_size / sampleRateHz));
+    first_bin = std::max(0, std::min(all_bins - 1, first_bin));
+    int last_bin = static_cast<int>(std::floor(max_hz * frame_size / sampleRateHz));
+    last_bin = std::max(first_bin, std::min(all_bins - 1, last_bin));
+    const int bins = last_bin - first_bin + 1;
     result.stftBins = bins;
     result.stftFrequencies.resize(bins);
     for (int k = 0; k < bins; ++k)
-        result.stftFrequencies[k] = static_cast<double>(k) * sampleRateHz / frame_size;
-    result.displayMaxHz = result.stftFrequencies.last();
+        result.stftFrequencies[k] =
+            static_cast<double>(first_bin + k) * sampleRateHz / frame_size;
+    result.displayMinHz = min_hz;
+    result.displayMaxHz = max_hz;
 
     int hop = std::max(1, static_cast<int>(std::llround(
         std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
@@ -537,10 +590,11 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
         result.stftTimes.push_back((static_cast<double>(start) + frame_size * 0.5) / sampleRateHz);
         for (int k = 0; k < bins; ++k)
         {
+            const int bin = first_bin + k;
             const double magnitude =
-                std::sqrt(output[k][0] * output[k][0] + output[k][1] * output[k][1]) /
+                std::sqrt(output[bin][0] * output[bin][0] + output[bin][1] * output[bin][1]) /
                 (window_sum * 0.5);
-            const double gain = (k == 0 || k == frame_size / 2) ? 1.0 : 2.0;
+            const double gain = (bin == 0 || bin == frame_size / 2) ? 1.0 : 2.0;
             const float value = static_cast<float>(magnitude * gain);
             result.stftMagnitudes[frame * bins + k] = value;
             result.stftMaxMagnitude = std::max(result.stftMaxMagnitude, static_cast<double>(value));
@@ -574,8 +628,97 @@ QRect vuprs::client::SpectrumWidget::plotRectForSize(const QSize &size) const
                  std::max(40, size.height() - 64));
 }
 
+QRect vuprs::client::SpectrumWidget::stftHeatRect() const
+{
+    QRect heat = this->plotRect();
+    if (heat.width() > 180)
+        heat.setWidth(heat.width() - 68);
+    return heat;
+}
+
+bool vuprs::client::SpectrumWidget::stftMode() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->settings_.displayMode == SpectrumDisplayMode::Stft;
+}
+
+int vuprs::client::SpectrumWidget::stftMeasureCursorAt(const QPoint &position) const
+{
+    const QRect heat = this->stftHeatRect();
+    if (!heat.contains(position))
+        return 0;
+    const int ax = heat.left() + qRound(this->stftCursorA_ * std::max(1, heat.width() - 1));
+    const int bx = heat.left() + qRound(this->stftCursorB_ * std::max(1, heat.width() - 1));
+    if (qAbs(position.x() - ax) <= 6)
+        return 1;
+    if (qAbs(position.x() - bx) <= 6)
+        return 2;
+    return 0;
+}
+
+void vuprs::client::SpectrumWidget::drawStftMeasureCursors(QPainter &painter,
+                                                           const QRect &heat)
+{
+    if (heat.width() <= 1)
+        return;
+    const auto draw_one = [&](double fraction, const QColor &color,
+                              const QString &label, bool active)
+    {
+        const int x = heat.left() +
+                      qRound(fraction * std::max(1, heat.width() - 1));
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(QPen(active ? color.lighter(145) : color,
+                            active ? 2.4 : 1.2, Qt::DashLine));
+        painter.drawLine(x, heat.top(), x, heat.bottom());
+        const QRectF label_rect(x - (active ? 12 : 9), heat.top() + 2,
+                                active ? 24 : 18, active ? 18 : 16);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(active ? color.lighter(120) : color);
+        painter.drawRoundedRect(label_rect, 3, 3);
+        if (active)
+        {
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(QColor(255, 255, 255, 210), 1.0));
+            painter.drawRoundedRect(label_rect.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4);
+        }
+        painter.setPen(QColor(16, 24, 32));
+        painter.setFont(this->font());
+        painter.drawText(label_rect, Qt::AlignCenter, label);
+        painter.setBrush(Qt::NoBrush);
+    };
+    const bool a_active = this->stftMeasureDrag_ == 1 ||
+                          (this->stftMeasureDrag_ == 0 && this->stftMeasureHover_ == 1);
+    const bool b_active = this->stftMeasureDrag_ == 2 ||
+                          (this->stftMeasureDrag_ == 0 && this->stftMeasureHover_ == 2);
+    draw_one(this->stftCursorA_, kStftA, QStringLiteral("A"), a_active);
+    draw_one(this->stftCursorB_, kStftB, QStringLiteral("B"), b_active);
+}
+
 void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (event->button() == Qt::LeftButton)
+        {
+            const QRect heat = this->stftHeatRect();
+            const QPoint position = event->position().toPoint();
+            if (heat.contains(position) && this->stftMeasureCursorsVisible_)
+            {
+                const int hit = this->stftMeasureCursorAt(position);
+                if (hit != 0)
+                {
+                    this->stftMeasureDrag_ = hit;
+                    this->stftMeasureHover_ = hit;
+                    this->setCursor(Qt::SplitHCursor);
+                    this->update();
+                    event->accept();
+                    return;
+                }
+            }
+        }
+        QWidget::mousePressEvent(event);
+        return;
+    }
     const QRect plot = this->plotRect();
     if (event->button() == Qt::LeftButton &&
         plot.contains(event->position().toPoint()))
@@ -592,6 +735,36 @@ void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        const QRect heat = this->stftHeatRect();
+        const QPoint position = event->position().toPoint();
+        if (this->stftMeasureDrag_ != 0)
+        {
+            const double fraction = std::clamp(
+                static_cast<double>(position.x() - heat.left()) /
+                    std::max(1, heat.width() - 1),
+                0.0, 1.0);
+            if (this->stftMeasureDrag_ == 1)
+                this->stftCursorA_ = fraction;
+            else
+                this->stftCursorB_ = fraction;
+            this->stftMeasureHover_ = this->stftMeasureDrag_;
+            this->update();
+            event->accept();
+            return;
+        }
+        this->stftMeasureHover_ = this->stftMeasureCursorsVisible_
+                                      ? this->stftMeasureCursorAt(position)
+                                      : 0;
+        if (this->stftMeasureHover_ != 0)
+            this->setCursor(Qt::SplitHCursor);
+        else
+            this->unsetCursor();
+        this->update();
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
     const QRect plot = this->plotRect();
     const int x = event->position().toPoint().x();
     if (this->cursorDragging_)
@@ -618,6 +791,26 @@ void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (event->button() == Qt::LeftButton && this->stftMeasureDrag_ != 0)
+        {
+            this->stftMeasureDrag_ = 0;
+            this->stftMeasureHover_ =
+                this->stftMeasureCursorsVisible_
+                    ? this->stftMeasureCursorAt(event->position().toPoint())
+                    : 0;
+            if (this->stftMeasureHover_ != 0)
+                this->setCursor(Qt::SplitHCursor);
+            else
+                this->unsetCursor();
+            this->update();
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
+        return;
+    }
     if (event->button() == Qt::LeftButton && this->cursorDragging_)
     {
         this->cursorDragging_ = false;
@@ -629,6 +822,17 @@ void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::leaveEvent(QEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (this->stftMeasureDrag_ == 0)
+        {
+            this->stftMeasureHover_ = 0;
+            this->unsetCursor();
+            this->update();
+        }
+        QWidget::leaveEvent(event);
+        return;
+    }
     if (!this->cursorDragging_)
     {
         this->cursorVisible_ = false;
@@ -656,12 +860,14 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
     bool has_data = false;
     QString status_message;
     SpectrumDisplayMode mode = SpectrumDisplayMode::Spectrum;
+    bool stft_power_db = true;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         result = this->result_;
         has_data = this->hasData_;
         status_message = this->statusMessage_;
         mode = this->settings_.displayMode;
+        stft_power_db = this->settings_.stftPowerDb;
     }
 
     painter.setPen(kText);
@@ -696,13 +902,27 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         const double maximum = result.stftMaxMagnitude > 0.0
                                    ? result.stftMaxMagnitude
                                    : 1.0;
+        const double max_db = 20.0 * std::log10(std::max(1e-12, maximum));
+        const double floor_db = max_db - 60.0;
         QImage image(cols, rows, QImage::Format_RGB32);
         for (int frame = 0; frame < cols; ++frame)
         {
             for (int bin = 0; bin < rows; ++bin)
             {
                 const float value = result.stftMagnitudes.value(frame * rows + bin, 0.0f);
-                const double normalized = std::max(0.0, std::min(1.0, value / maximum));
+                double normalized = 0.0;
+                if (stft_power_db)
+                {
+                    const double value_db =
+                        20.0 * std::log10(std::max(1e-12, static_cast<double>(value)));
+                    normalized =
+                        std::max(0.0, std::min(1.0, (value_db - floor_db) / 60.0));
+                }
+                else
+                {
+                    normalized =
+                        std::max(0.0, std::min(1.0, value / maximum));
+                }
                 image.setPixelColor(frame, rows - 1 - bin, StftColor(normalized));
             }
         }
@@ -713,13 +933,17 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         const double max_frequency = result.displayMaxHz > 0.0
                                          ? result.displayMaxHz
                                          : result.sampleRateHz / 2.0;
+        const double min_frequency =
+            std::clamp(result.displayMinHz, 0.0, max_frequency);
+        const double frequency_span = std::max(1e-9, max_frequency - min_frequency);
         painter.setPen(QPen(kGrid, 1));
         painter.drawRect(heat);
         for (int i = 0; i <= 4; ++i)
         {
             const int y = heat.top() + heat.height() * i / 4;
             painter.setPen(kAxis);
-            QString frequency_text = FormatFrequency(max_frequency * (4 - i) / 4.0);
+            QString frequency_text = FormatFrequency(
+                min_frequency + frequency_span * (4 - i) / 4.0);
             if (i == 0)
                 frequency_text += QStringLiteral(" Hz");
             painter.drawText(QRect(2, y - 9, heat.left() - 8, 18),
@@ -729,7 +953,9 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.drawText(QRect(x - 36, heat.bottom() + 4, 72, 16),
                              Qt::AlignHCenter | Qt::AlignTop,
                              QStringLiteral("%1 s").arg(
-                                 result.stftDurationSeconds * i / 4.0, 0, 'f', 2));
+                                 result.stftStartSeconds +
+                                     result.stftDurationSeconds * i / 4.0,
+                                 0, 'f', 2));
         }
 
         if (show_bar)
@@ -745,12 +971,37 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.setPen(QPen(kGrid, 1));
             painter.drawRect(bar);
             painter.setPen(kAxis);
-            painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 60, 16),
-                             Qt::AlignLeft | Qt::AlignVCenter,
-                             QString::number(maximum, 'e', 1));
-            painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
-                             Qt::AlignLeft | Qt::AlignVCenter,
-                             QStringLiteral("0"));
+            if (stft_power_db)
+            {
+                painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 70, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("%1 dB").arg(max_db, 0, 'f', 1));
+                painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 70, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("%1 dB").arg(floor_db, 0, 'f', 1));
+            }
+            else
+            {
+                painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 60, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QString::number(maximum, 'e', 1));
+                painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("0"));
+            }
+        }
+        if (drawCursor && this->stftMeasureCursorsVisible_)
+        {
+            this->drawStftMeasureCursors(painter, heat);
+            const double delta_seconds =
+                std::abs(this->stftCursorB_ - this->stftCursorA_) *
+                result.stftDurationSeconds;
+            const QString delta_text =
+                QStringLiteral("Δt=%1 s").arg(delta_seconds, 0, 'f', 3);
+            painter.setPen(kAxis);
+            painter.setFont(this->font());
+            painter.drawText(QRect(0, 6, size.width() - 16, 18),
+                             Qt::AlignRight | Qt::AlignVCenter, delta_text);
         }
         return;
     }
@@ -783,6 +1034,9 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
     const double max_frequency = result.displayMaxHz > 0.0
                                      ? result.displayMaxHz
                                      : result.sampleRateHz / 2.0;
+    const double min_frequency =
+        std::clamp(result.displayMinHz, 0.0, max_frequency);
+    const double frequency_span = std::max(1e-9, max_frequency - min_frequency);
     for (int i = 0; i <= 4; ++i)
     {
         const int x = plot.left() + plot.width() * i / 4;
@@ -791,7 +1045,7 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         painter.setPen(kAxis);
         painter.drawText(QRect(x - 30, plot.bottom() + 4, 60, 16),
                          Qt::AlignHCenter | Qt::AlignTop,
-                         FormatFrequency(max_frequency * i / 4.0));
+                         FormatFrequency(min_frequency + frequency_span * i / 4.0));
     }
 
     const int bins = result.magnitudes.size();
@@ -812,8 +1066,9 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             peak = std::max(peak, result.magnitudes[bin]);
         const double frequency = result.frequencies.value(
             std::min(bin_end - 1, bins - 1), 0.0);
-        const double x = plot.left() +
-                         plot.width() * frequency / std::max(1.0, max_frequency);
+        const double frequency_ratio = std::clamp(
+            (frequency - min_frequency) / frequency_span, 0.0, 1.0);
+        const double x = plot.left() + plot.width() * frequency_ratio;
         const double clamped = std::max(min_value, std::min(max_value, peak));
         const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;
         if (!started)
@@ -833,10 +1088,12 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
     if (drawCursor && this->cursorVisible_ && this->cursorX_ >= plot.left() &&
         this->cursorX_ <= plot.right())
     {
-        const double frequency = static_cast<double>(this->cursorX_ - plot.left()) /
-                                 std::max(1, plot.width()) * max_frequency;
+        const double frequency = min_frequency +
+                                 static_cast<double>(this->cursorX_ - plot.left()) /
+                                     std::max(1, plot.width()) * frequency_span;
         const int bin = std::max(0, std::min(
-            bins - 1, static_cast<int>(std::lround(frequency / std::max(1.0, max_frequency) * (bins - 1)))));
+            bins - 1, static_cast<int>(std::lround(
+                          (frequency - min_frequency) / frequency_span * (bins - 1)))));
         const double magnitude = result.magnitudes[bin];
         const double clamped = std::max(min_value, std::min(max_value, magnitude));
         const double y = plot.bottom() - plot.height() * (clamped - min_value) / value_span;

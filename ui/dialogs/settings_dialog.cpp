@@ -317,10 +317,26 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     interface_form->addRow(I18N("语言"), this->languageCombo_);
     interface_form->addRow(I18N("主题"), theme_row);
     interface_form->addRow(MakeHint(I18N("语言和主题修改后立即生效.")));
+    connect(this->languageCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int)
+            {
+                const QString language = this->languageCombo_->currentData().toString();
+                if (!language.isEmpty() && language != I18n::language())
+                    I18n::setLanguage(language);
+            });
     connect(this->themeSwitch_, &QAbstractButton::toggled, this, [this](bool checked)
             {
                 this->themeValueLabel_->setText(checked ? I18N("深色") : I18N("浅色"));
                 this->markDirty();
+                const QString theme = checked ? QStringLiteral("dark")
+                                              : QStringLiteral("light");
+                if (theme != QSettings().value(QStringLiteral("ui/theme"),
+                                               QStringLiteral("dark")).toString())
+                {
+                    QSettings().setValue(QStringLiteral("ui/theme"), theme);
+                    qApp->setStyleSheet(
+                        vuprs::client::appStyleSheet(checked));
+                }
             });
     software_layout->addWidget(interface_panel);
     software_layout->addStretch(1);

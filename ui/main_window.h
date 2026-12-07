@@ -87,6 +87,7 @@ namespace vuprs
             void onScanModeChanged(int index);
             void onRecordClicked();
             void onOpenPlayback();
+            void onOpenMediaFile();
             void onExportPlaybackCsv();
             void onExportSpectrumCsv();
             void onExportStftPng();
@@ -133,7 +134,10 @@ namespace vuprs
             void sendEnableScanCommand(const QString &reason);
             void clearData();
             void updateConnectionStatus(const QString &detail);
+            void updateConnectSpinner();
+            void updateConnectSpinnerState();
             void updateRecordingUi();
+            void updateRecordPulse();
             void updateScanControlsUi();
             void updateThreeDView(bool enabled);
             void retranslateDynamicUi();
@@ -276,6 +280,9 @@ namespace vuprs
 
             QTimer *dataTimer_ = nullptr;
             QTimer *statusTimer_ = nullptr;
+            QTimer *recordPulseTimer_ = nullptr;
+            QTimer *connectSpinnerTimer_ = nullptr;
+            int connectSpinnerAngle_ = 0;
             QTimer *playbackTimer_ = nullptr;
             QTimer *scanPlaybackTimer_ = nullptr;
 
@@ -310,6 +317,7 @@ namespace vuprs
             QLabel *runningLabel_ = nullptr;
             QLabel *inferenceLabel_ = nullptr;
             QLabel *faultLabel_ = nullptr;
+            QLabel *protocolLabel_ = nullptr;
             QLabel *dataStatusLabel_ = nullptr;
             QLabel *saveStatusLabel_ = nullptr;
 
@@ -318,20 +326,31 @@ namespace vuprs
             QDoubleSpinBox *windowSecondsSpin_ = nullptr;
             QPushButton *windowApplyButton_ = nullptr;
             QPushButton *yApplyButton_ = nullptr;
+            QPushButton *waveformCursorsButton_ = nullptr;
             QPushButton *spectrumToggleButton_ = nullptr;
             QComboBox *spectrumWindowCombo_ = nullptr;
+            QPushButton *spectrumFreqMenuButton_ = nullptr;
+            QPushButton *spectrumResampleMenuButton_ = nullptr;
+            QDoubleSpinBox *spectrumFreqMinSpin_ = nullptr;
+            QDoubleSpinBox *spectrumFreqMaxSpin_ = nullptr;
+            QPushButton *spectrumFreqApplyButton_ = nullptr;
             QWidget *spectrumPlaybackControls_ = nullptr;
-            QPushButton *spectrumRemoveDcButton_ = nullptr;
             QPushButton *spectrumResampleButton_ = nullptr;
             QDoubleSpinBox *spectrumResampleSpin_ = nullptr;
             QPushButton *spectrumResampleApplyButton_ = nullptr;
             QTabWidget *spectrumTabs_ = nullptr;
             SpectrumWidget *stftWidget_ = nullptr;
             QComboBox *stftWindowCombo_ = nullptr;
-            QPushButton *stftRemoveDcButton_ = nullptr;
+            QComboBox *stftPowerCombo_ = nullptr;
+            QPushButton *stftFreqMenuButton_ = nullptr;
+            QPushButton *stftIntervalMenuButton_ = nullptr;
+            QPushButton *stftCursorsButton_ = nullptr;
             QLabel *stftIntervalLabel_ = nullptr;
             QSpinBox *stftIntervalSpin_ = nullptr;
             QPushButton *stftApplyButton_ = nullptr;
+            QDoubleSpinBox *stftFreqMinSpin_ = nullptr;
+            QDoubleSpinBox *stftFreqMaxSpin_ = nullptr;
+            QPushButton *stftFreqApplyButton_ = nullptr;
             bool stftSettingsDirty_ = false;
             double spectrumResampleRateHz_ = 0.0;
             double playbackSpectrumMaxHz_ = 0.0;
@@ -380,8 +399,7 @@ namespace vuprs
             InferenceBarWidget *inferenceBarWidget_ = nullptr;
             QPlainTextEdit *logView_ = nullptr;
             QWidget *systemStatusContent_ = nullptr;
-            QPushButton *collapseStatusButton_ = nullptr;
-            QPushButton *expandStatusButton_ = nullptr;
+            QPushButton *statusToggleButton_ = nullptr;
             QTabWidget *tabs_ = nullptr;
         };
     }

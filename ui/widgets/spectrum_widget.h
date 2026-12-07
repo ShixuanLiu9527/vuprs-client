@@ -43,7 +43,7 @@ namespace vuprs
 
         public:
             /** Upper bound for samples used by one FFT update. */
-            static constexpr int kMaxInputSamples = 262144;
+            static constexpr int kMaxInputSamples = 2097152;
 
             explicit SpectrumWidget(QWidget *parent = nullptr);
             ~SpectrumWidget() override;
@@ -57,7 +57,10 @@ namespace vuprs
             void setResampleRate(double targetRateHz);
             void setDisplayMode(SpectrumDisplayMode mode);
             void setStftIntervalSeconds(double seconds);
-            void setFrequencyLimit(double maxFrequencyHz);
+            void setTimeOffsetSeconds(double seconds);
+            void setFrequencyRange(double minHz, double maxHz);
+            void setStftPowerMode(bool powerDb);
+            void setStftMeasureCursorsVisible(bool visible);
 
             struct ExportData
             {
@@ -90,6 +93,9 @@ namespace vuprs
                 double resampleRateHz = 0.0;
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
+                double timeOffsetSeconds = 0.0;
+                bool stftPowerDb = true;
+                double frequencyMinHz = 0.0;
                 double frequencyLimitHz = 0.0;
             };
 
@@ -98,6 +104,7 @@ namespace vuprs
                 QVector<double> frequencies;
                 QVector<double> magnitudes;
                 double sampleRateHz = 0.0;
+                double displayMinHz = 0.0;
                 double displayMaxHz = 0.0;
                 int sourceSamples = 0;
                 int fftSize = 0;
@@ -108,6 +115,7 @@ namespace vuprs
                 int stftFrames = 0;
                 int stftBins = 0;
                 double stftMaxMagnitude = 0.0;
+                double stftStartSeconds = 0.0;
                 double stftDurationSeconds = 0.0;
             };
 
@@ -121,6 +129,10 @@ namespace vuprs
             void destroyPlan();
             QRect plotRect() const;
             QRect plotRectForSize(const QSize &size) const;
+            QRect stftHeatRect() const;
+            bool stftMode() const;
+            int stftMeasureCursorAt(const QPoint &position) const;
+            void drawStftMeasureCursors(QPainter &painter, const QRect &heat);
             void paintScene(QPainter &painter, const QSize &size, bool drawCursor);
 
             std::thread worker_;
@@ -140,6 +152,11 @@ namespace vuprs
             bool cursorVisible_ = false;
             bool cursorDragging_ = false;
             int cursorX_ = -1;
+            double stftCursorA_ = 1.0 / 3.0;
+            double stftCursorB_ = 2.0 / 3.0;
+            int stftMeasureDrag_ = 0;
+            int stftMeasureHover_ = 0;
+            bool stftMeasureCursorsVisible_ = false;
             void *plan_ = nullptr;
             double *planInput_ = nullptr;
             void *planOutput_ = nullptr;

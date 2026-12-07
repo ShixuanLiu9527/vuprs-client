@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="54.875 54.875 146.25 146.25">
   <defs>
     <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="54.875" y1="54.875" x2="201.125" y2="201.125">
-      <stop offset="0" stop-color="#bebebe"/>
-      <stop offset="1" stop-color="#3a3a3a"/>
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="0.30" stop-color="#f2d06b"/>
+      <stop offset="0.55" stop-color="#d4a63a"/>
+      <stop offset="0.78" stop-color="#a8751c"/>
+      <stop offset="1" stop-color="#6e4a0a"/>
     </linearGradient>
   </defs>
   <!-- 去掉圆角背景后，把描边方块和实心方块并成一个整体；两个气泡作为孔同时穿透两个矩形。

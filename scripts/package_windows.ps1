@@ -121,7 +121,7 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item $exe.FullName (Join-Path $stage "vuprs_client.exe")
 
 Write-Host "Deploying Qt runtime..." -ForegroundColor Cyan
-& $WinDeployQt --release --compiler-runtime --no-translations --dir $stage (Join-Path $stage "vuprs_client.exe")
+& $WinDeployQt --release --compiler-runtime --no-translations --no-opengl-sw --no-system-d3d-compiler --dir $stage (Join-Path $stage "vuprs_client.exe")
 if ($LASTEXITCODE -ne 0) { Fail "windeployqt failed." }
 
 # windeployqt normally copies the compiler runtime; fall back to the compiler
