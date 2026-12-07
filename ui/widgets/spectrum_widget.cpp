@@ -21,6 +21,8 @@ namespace
     const QColor kAxis(170, 190, 210);
     const QColor kText(225, 235, 245);
     const QColor kCurve(70, 210, 180);
+    const QColor kStftA(255, 159, 67);
+    const QColor kStftB(179, 136, 255);
     constexpr double kPi = 3.14159265358979323846;
     constexpr int kStftFrameSize = 1024;
     constexpr int kMaxStftFrames = 2000;
@@ -182,6 +184,8 @@ void vuprs::client::SpectrumWidget::setStatusMessage(const QString &message)
         this->statusMessage_ = message;
         this->cursorVisible_ = false;
         this->cursorDragging_ = false;
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
         ++this->resultGeneration_;
     }
     this->update();
@@ -198,6 +202,8 @@ void vuprs::client::SpectrumWidget::clear()
         this->statusMessage_.clear();
         this->cursorVisible_ = false;
         this->cursorDragging_ = false;
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
         ++this->resultGeneration_;
     }
     this->update();
@@ -596,8 +602,97 @@ QRect vuprs::client::SpectrumWidget::plotRectForSize(const QSize &size) const
                  std::max(40, size.height() - 64));
 }
 
+QRect vuprs::client::SpectrumWidget::stftHeatRect() const
+{
+    QRect heat = this->plotRect();
+    if (heat.width() > 180)
+        heat.setWidth(heat.width() - 68);
+    return heat;
+}
+
+bool vuprs::client::SpectrumWidget::stftMode() const
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->settings_.displayMode == SpectrumDisplayMode::Stft;
+}
+
+int vuprs::client::SpectrumWidget::stftMeasureCursorAt(const QPoint &position) const
+{
+    const QRect heat = this->stftHeatRect();
+    if (!heat.contains(position))
+        return 0;
+    const int ax = heat.left() + qRound(this->stftCursorA_ * std::max(1, heat.width() - 1));
+    const int bx = heat.left() + qRound(this->stftCursorB_ * std::max(1, heat.width() - 1));
+    if (qAbs(position.x() - ax) <= 6)
+        return 1;
+    if (qAbs(position.x() - bx) <= 6)
+        return 2;
+    return 0;
+}
+
+void vuprs::client::SpectrumWidget::drawStftMeasureCursors(QPainter &painter,
+                                                           const QRect &heat)
+{
+    if (heat.width() <= 1)
+        return;
+    const auto draw_one = [&](double fraction, const QColor &color,
+                              const QString &label, bool active)
+    {
+        const int x = heat.left() +
+                      qRound(fraction * std::max(1, heat.width() - 1));
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(QPen(active ? color.lighter(145) : color,
+                            active ? 2.4 : 1.2, Qt::DashLine));
+        painter.drawLine(x, heat.top(), x, heat.bottom());
+        const QRectF label_rect(x - (active ? 12 : 9), heat.top() + 2,
+                                active ? 24 : 18, active ? 18 : 16);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(active ? color.lighter(120) : color);
+        painter.drawRoundedRect(label_rect, 3, 3);
+        if (active)
+        {
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(QColor(255, 255, 255, 210), 1.0));
+            painter.drawRoundedRect(label_rect.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4);
+        }
+        painter.setPen(QColor(16, 24, 32));
+        painter.setFont(this->font());
+        painter.drawText(label_rect, Qt::AlignCenter, label);
+        painter.setBrush(Qt::NoBrush);
+    };
+    const bool a_active = this->stftMeasureDrag_ == 1 ||
+                          (this->stftMeasureDrag_ == 0 && this->stftMeasureHover_ == 1);
+    const bool b_active = this->stftMeasureDrag_ == 2 ||
+                          (this->stftMeasureDrag_ == 0 && this->stftMeasureHover_ == 2);
+    draw_one(this->stftCursorA_, kStftA, QStringLiteral("A"), a_active);
+    draw_one(this->stftCursorB_, kStftB, QStringLiteral("B"), b_active);
+}
+
 void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (event->button() == Qt::LeftButton)
+        {
+            const QRect heat = this->stftHeatRect();
+            const QPoint position = event->position().toPoint();
+            if (heat.contains(position))
+            {
+                const int hit = this->stftMeasureCursorAt(position);
+                if (hit != 0)
+                {
+                    this->stftMeasureDrag_ = hit;
+                    this->stftMeasureHover_ = hit;
+                    this->setCursor(Qt::SplitHCursor);
+                    this->update();
+                    event->accept();
+                    return;
+                }
+            }
+        }
+        QWidget::mousePressEvent(event);
+        return;
+    }
     const QRect plot = this->plotRect();
     if (event->button() == Qt::LeftButton &&
         plot.contains(event->position().toPoint()))
@@ -614,6 +709,34 @@ void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        const QRect heat = this->stftHeatRect();
+        const QPoint position = event->position().toPoint();
+        if (this->stftMeasureDrag_ != 0)
+        {
+            const double fraction = std::clamp(
+                static_cast<double>(position.x() - heat.left()) /
+                    std::max(1, heat.width() - 1),
+                0.0, 1.0);
+            if (this->stftMeasureDrag_ == 1)
+                this->stftCursorA_ = fraction;
+            else
+                this->stftCursorB_ = fraction;
+            this->stftMeasureHover_ = this->stftMeasureDrag_;
+            this->update();
+            event->accept();
+            return;
+        }
+        this->stftMeasureHover_ = this->stftMeasureCursorAt(position);
+        if (this->stftMeasureHover_ != 0)
+            this->setCursor(Qt::SplitHCursor);
+        else
+            this->unsetCursor();
+        this->update();
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
     const QRect plot = this->plotRect();
     const int x = event->position().toPoint().x();
     if (this->cursorDragging_)
@@ -640,6 +763,24 @@ void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (event->button() == Qt::LeftButton && this->stftMeasureDrag_ != 0)
+        {
+            this->stftMeasureDrag_ = 0;
+            this->stftMeasureHover_ =
+                this->stftMeasureCursorAt(event->position().toPoint());
+            if (this->stftMeasureHover_ != 0)
+                this->setCursor(Qt::SplitHCursor);
+            else
+                this->unsetCursor();
+            this->update();
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
+        return;
+    }
     if (event->button() == Qt::LeftButton && this->cursorDragging_)
     {
         this->cursorDragging_ = false;
@@ -651,6 +792,17 @@ void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void vuprs::client::SpectrumWidget::leaveEvent(QEvent *event)
 {
+    if (this->stftMode())
+    {
+        if (this->stftMeasureDrag_ == 0)
+        {
+            this->stftMeasureHover_ = 0;
+            this->unsetCursor();
+            this->update();
+        }
+        QWidget::leaveEvent(event);
+        return;
+    }
     if (!this->cursorDragging_)
     {
         this->cursorVisible_ = false;
@@ -777,6 +929,19 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
                              Qt::AlignLeft | Qt::AlignVCenter,
                              QStringLiteral("0"));
+        }
+        if (drawCursor)
+        {
+            this->drawStftMeasureCursors(painter, heat);
+            const double delta_seconds =
+                std::abs(this->stftCursorB_ - this->stftCursorA_) *
+                result.stftDurationSeconds;
+            const QString delta_text =
+                QStringLiteral("Δt=%1 s").arg(delta_seconds, 0, 'f', 3);
+            painter.setPen(kAxis);
+            painter.setFont(this->font());
+            painter.drawText(QRect(0, 6, size.width() - 16, 18),
+                             Qt::AlignRight | Qt::AlignVCenter, delta_text);
         }
         return;
     }

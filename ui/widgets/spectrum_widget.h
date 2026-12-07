@@ -123,6 +123,10 @@ namespace vuprs
             void destroyPlan();
             QRect plotRect() const;
             QRect plotRectForSize(const QSize &size) const;
+            QRect stftHeatRect() const;
+            bool stftMode() const;
+            int stftMeasureCursorAt(const QPoint &position) const;
+            void drawStftMeasureCursors(QPainter &painter, const QRect &heat);
             void paintScene(QPainter &painter, const QSize &size, bool drawCursor);
 
             std::thread worker_;
@@ -142,6 +146,10 @@ namespace vuprs
             bool cursorVisible_ = false;
             bool cursorDragging_ = false;
             int cursorX_ = -1;
+            double stftCursorA_ = 1.0 / 3.0;
+            double stftCursorB_ = 2.0 / 3.0;
+            int stftMeasureDrag_ = 0;
+            int stftMeasureHover_ = 0;
             void *plan_ = nullptr;
             double *planInput_ = nullptr;
             void *planOutput_ = nullptr;
