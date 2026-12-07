@@ -1,4 +1,4 @@
-# <img src="./images/logo.svg" alt="VUPRS logo" width="40" height="40" align="middle" /> VUPRS Client
+# <img src="./images/logo.svg" alt="VUPRS logo" width="24" height="24" /> VUPRS Client
 
 **Vehicle Underbody Positioning and Recognition System - Client**
 
