@@ -904,6 +904,15 @@ void vuprs::client::MainWindow::buildUi()
     this->stftWindowCombo_->setFocusPolicy(Qt::NoFocus);
     stft_control_row->addWidget(this->stftWindowCombo_);
 
+    stft_control_row->addWidget(new QLabel(I18N("显示模式")));
+    this->stftPowerCombo_ = new QComboBox;
+    this->stftPowerCombo_->addItem(I18N("功率 (dB)"), 1);
+    this->stftPowerCombo_->addItem(I18N("线性"), 0);
+    this->stftPowerCombo_->setCurrentIndex(0);
+    this->stftPowerCombo_->setToolTip(I18N("STFT 幅度显示模式."));
+    this->stftPowerCombo_->setFocusPolicy(Qt::NoFocus);
+    stft_control_row->addWidget(this->stftPowerCombo_);
+
     this->stftFreqMenuButton_ = MakeButton(I18N("频率范围 ▾"));
     SetButtonIcon(this->stftFreqMenuButton_, QStringLiteral("range"), kIconIdle);
     this->stftFreqMenuButton_->setToolTip(I18N("设置时频图频率显示范围."));
@@ -1328,6 +1337,16 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->stftWindowCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
             { this->applyStftSettings(); });
+    connect(this->stftPowerCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int)
+            {
+                if (this->stftWidget_ != nullptr)
+                {
+                    this->stftWidget_->setStftPowerMode(
+                        this->stftPowerCombo_->currentData().toInt() != 0);
+                    this->stftWidget_->update();
+                }
+            });
     connect(this->stftApplyButton_, &QPushButton::clicked, this, [this]()
             { this->applyStftSettings(); });
     connect(this->waveformCursorsButton_, &QPushButton::toggled, this, [this](bool enabled)

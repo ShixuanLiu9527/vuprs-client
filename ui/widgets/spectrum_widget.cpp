@@ -250,6 +250,12 @@ void vuprs::client::SpectrumWidget::setTimeOffsetSeconds(double seconds)
         std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
 }
 
+void vuprs::client::SpectrumWidget::setStftPowerMode(bool powerDb)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.stftPowerDb = powerDb;
+}
+
 void vuprs::client::SpectrumWidget::setStftMeasureCursorsVisible(bool visible)
 {
     this->stftMeasureCursorsVisible_ = visible;
@@ -854,12 +860,14 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
     bool has_data = false;
     QString status_message;
     SpectrumDisplayMode mode = SpectrumDisplayMode::Spectrum;
+    bool stft_power_db = true;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
         result = this->result_;
         has_data = this->hasData_;
         status_message = this->statusMessage_;
         mode = this->settings_.displayMode;
+        stft_power_db = this->settings_.stftPowerDb;
     }
 
     painter.setPen(kText);
@@ -902,10 +910,19 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             for (int bin = 0; bin < rows; ++bin)
             {
                 const float value = result.stftMagnitudes.value(frame * rows + bin, 0.0f);
-                const double value_db =
-                    20.0 * std::log10(std::max(1e-12, static_cast<double>(value)));
-                const double normalized =
-                    std::max(0.0, std::min(1.0, (value_db - floor_db) / 60.0));
+                double normalized = 0.0;
+                if (stft_power_db)
+                {
+                    const double value_db =
+                        20.0 * std::log10(std::max(1e-12, static_cast<double>(value)));
+                    normalized =
+                        std::max(0.0, std::min(1.0, (value_db - floor_db) / 60.0));
+                }
+                else
+                {
+                    normalized =
+                        std::max(0.0, std::min(1.0, value / maximum));
+                }
                 image.setPixelColor(frame, rows - 1 - bin, StftColor(normalized));
             }
         }
@@ -954,12 +971,24 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.setPen(QPen(kGrid, 1));
             painter.drawRect(bar);
             painter.setPen(kAxis);
-            painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 70, 16),
-                             Qt::AlignLeft | Qt::AlignVCenter,
-                             QStringLiteral("%1 dB").arg(max_db, 0, 'f', 1));
-            painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 70, 16),
-                             Qt::AlignLeft | Qt::AlignVCenter,
-                             QStringLiteral("%1 dB").arg(floor_db, 0, 'f', 1));
+            if (stft_power_db)
+            {
+                painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 70, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("%1 dB").arg(max_db, 0, 'f', 1));
+                painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 70, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("%1 dB").arg(floor_db, 0, 'f', 1));
+            }
+            else
+            {
+                painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 60, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QString::number(maximum, 'e', 1));
+                painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
+                                 Qt::AlignLeft | Qt::AlignVCenter,
+                                 QStringLiteral("0"));
+            }
         }
         if (drawCursor && this->stftMeasureCursorsVisible_)
         {

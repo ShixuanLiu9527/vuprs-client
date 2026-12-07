@@ -471,5 +471,6 @@
   "设置 STFT 帧间隔.": "Set the STFT frame interval.",
   "显示/隐藏波形的 A/B 测量光标.": "Show or hide the waveform A/B measurement cursors.",
   "显示/隐藏 STFT 的 A/B 测量光标.": "Show or hide the STFT A/B measurement cursors.",
-  "应用 STFT 间隔并重新计算.": "Apply the STFT interval and recompute."
+  "应用 STFT 间隔并重新计算.": "Apply the STFT interval and recompute.",
+  "STFT 幅度显示模式.": "STFT amplitude display mode."
 }

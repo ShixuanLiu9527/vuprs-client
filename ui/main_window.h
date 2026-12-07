@@ -341,6 +341,7 @@ namespace vuprs
             QTabWidget *spectrumTabs_ = nullptr;
             SpectrumWidget *stftWidget_ = nullptr;
             QComboBox *stftWindowCombo_ = nullptr;
+            QComboBox *stftPowerCombo_ = nullptr;
             QPushButton *stftFreqMenuButton_ = nullptr;
             QPushButton *stftIntervalMenuButton_ = nullptr;
             QPushButton *stftCursorsButton_ = nullptr;

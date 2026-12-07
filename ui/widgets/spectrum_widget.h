@@ -59,6 +59,7 @@ namespace vuprs
             void setStftIntervalSeconds(double seconds);
             void setTimeOffsetSeconds(double seconds);
             void setFrequencyRange(double minHz, double maxHz);
+            void setStftPowerMode(bool powerDb);
             void setStftMeasureCursorsVisible(bool visible);
 
             struct ExportData
@@ -93,6 +94,7 @@ namespace vuprs
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
                 double timeOffsetSeconds = 0.0;
+                bool stftPowerDb = true;
                 double frequencyMinHz = 0.0;
                 double frequencyLimitHz = 0.0;
             };
