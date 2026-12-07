@@ -444,7 +444,7 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeSpec
         result.frequencies.push_back(static_cast<double>(k) * sampleRateHz / fft_size);
         result.magnitudes.push_back(magnitude * gain);
     }
-    result.displayMaxHz = result.frequencies.isEmpty() ? 0.0 : result.frequencies.last();
+    result.displayMaxHz = max_hz;
     return result;
 }
 
@@ -474,7 +474,7 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     result.stftFrequencies.resize(bins);
     for (int k = 0; k < bins; ++k)
         result.stftFrequencies[k] = static_cast<double>(k) * sampleRateHz / frame_size;
-    result.displayMaxHz = result.stftFrequencies.last();
+    result.displayMaxHz = max_hz;
 
     int hop = std::max(1, static_cast<int>(std::llround(
         std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));

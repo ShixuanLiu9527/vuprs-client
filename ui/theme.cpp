@@ -2,6 +2,8 @@
 
 namespace
 {
+    bool gDarkTheme = true;
+
     QString darkStyleSheet()
     {
         return QString::fromLatin1(R"(
@@ -1018,5 +1020,11 @@ QToolTip {
 
 QString vuprs::client::appStyleSheet(bool dark)
 {
+    gDarkTheme = dark;
     return dark ? darkStyleSheet() : lightStyleSheet();
+}
+
+bool vuprs::client::darkTheme()
+{
+    return gDarkTheme;
 }

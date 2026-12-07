@@ -240,6 +240,14 @@ QString vuprs::client::I18n::text(const char *source)
     return gEnglish.value(chinese, chinese);
 }
 
+QString vuprs::client::I18n::text(const QString &source)
+{
+    if (gLanguage != QStringLiteral("en"))
+        return source;
+    loadEnglish();
+    return gEnglish.value(source, source);
+}
+
 QString vuprs::client::I18n::englishText(const char *source)
 {
     loadEnglish();

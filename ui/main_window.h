@@ -87,6 +87,7 @@ namespace vuprs
             void onScanModeChanged(int index);
             void onRecordClicked();
             void onOpenPlayback();
+            void onOpenMediaFile();
             void onExportPlaybackCsv();
             void onExportSpectrumCsv();
             void onExportStftPng();
@@ -134,6 +135,7 @@ namespace vuprs
             void clearData();
             void updateConnectionStatus(const QString &detail);
             void updateRecordingUi();
+            void updateRecordPulse();
             void updateScanControlsUi();
             void updateThreeDView(bool enabled);
             void retranslateDynamicUi();
@@ -276,6 +278,7 @@ namespace vuprs
 
             QTimer *dataTimer_ = nullptr;
             QTimer *statusTimer_ = nullptr;
+            QTimer *recordPulseTimer_ = nullptr;
             QTimer *playbackTimer_ = nullptr;
             QTimer *scanPlaybackTimer_ = nullptr;
 
@@ -380,8 +383,7 @@ namespace vuprs
             InferenceBarWidget *inferenceBarWidget_ = nullptr;
             QPlainTextEdit *logView_ = nullptr;
             QWidget *systemStatusContent_ = nullptr;
-            QPushButton *collapseStatusButton_ = nullptr;
-            QPushButton *expandStatusButton_ = nullptr;
+            QPushButton *statusToggleButton_ = nullptr;
             QTabWidget *tabs_ = nullptr;
         };
     }

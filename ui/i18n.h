@@ -20,6 +20,7 @@ namespace vuprs
             static void setLanguage(const QString &language);
             static void setLanguageChangedCallback(LanguageChangedCallback callback);
             static QString text(const char *source);
+            static QString text(const QString &source);
             static QString englishText(const char *source);
             static QString englishText(const QString &source);
         };

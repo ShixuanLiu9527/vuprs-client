@@ -432,5 +432,9 @@
   "当前没有可导出的频谱数据": "No spectrum data to export.",
   "当前没有可导出的时频图": "No STFT data to export.",
   "已导出频谱 CSV: %1": "Spectrum CSV exported: %1",
-  "已导出 STFT 图片: %1": "STFT image exported: %1"
+  "已导出 STFT 图片: %1": "STFT image exported: %1",
+  "VUPRS 录制 (*.vbf *.vscn *.part);;所有文件 (*)": "VUPRS recordings (*.vbf *.vscn *.part);;All files (*)",
+  "无法识别录制类型, 请选择 .vbf 或 .vscn 文件.": "Unrecognized recording type. Choose a .vbf or .vscn file.",
+  "展开系统状态与日志.": "Expand system status and log.",
+  "收起系统状态与日志.": "Collapse system status and log."
 }

@@ -70,6 +70,7 @@
 #include "ui/dialogs/time_range_dialog.h"
 #include "ui/widgets/waveform_widget.h"
 #include "ui/i18n.h"
+#include "ui/theme.h"
 
 namespace
 {
@@ -175,6 +176,16 @@ namespace
 
     const QColor kIconIdle(79, 113, 148);
     const QColor kIconOnAccent(255, 255, 255);
+    const QColor kIconRecording(226, 66, 66);
+    constexpr double kPi = 3.14159265358979323846;
+
+    QColor BlendColor(const QColor &a, const QColor &b, double t)
+    {
+        t = std::clamp(t, 0.0, 1.0);
+        return QColor(static_cast<int>(a.red() + (b.red() - a.red()) * t),
+                      static_cast<int>(a.green() + (b.green() - a.green()) * t),
+                      static_cast<int>(a.blue() + (b.blue() - a.blue()) * t));
+    }
 
     void SetButtonIcon(QPushButton *button, const QString &action, const QColor &color)
     {
@@ -218,6 +229,9 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
                                                                         }, Qt::QueuedConnection);
                                           });
     this->buildUi();
+    this->recordPulseTimer_ = new QTimer(this);
+    this->recordPulseTimer_->setInterval(40);
+    connect(this->recordPulseTimer_, &QTimer::timeout, this, &MainWindow::updateRecordPulse);
     this->updateRecordingUi();
     this->updateScanRecordingUi();
     this->updateScanControlsUi();
@@ -956,19 +970,15 @@ void vuprs::client::MainWindow::buildUi()
     status_content_layout->addWidget(this->logView_);
     status_panel->contentLayout()->addWidget(this->systemStatusContent_);
 
-    this->collapseStatusButton_ = MakeButton(I18N("收起"));
-    SetButtonIcon(this->collapseStatusButton_, QStringLiteral("chevron_up"), kIconIdle);
-    this->expandStatusButton_ = MakeButton(I18N("展开"));
-    SetButtonIcon(this->expandStatusButton_, QStringLiteral("chevron_down"), kIconIdle);
+    this->statusToggleButton_ = MakeButton(I18N("展开"));
+    SetButtonIcon(this->statusToggleButton_, QStringLiteral("chevron_down"), kIconIdle);
+    this->statusToggleButton_->setToolTip(I18N("展开系统状态与日志."));
     auto *status_buttons = new QHBoxLayout;
     status_buttons->setContentsMargins(0, 0, 0, 0);
-    status_buttons->addWidget(this->collapseStatusButton_);
-    status_buttons->addWidget(this->expandStatusButton_);
+    status_buttons->addWidget(this->statusToggleButton_);
     status_buttons->addStretch(1);
     status_panel->contentLayout()->addLayout(status_buttons);
     this->systemStatusContent_->setVisible(false);
-    this->collapseStatusButton_->setEnabled(false);
-    this->expandStatusButton_->setEnabled(true);
 
     auto *left_column = new QWidget;
     auto *left_column_layout = new QVBoxLayout(left_column);
@@ -1017,17 +1027,18 @@ void vuprs::client::MainWindow::buildUi()
                 if (this->inferenceCard_ != nullptr)
                     this->inferenceCard_->setVisible(enabled);
             });
-    connect(this->expandStatusButton_, &QPushButton::clicked, this, [this]()
+    connect(this->statusToggleButton_, &QPushButton::clicked, this, [this]()
             {
-                this->systemStatusContent_->setVisible(true);
-                this->collapseStatusButton_->setEnabled(true);
-                this->expandStatusButton_->setEnabled(false);
-            });
-    connect(this->collapseStatusButton_, &QPushButton::clicked, this, [this]()
-            {
-                this->systemStatusContent_->setVisible(false);
-                this->collapseStatusButton_->setEnabled(false);
-                this->expandStatusButton_->setEnabled(true);
+                const bool expanded = !this->systemStatusContent_->isVisible();
+                this->systemStatusContent_->setVisible(expanded);
+                this->statusToggleButton_->setText(expanded ? I18N("收起") : I18N("展开"));
+                SetButtonIcon(this->statusToggleButton_,
+                              expanded ? QStringLiteral("chevron_up")
+                                       : QStringLiteral("chevron_down"),
+                              kIconIdle);
+                this->statusToggleButton_->setToolTip(
+                    expanded ? I18N("收起系统状态与日志.")
+                             : I18N("展开系统状态与日志."));
             });
     connect(this->scanPlaybackSlider_, &QSlider::sliderPressed, this, [this]()
             { this->pauseScanPlayback(); });
@@ -1150,7 +1161,7 @@ void vuprs::client::MainWindow::buildUi()
     open_playback_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
     open_playback_action->setShortcut(QKeySequence::Open);
     this->addAction(open_playback_action);
-    connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenPlayback);
+    connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenMediaFile);
     file_menu->addSeparator();
     QAction *quit_action = file_menu->addAction(I18N("退出"));
     quit_action->setShortcut(QKeySequence::Quit);
@@ -1329,11 +1340,11 @@ void vuprs::client::MainWindow::onBoardConnectClicked()
 
 void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QString &detail)
 {
-    if (detail == I18N("连接中..."))
+    if (detail == QStringLiteral("连接中..."))
     {
         this->connecting_ = true;
         this->setConnectingUi(true);
-        this->updateConnectionStatus(detail);
+        this->updateConnectionStatus(I18N("连接中..."));
         this->logMessage(LOG("连接状态: ") + I18n::englishText(detail));
         return;
     }
@@ -1354,7 +1365,7 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
     }
     this->setConnectedUi(connected);
     this->updateConnectionStatus(connected ? I18N("已连接, 确认服务器身份...")
-                                           : detail);
+                                           : I18n::text(detail));
     this->updateApplyFeedback();
     this->logMessage(LOG("连接状态: ") + I18n::englishText(detail));
     if (connected)
@@ -1886,6 +1897,28 @@ void vuprs::client::MainWindow::onRecordClicked()
                          .arg(index)
                          .arg(bits));
     this->updateRecordingUi();
+}
+
+void vuprs::client::MainWindow::onOpenMediaFile()
+{
+    QString start_dir = this->recordingDirectoryPath();
+    if (start_dir.isEmpty() || !QDir(start_dir).exists())
+        start_dir = QDir::homePath();
+
+    const QString path = QFileDialog::getOpenFileName(
+        this, I18N("打开回放"), start_dir,
+        I18N("VUPRS 录制 (*.vbf *.vscn *.part);;所有文件 (*)"));
+    if (path.isEmpty())
+        return;
+
+    const QString suffix = QFileInfo(path).completeSuffix().toLower();
+    if (suffix == QStringLiteral("vscn") || suffix == QStringLiteral("vscn.part"))
+        this->openScanPlayback(path);
+    else if (suffix == QStringLiteral("vbf") || suffix == QStringLiteral("vbf.part"))
+        this->openPlayback(path);
+    else
+        QMessageBox::warning(this, I18N("打开回放"),
+                             I18N("无法识别录制类型, 请选择 .vbf 或 .vscn 文件."));
 }
 
 void vuprs::client::MainWindow::onOpenPlayback()
@@ -3639,7 +3672,61 @@ void vuprs::client::MainWindow::updateRecordingUi()
                                      : (this->recordingUi_ ? I18N("停止录制")
                                                            : I18N("开始录制")));
     SetButtonAccent(this->recordButton_, true);
+    SetButtonIcon(this->recordButton_, QStringLiteral("record"),
+                  this->recordingUi_ ? kIconRecording : kIconOnAccent);
     this->recordButton_->setEnabled(this->serverReady() && !this->recordingFinalizing_);
+    if (this->recordingUi_ || this->scanRecordingUi_)
+    {
+        if (!this->recordPulseTimer_->isActive())
+            this->recordPulseTimer_->start();
+    }
+    else
+    {
+        this->recordPulseTimer_->stop();
+        this->recordButton_->setStyleSheet(QString());
+        if (this->scanRecordButton_ != nullptr)
+            this->scanRecordButton_->setStyleSheet(QString());
+    }
+}
+
+void vuprs::client::MainWindow::updateRecordPulse()
+{
+    const bool bf_recording = this->recordingUi_;
+    const bool scan_recording = this->scanRecordingUi_;
+    if (!bf_recording && !scan_recording)
+    {
+        this->recordPulseTimer_->stop();
+        if (this->recordButton_ != nullptr)
+            this->recordButton_->setStyleSheet(QString());
+        if (this->scanRecordButton_ != nullptr)
+            this->scanRecordButton_->setStyleSheet(QString());
+        return;
+    }
+
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const double period_ms = 1500.0;
+    const QColor base = vuprs::client::darkTheme() ? QColor(87, 123, 158)
+                                                   : QColor(63, 111, 168);
+    const QColor highlight(196, 62, 62);
+    const auto apply = [&](QPushButton *button, bool active, qint64 start_ms)
+    {
+        if (button == nullptr)
+            return;
+        if (!active)
+        {
+            button->setStyleSheet(QString());
+            return;
+        }
+        const double phase = std::fmod(static_cast<double>(now - start_ms), period_ms) /
+                             period_ms;
+        const double pulse = 0.5 - 0.5 * std::cos(2.0 * kPi * phase);
+        const QColor color = BlendColor(base, highlight, 0.55 * pulse);
+        button->setStyleSheet(
+            QStringLiteral("QPushButton { background-color: %1; border-color: %1; }")
+                .arg(color.name()));
+    };
+    apply(this->recordButton_, bf_recording, this->recordingStartedMs_);
+    apply(this->scanRecordButton_, scan_recording, this->scanRecordingStartedMs_);
 }
 
 void vuprs::client::MainWindow::updateScanControlsUi()
@@ -4008,8 +4095,22 @@ void vuprs::client::MainWindow::updateScanRecordingUi()
                                          : (this->scanRecordingUi_ ? I18N("停止录制")
                                                                    : I18N("开始录制")));
     SetButtonAccent(this->scanRecordButton_, true);
+    SetButtonIcon(this->scanRecordButton_, QStringLiteral("record"),
+                  this->scanRecordingUi_ ? kIconRecording : kIconOnAccent);
     this->scanRecordButton_->setEnabled(this->serverReady() &&
                                         !this->scanRecordingFinalizing_);
+    if (this->recordingUi_ || this->scanRecordingUi_)
+    {
+        if (!this->recordPulseTimer_->isActive())
+            this->recordPulseTimer_->start();
+    }
+    else
+    {
+        this->recordPulseTimer_->stop();
+        this->scanRecordButton_->setStyleSheet(QString());
+        if (this->recordButton_ != nullptr)
+            this->recordButton_->setStyleSheet(QString());
+    }
 }
 
 void vuprs::client::MainWindow::stopScanRecording(const QString &reason, bool notify)

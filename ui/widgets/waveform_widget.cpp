@@ -20,6 +20,8 @@ namespace
     const QColor kWaveform(60, 210, 140);
     const QColor kCursor(255, 185, 60);
     const QColor kPlayhead(80, 180, 255);
+    const QColor kMeasureA(255, 159, 67);
+    const QColor kMeasureB(179, 136, 255);
     const QColor kOverlay(0, 0, 0, 150);
 }
 
@@ -40,6 +42,9 @@ void vuprs::client::WaveformWidget::setBuffer(WaveformBuffer *buffer)
     this->viewSampleRate_ = 0.0;
     this->playheadVisible_ = false;
     this->selecting_ = false;
+    this->measureA_ = 1.0 / 3.0;
+    this->measureB_ = 2.0 / 3.0;
+    this->measureDrag_ = 0;
     this->update();
 }
 
@@ -443,6 +448,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
     this->drawSelection(painter);
     this->drawPlayhead(painter);
+    this->drawMeasureCursors(painter);
     this->drawOverlay(painter);
 
     painter.setPen(kAxis);
@@ -452,11 +458,29 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
                              .arg(this->viewSpan_ / std::max(1.0, fs), 0, 'f', 2)
                              .arg(this->buffer_->count());
     painter.drawText(QRect(plot.left(), 4, plot.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, info);
+    const QFontMetrics metrics(this->font());
+    int right_reserved = 0;
+    if (fs > 0.0 && this->viewSpan_ > 0)
+    {
+        const double delta_seconds =
+            std::abs(this->measureB_ - this->measureA_) * this->viewSpan_ / fs;
+        const QString delta_text =
+            QStringLiteral("Δt=%1 s")
+                .arg(delta_seconds, 0, 'f', delta_seconds >= 1.0 ? 3 : 6);
+        painter.setPen(kMeasureA);
+        const int delta_width = metrics.horizontalAdvance(delta_text);
+        right_reserved = delta_width + 10;
+        painter.drawText(QRect(plot.right() - delta_width - 4, 4, delta_width + 4, 20),
+                         Qt::AlignRight | Qt::AlignVCenter, delta_text);
+    }
     if (this->frozen_)
     {
         painter.setPen(kCursor);
-        painter.drawText(QRect(plot.left(), 4, plot.width(), 20), Qt::AlignRight | Qt::AlignVCenter,
-                         I18N("已冻结(后台仍在接收)"));
+        const QString frozen_text = I18N("已冻结(后台仍在接收)");
+        const int frozen_width = metrics.horizontalAdvance(frozen_text);
+        painter.drawText(QRect(plot.right() - right_reserved - frozen_width - 12, 4,
+                               frozen_width + 4, 20),
+                         Qt::AlignRight | Qt::AlignVCenter, frozen_text);
     }
 }
 
@@ -528,6 +552,44 @@ void vuprs::client::WaveformWidget::drawPlayhead(QPainter &painter)
     painter.drawPolygon(marker);
 }
 
+void vuprs::client::WaveformWidget::drawMeasureCursors(QPainter &painter)
+{
+    if (this->buffer_ == nullptr || this->viewSpan_ <= 0)
+        return;
+    const QRect plot = this->plotRect();
+    const auto draw_one = [&](double fraction, const QColor &color, const QString &label)
+    {
+        const int x = plot.left() + qRound(fraction * std::max(1, plot.width() - 1));
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(QPen(color, 1.2, Qt::DashLine));
+        painter.drawLine(x, plot.top(), x, plot.bottom());
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        const QRectF label_rect(x - 9, plot.top() + 2, 18, 16);
+        painter.drawRoundedRect(label_rect, 3, 3);
+        painter.setPen(QColor(16, 24, 32));
+        painter.setFont(this->font());
+        painter.drawText(label_rect, Qt::AlignCenter, label);
+        painter.setBrush(Qt::NoBrush);
+    };
+    draw_one(this->measureA_, kMeasureA, QStringLiteral("A"));
+    draw_one(this->measureB_, kMeasureB, QStringLiteral("B"));
+}
+
+int vuprs::client::WaveformWidget::measureCursorAt(const QPoint &position) const
+{
+    const QRect plot = this->plotRect();
+    if (!plot.contains(position) || this->viewSpan_ <= 0)
+        return 0;
+    const int ax = plot.left() + qRound(this->measureA_ * std::max(1, plot.width() - 1));
+    const int bx = plot.left() + qRound(this->measureB_ * std::max(1, plot.width() - 1));
+    if (qAbs(position.x() - ax) <= 6)
+        return 1;
+    if (qAbs(position.x() - bx) <= 6)
+        return 2;
+    return 0;
+}
+
 void vuprs::client::WaveformWidget::drawOverlay(QPainter &painter)
 {
     if (!this->cursorVisible_ || this->buffer_ == nullptr)
@@ -575,6 +637,18 @@ void vuprs::client::WaveformWidget::mousePressEvent(QMouseEvent *event)
     const QPoint position = event->position().toPoint();
     if (this->plotRect().contains(position))
     {
+        if (event->button() == Qt::LeftButton)
+        {
+            const int measure = this->measureCursorAt(position);
+            if (measure != 0)
+            {
+                this->measureDrag_ = measure;
+                this->cursorVisible_ = false;
+                this->update();
+                event->accept();
+                return;
+            }
+        }
         if (event->button() == Qt::LeftButton && this->selectionEnabled_)
         {
             this->selecting_ = true;
@@ -608,6 +682,22 @@ void vuprs::client::WaveformWidget::mouseMoveEvent(QMouseEvent *event)
 {
     this->cursorPos_ = event->position().toPoint();
     this->cursorVisible_ = this->plotRect().contains(this->cursorPos_);
+    if (this->measureDrag_ != 0)
+    {
+        const QRect plot = this->plotRect();
+        const double fraction = std::clamp(
+            static_cast<double>(this->cursorPos_.x() - plot.left()) /
+                std::max(1, plot.width() - 1),
+            0.0, 1.0);
+        if (this->measureDrag_ == 1)
+            this->measureA_ = fraction;
+        else
+            this->measureB_ = fraction;
+        this->cursorVisible_ = false;
+        this->update();
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
     if (this->selecting_)
     {
         this->selectionCurrentSample_ = this->xToSample(this->cursorPos_.x());
@@ -634,6 +724,13 @@ void vuprs::client::WaveformWidget::mouseMoveEvent(QMouseEvent *event)
 
 void vuprs::client::WaveformWidget::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::LeftButton && this->measureDrag_ != 0)
+    {
+        this->measureDrag_ = 0;
+        this->update();
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton)
     {
         if (this->selecting_)
