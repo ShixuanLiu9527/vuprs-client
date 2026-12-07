@@ -24,6 +24,10 @@
         <file alias="action/gear.svg">icons/actions/gear.svg</file>
         <file alias="action/help.svg">icons/actions/help.svg</file>
         <file alias="action/web.svg">icons/actions/web.svg</file>
+        <file alias="action/range.svg">icons/actions/range.svg</file>
+        <file alias="action/interval.svg">icons/actions/interval.svg</file>
+        <file alias="action/resample.svg">icons/actions/resample.svg</file>
+        <file alias="action/cursors.svg">icons/actions/cursors.svg</file>
         <file alias="action/chevron_down.svg">icons/actions/chevron_down.svg</file>
         <file alias="action/chevron_up.svg">icons/actions/chevron_up.svg</file>
     </qresource>

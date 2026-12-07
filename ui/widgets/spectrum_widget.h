@@ -57,7 +57,9 @@ namespace vuprs
             void setResampleRate(double targetRateHz);
             void setDisplayMode(SpectrumDisplayMode mode);
             void setStftIntervalSeconds(double seconds);
+            void setTimeOffsetSeconds(double seconds);
             void setFrequencyRange(double minHz, double maxHz);
+            void setStftMeasureCursorsVisible(bool visible);
 
             struct ExportData
             {
@@ -90,6 +92,7 @@ namespace vuprs
                 double resampleRateHz = 0.0;
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
+                double timeOffsetSeconds = 0.0;
                 double frequencyMinHz = 0.0;
                 double frequencyLimitHz = 0.0;
             };
@@ -110,6 +113,7 @@ namespace vuprs
                 int stftFrames = 0;
                 int stftBins = 0;
                 double stftMaxMagnitude = 0.0;
+                double stftStartSeconds = 0.0;
                 double stftDurationSeconds = 0.0;
             };
 
@@ -150,6 +154,7 @@ namespace vuprs
             double stftCursorB_ = 2.0 / 3.0;
             int stftMeasureDrag_ = 0;
             int stftMeasureHover_ = 0;
+            bool stftMeasureCursorsVisible_ = false;
             void *plan_ = nullptr;
             double *planInput_ = nullptr;
             void *planOutput_ = nullptr;

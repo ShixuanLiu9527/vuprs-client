@@ -243,6 +243,25 @@ void vuprs::client::SpectrumWidget::setStftIntervalSeconds(double seconds)
                                               : 0.02;
 }
 
+void vuprs::client::SpectrumWidget::setTimeOffsetSeconds(double seconds)
+{
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->settings_.timeOffsetSeconds =
+        std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
+}
+
+void vuprs::client::SpectrumWidget::setStftMeasureCursorsVisible(bool visible)
+{
+    this->stftMeasureCursorsVisible_ = visible;
+    if (!visible)
+    {
+        this->stftMeasureDrag_ = 0;
+        this->stftMeasureHover_ = 0;
+        this->unsetCursor();
+    }
+    this->update();
+}
+
 void vuprs::client::SpectrumWidget::setFrequencyRange(double minHz, double maxHz)
 {
     std::lock_guard<std::mutex> lock(this->mutex_);
@@ -480,6 +499,7 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     if (frame_size < 16)
         return result;
     result.fftSize = frame_size;
+    result.stftStartSeconds = settings.timeOffsetSeconds;
     result.stftDurationSeconds = static_cast<double>(samples.size()) / sampleRateHz;
 
     const double nyquist = sampleRateHz / 2.0;
@@ -676,7 +696,7 @@ void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
         {
             const QRect heat = this->stftHeatRect();
             const QPoint position = event->position().toPoint();
-            if (heat.contains(position))
+            if (heat.contains(position) && this->stftMeasureCursorsVisible_)
             {
                 const int hit = this->stftMeasureCursorAt(position);
                 if (hit != 0)
@@ -728,7 +748,9 @@ void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
             event->accept();
             return;
         }
-        this->stftMeasureHover_ = this->stftMeasureCursorAt(position);
+        this->stftMeasureHover_ = this->stftMeasureCursorsVisible_
+                                      ? this->stftMeasureCursorAt(position)
+                                      : 0;
         if (this->stftMeasureHover_ != 0)
             this->setCursor(Qt::SplitHCursor);
         else
@@ -769,7 +791,9 @@ void vuprs::client::SpectrumWidget::mouseReleaseEvent(QMouseEvent *event)
         {
             this->stftMeasureDrag_ = 0;
             this->stftMeasureHover_ =
-                this->stftMeasureCursorAt(event->position().toPoint());
+                this->stftMeasureCursorsVisible_
+                    ? this->stftMeasureCursorAt(event->position().toPoint())
+                    : 0;
             if (this->stftMeasureHover_ != 0)
                 this->setCursor(Qt::SplitHCursor);
             else
@@ -870,13 +894,18 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         const double maximum = result.stftMaxMagnitude > 0.0
                                    ? result.stftMaxMagnitude
                                    : 1.0;
+        const double max_db = 20.0 * std::log10(std::max(1e-12, maximum));
+        const double floor_db = max_db - 60.0;
         QImage image(cols, rows, QImage::Format_RGB32);
         for (int frame = 0; frame < cols; ++frame)
         {
             for (int bin = 0; bin < rows; ++bin)
             {
                 const float value = result.stftMagnitudes.value(frame * rows + bin, 0.0f);
-                const double normalized = std::max(0.0, std::min(1.0, value / maximum));
+                const double value_db =
+                    20.0 * std::log10(std::max(1e-12, static_cast<double>(value)));
+                const double normalized =
+                    std::max(0.0, std::min(1.0, (value_db - floor_db) / 60.0));
                 image.setPixelColor(frame, rows - 1 - bin, StftColor(normalized));
             }
         }
@@ -907,7 +936,9 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.drawText(QRect(x - 36, heat.bottom() + 4, 72, 16),
                              Qt::AlignHCenter | Qt::AlignTop,
                              QStringLiteral("%1 s").arg(
-                                 result.stftDurationSeconds * i / 4.0, 0, 'f', 2));
+                                 result.stftStartSeconds +
+                                     result.stftDurationSeconds * i / 4.0,
+                                 0, 'f', 2));
         }
 
         if (show_bar)
@@ -923,14 +954,14 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
             painter.setPen(QPen(kGrid, 1));
             painter.drawRect(bar);
             painter.setPen(kAxis);
-            painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 60, 16),
+            painter.drawText(QRect(bar.right() + 4, bar.top() - 8, 70, 16),
                              Qt::AlignLeft | Qt::AlignVCenter,
-                             QString::number(maximum, 'e', 1));
-            painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 60, 16),
+                             QStringLiteral("%1 dB").arg(max_db, 0, 'f', 1));
+            painter.drawText(QRect(bar.right() + 4, bar.bottom() - 8, 70, 16),
                              Qt::AlignLeft | Qt::AlignVCenter,
-                             QStringLiteral("0"));
+                             QStringLiteral("%1 dB").arg(floor_db, 0, 'f', 1));
         }
-        if (drawCursor)
+        if (drawCursor && this->stftMeasureCursorsVisible_)
         {
             this->drawStftMeasureCursors(painter, heat);
             const double delta_seconds =

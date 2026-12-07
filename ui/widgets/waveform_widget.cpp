@@ -181,6 +181,18 @@ void vuprs::client::WaveformWidget::setYZeroRange(double amplitude)
     this->update();
 }
 
+void vuprs::client::WaveformWidget::setMeasureCursorsVisible(bool visible)
+{
+    this->measureCursorsVisible_ = visible;
+    if (!visible)
+    {
+        this->measureDrag_ = 0;
+        this->measureHover_ = 0;
+        this->unsetCursor();
+    }
+    this->update();
+}
+
 QRect vuprs::client::WaveformWidget::plotRect() const
 {
     return QRect(76, 28, std::max(50, this->width() - 96), std::max(50, this->height() - 62));
@@ -450,7 +462,8 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
 
     this->drawSelection(painter);
     this->drawPlayhead(painter);
-    this->drawMeasureCursors(painter);
+    if (this->measureCursorsVisible_)
+        this->drawMeasureCursors(painter);
     this->drawOverlay(painter);
 
     painter.setPen(kAxis);
@@ -462,7 +475,7 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     painter.drawText(QRect(plot.left(), 4, plot.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, info);
     const QFontMetrics metrics(this->font());
     int right_reserved = 0;
-    if (fs > 0.0 && this->viewSpan_ > 0)
+    if (this->measureCursorsVisible_ && fs > 0.0 && this->viewSpan_ > 0)
     {
         const double delta_seconds =
             std::abs(this->measureB_ - this->measureA_) * this->viewSpan_ / fs;
@@ -651,7 +664,7 @@ void vuprs::client::WaveformWidget::mousePressEvent(QMouseEvent *event)
     const QPoint position = event->position().toPoint();
     if (this->plotRect().contains(position))
     {
-        if (event->button() == Qt::LeftButton)
+        if (event->button() == Qt::LeftButton && this->measureCursorsVisible_)
         {
             const int measure = this->measureCursorAt(position);
             if (measure != 0)
@@ -714,7 +727,9 @@ void vuprs::client::WaveformWidget::mouseMoveEvent(QMouseEvent *event)
         QWidget::mouseMoveEvent(event);
         return;
     }
-    this->measureHover_ = this->measureCursorAt(this->cursorPos_);
+    this->measureHover_ = this->measureCursorsVisible_
+                              ? this->measureCursorAt(this->cursorPos_)
+                              : 0;
     if (this->measureHover_ != 0)
         this->setCursor(Qt::SplitHCursor);
     else
@@ -748,7 +763,9 @@ void vuprs::client::WaveformWidget::mouseReleaseEvent(QMouseEvent *event)
     if (event->button() == Qt::LeftButton && this->measureDrag_ != 0)
     {
         this->measureDrag_ = 0;
-        this->measureHover_ = this->measureCursorAt(this->cursorPos_);
+        this->measureHover_ = this->measureCursorsVisible_
+                              ? this->measureCursorAt(this->cursorPos_)
+                              : 0;
         if (this->measureHover_ != 0)
             this->setCursor(Qt::SplitHCursor);
         else

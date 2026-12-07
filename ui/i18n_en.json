@@ -456,5 +456,20 @@
   "时频图显示与导出的最低频率.": "Lower frequency bound for the STFT display and export.",
   "时频图显示与导出的最高频率.": "Upper frequency bound for the STFT display and export.",
   "应用频谱频率显示范围.": "Apply the spectrum frequency range.",
-  "应用时频图频率显示范围.": "Apply the STFT frequency range."
+  "应用时频图频率显示范围.": "Apply the STFT frequency range.",
+  "频率范围 ▾": "Frequency range ▾",
+  "重采样 ▾": "Resample ▾",
+  "间隔 ▾": "Interval ▾",
+  "光标": "Cursors",
+  "最低": "Min",
+  "最高": "Max",
+  "开启重采样": "Enable resampling",
+  "关闭重采样": "Disable resampling",
+  "设置频谱频率显示范围.": "Set the spectrum frequency range.",
+  "设置时频图频率显示范围.": "Set the STFT frequency range.",
+  "设置频谱分析重采样.": "Configure spectrum resampling.",
+  "设置 STFT 帧间隔.": "Set the STFT frame interval.",
+  "显示/隐藏波形的 A/B 测量光标.": "Show or hide the waveform A/B measurement cursors.",
+  "显示/隐藏 STFT 的 A/B 测量光标.": "Show or hide the STFT A/B measurement cursors.",
+  "应用 STFT 间隔并重新计算.": "Apply the STFT interval and recompute."
 }

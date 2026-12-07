@@ -47,6 +47,7 @@ namespace vuprs
             YMode yMode() const { return this->yMode_; }
             void setYFixedRange(double minimum, double maximum);
             void setYZeroRange(double amplitude);
+            void setMeasureCursorsVisible(bool visible);
 
         signals:
             void autoFollowChanged(bool enabled);
@@ -107,6 +108,7 @@ namespace vuprs
             double measureB_ = 2.0 / 3.0;
             int measureDrag_ = 0;
             int measureHover_ = 0;
+            bool measureCursorsVisible_ = false;
         };
     }
 }
