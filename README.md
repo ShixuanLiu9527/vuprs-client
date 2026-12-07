@@ -1,6 +1,6 @@
 # <img src="docs/images/logo.svg" alt="VUPRS logo" width="24" height="24" /> VUPRS Client
 
-**Vehicle Underbody Positioning and Recognition System - Client**
+**Vehicle Underbody Positioning and Recognition System · Client**
 
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/Qt-6%20Widgets-064F8C.svg?style=flat-square" alt="Qt 6" /> <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey.svg?style=flat-square" alt="Platform" />
 
@@ -20,11 +20,14 @@ VUPRS desktop client, a Windows application built with Qt 6 Widgets. It connects
 
 ## Software Interface
 
+<p align="center"><b>Light theme</b> &nbsp;&nbsp;&nbsp;&nbsp;&middot;&nbsp;&nbsp;&nbsp;&nbsp; <b>Dark theme</b></p>
+
 <div align="center">
-  <img src="docs/images/real_scan.png" alt="VUPRS client spatial scan heat map" style="width:44%; height:auto;" />
-  <img src="docs/images/real_bf.png" alt="VUPRS client BF waveform playback" style="width:44%; height:auto;" />
-  <br/>
-  <em>VUPRS client: spatial scan heat map (left) and BF waveform playback (right)</em>
+  <img src="docs/images/light_bf_spectrum.png" width="49%" alt="BF waveform with spectrum analysis in light theme" />
+  <img src="docs/images/dark_bf_stft.png" width="49%" alt="BF waveform with STFT analysis in dark theme" />
+  <br/><br/>
+  <img src="docs/images/light_scan_2d.png" width="49%" alt="2D spatial scan with inference panel in light theme" />
+  <img src="docs/images/dark_scan_3d.png" width="49%" alt="3D spatial scan in dark theme" />
 </div>
 
 

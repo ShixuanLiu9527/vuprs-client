@@ -20,11 +20,14 @@ VUPRS 上位机客户端, 基于 Qt 6 Widgets 的 Windows 桌面程序. 通过�
 
 ## 软件界面
 
+<p align="center"><b>浅色主题</b> &nbsp;&nbsp;&nbsp;&nbsp;&middot;&nbsp;&nbsp;&nbsp;&nbsp; <b>深色主题</b></p>
+
 <div align="center">
-  <img src="./images/real_scan.png" alt="VUPRS 上位机空间扫描热力图" style="width:44%; height:auto;" />
-  <img src="./images/real_bf.png" alt="VUPRS 上位机 BF 波形回放" style="width:44%; height:auto;" />
-  <br/>
-  <em>VUPRS 上位机: 左侧为空间扫描热力图, 右侧为 BF 波形回放</em>
+  <img src="./images/light_bf_spectrum.png" width="49%" alt="浅色主题: BF 波形与频谱分析" />
+  <img src="./images/dark_bf_stft.png" width="49%" alt="深色主题: BF 波形与 STFT 时频分析" />
+  <br/><br/>
+  <img src="./images/light_scan_2d.png" width="49%" alt="浅色主题: 二维空间扫描与推理面板" />
+  <img src="./images/dark_scan_3d.png" width="49%" alt="深色主题: 三维空间扫描" />
 </div>
 
 
