@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -51,6 +52,7 @@
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 #include "core/inference_utils.h"
 #include "net/control_client.h"
@@ -321,8 +323,12 @@ void vuprs::client::MainWindow::buildUi()
     auto *settings_button = MakeButton(I18N("设置"));
     settings_button->setProperty("accent", true);
     settings_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/gear.svg"), kIconOnAccent, 16));
+    auto *help_button = MakeButton(I18N("帮助"));
+    help_button->setProperty("accent", true);
+    help_button->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/help.svg"), kIconOnAccent, 16));
     top_bar->addWidget(file_button);
     top_bar->addWidget(settings_button);
+    top_bar->addWidget(help_button);
     top_bar->addStretch(1);
     central_layout->addLayout(top_bar);
 
@@ -1170,6 +1176,35 @@ void vuprs::client::MainWindow::buildUi()
             { this->close(); });
     connect(file_button, &QPushButton::clicked, this, [this, file_button, file_menu]()
             { file_menu->exec(file_button->mapToGlobal(QPoint(0, file_button->height()))); });
+
+    auto *help_menu = new QMenu(this);
+    QAction *github_action = help_menu->addAction(I18N("开发者 GitHub"));
+    github_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/link.svg"), kIconIdle, 16));
+    connect(github_action, &QAction::triggered, this, []()
+            {
+                QDesktopServices::openUrl(
+                    QUrl(QStringLiteral("https://github.com/ShixuanLiu9527")));
+            });
+    QAction *version_action = help_menu->addAction(I18N("版本信息"));
+    connect(version_action, &QAction::triggered, this, [this]()
+            {
+                QMessageBox::about(
+                    this, I18N("版本信息"),
+                    I18N("VUPRS Client\n版本: %1\nQt: %2\n构建日期: %3")
+                        .arg(QCoreApplication::applicationVersion(),
+                             QString::fromLatin1(qVersion()),
+                             QString::fromLatin1(__DATE__)));
+            });
+    QAction *release_action = help_menu->addAction(I18N("发布说明"));
+    release_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
+    connect(release_action, &QAction::triggered, this, []()
+            {
+                QDesktopServices::openUrl(QUrl(
+                    QStringLiteral("https://github.com/ShixuanLiu9527/vuprs-client/releases/tag/v%1")
+                        .arg(QCoreApplication::applicationVersion())));
+            });
+    connect(help_button, &QPushButton::clicked, this, [this, help_button, help_menu]()
+            { help_menu->exec(help_button->mapToGlobal(QPoint(0, help_button->height()))); });
 
     auto *settings_action = new QAction(this);
     settings_action->setShortcut(QKeySequence(QStringLiteral("Ctrl+,")));

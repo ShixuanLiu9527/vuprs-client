@@ -436,5 +436,10 @@
   "VUPRS 录制 (*.vbf *.vscn *.part);;所有文件 (*)": "VUPRS recordings (*.vbf *.vscn *.part);;All files (*)",
   "无法识别录制类型, 请选择 .vbf 或 .vscn 文件.": "Unrecognized recording type. Choose a .vbf or .vscn file.",
   "展开系统状态与日志.": "Expand system status and log.",
-  "收起系统状态与日志.": "Collapse system status and log."
+  "收起系统状态与日志.": "Collapse system status and log.",
+  "帮助": "Help",
+  "开发者 GitHub": "Developer GitHub",
+  "版本信息": "Version info",
+  "发布说明": "Release notes",
+  "VUPRS Client\n版本: %1\nQt: %2\n构建日期: %3": "VUPRS Client\nVersion: %1\nQt: %2\nBuild date: %3"
 }
