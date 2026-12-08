@@ -397,7 +397,7 @@
   "语言和主题修改后立即生效.": "Language and theme changes apply immediately.",
   "界面主题: dark 或 light": "Interface theme: dark or light",
   "数据过少": "Not enough data",
-  "窗函数": "Window",
+  "窗函数": "Window function",
   "矩形": "Rectangular",
   "汉宁": "Hann",
   "汉明": "Hamming",
@@ -566,5 +566,11 @@
   "STFT 帧移（相邻帧时间步进）; 窗长由间隔和重叠率计算.": "STFT hop (time step between frames); the window length is derived from interval and overlap.",
   "由间隔、重叠率和采样率计算出的 STFT 窗长与频率分辨率.": "STFT window length and frequency resolution derived from interval, overlap and sample rate.",
   "窗 %1 点, Δf %2 Hz": "Window %1 samples, Δf %2 Hz",
-  "展开/收起图表": "Expand/collapse plot"
+  "展开/收起图表": "Expand/collapse plot",
+  "窗长 ▾": "Window length ▾",
+  "窗长": "Window length",
+  "设置 STFT 窗口长度.": "Set the STFT window length.",
+  "STFT 窗口长度; 帧移 = 窗长 × (1 - 重叠率).": "STFT window length; hop = window length x (1 - overlap).",
+  "应用 STFT 窗长并重新计算.": "Apply the STFT window length and recompute.",
+  "窗 %1 点, 帧移 %2 点, Δf %3 Hz": "Window %1 samples, hop %2 samples, Δf %3 Hz"
 }

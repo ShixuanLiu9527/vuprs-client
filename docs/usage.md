@@ -269,7 +269,7 @@ The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel 
 
 The `Cursor` button shows two draggable A/B frequency cursors. The measurement box reports A/B frequencies, Δf, in-band power and RMS between the cursors. Spectrum CSV export writes both `Amplitude` and `Power (dB)` columns.
 
-The STFT `Overlap` selector offers 0%, 25%, 50% and 75%. `Interval` is the time step (hop) between adjacent frames; the window length is derived as `interval / (1 - overlap)` and capped at 16384 samples. The interval limit adjusts automatically when the sample rate or overlap changes, so both settings always apply. Moving the mouse over the time-frequency image shows a crosshair and the current `t / f / A` values. STFT A/B cursors show Δt. `Export CSV...` writes time, frequency, amplitude and dB data; `Export PNG...` writes the image.
+The STFT `Overlap` selector offers 0%, 25%, 50% and 75%. `Window` is the fixed frame length; the hop is derived as `window x (1 - overlap)` and capped at 16384 samples. The window-length limit adjusts automatically when the sample rate changes, so window length and overlap always apply together. The top row shows the actual window, hop and frequency resolution. Moving the mouse over the time-frequency image shows a crosshair and the current `t / f / A` values. STFT A/B cursors show Δt. `Export CSV...` writes time, frequency, amplitude and dB data; `Export PNG...` writes the image.
 
 The `Expand`/`Collapse` button at the top-right of the spectrum or STFT page hides the waveform above and expands the plot to the full waveform-area height for detailed inspection.
 

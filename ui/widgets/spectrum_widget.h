@@ -159,6 +159,9 @@ namespace vuprs
             void drawSpectrumMeasureCursors(QPainter &painter, const QRect &plot,
                                             const Result &result, bool powerDb,
                                             double minFrequency, double frequencySpan);
+            void repaintSpectrumCursor(int oldX, int newX);
+            void repaintSpectrumMeasureCursors(int oldAX, int newAX,
+                                               int oldBX, int newBX);
             void paintScene(QPainter &painter, const QSize &size, bool drawCursor);
 
             std::thread worker_;
@@ -171,6 +174,7 @@ namespace vuprs
             Settings settings_;
             quint64 pendingGeneration_ = 0;
             quint64 resultGeneration_ = 0;
+            quint64 refreshedGeneration_ = 0;
             Result result_;
             QTimer *refreshTimer_ = nullptr;
             bool hasData_ = false;

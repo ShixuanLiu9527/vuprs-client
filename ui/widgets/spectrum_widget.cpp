@@ -10,6 +10,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRegion>
 #include <QTimer>
 #include "ui/i18n.h"
 
@@ -137,8 +138,11 @@ vuprs::client::SpectrumWidget::SpectrumWidget(QWidget *parent)
                     std::lock_guard<std::mutex> lock(this->mutex_);
                     generation = this->resultGeneration_;
                 }
-                if (generation != 0)
+                if (generation != 0 && generation != this->refreshedGeneration_)
+                {
+                    this->refreshedGeneration_ = generation;
                     this->update();
+                }
             });
     this->refreshTimer_->start();
 }
@@ -549,16 +553,15 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     if (samples.size() < 16)
         return result;
 
-    int hop = std::max(1, static_cast<int>(std::llround(
-        std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
-    const double overlap = std::clamp(settings.stftOverlap, 0.0, 0.95);
-    const double overlap_denominator = std::max(0.05, 1.0 - overlap);
     int frame_size = std::max(16, static_cast<int>(std::llround(
-        static_cast<double>(hop) / overlap_denominator)));
+        std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
     frame_size = std::min(frame_size, SpectrumWidget::kMaxStftFrameSize);
     frame_size = std::min(frame_size, static_cast<int>(samples.size()));
     if (frame_size < 16)
         return result;
+    const double overlap = std::clamp(settings.stftOverlap, 0.0, 0.95);
+    int hop = std::max(1, static_cast<int>(std::llround(
+        static_cast<double>(frame_size) * (1.0 - overlap))));
     hop = std::min(hop, frame_size);
     result.fftSize = frame_size;
     result.stftStartSeconds = settings.timeOffsetSeconds;
@@ -902,6 +905,41 @@ void vuprs::client::SpectrumWidget::drawStftHover(QPainter &painter, const QRect
     painter.drawText(box, Qt::AlignCenter, text);
 }
 
+void vuprs::client::SpectrumWidget::repaintSpectrumCursor(int oldX, int newX)
+{
+    const QRect plot = this->plotRect();
+    if (plot.width() <= 0)
+        return;
+    QRegion region(QRect(plot.left(), plot.top(), plot.width(), 34));
+    const auto add_line = [&](int x)
+    {
+        if (x >= plot.left() && x <= plot.right())
+            region += QRect(x - 4, plot.top(), 9, plot.height());
+    };
+    add_line(oldX);
+    add_line(newX);
+    this->update(region);
+}
+
+void vuprs::client::SpectrumWidget::repaintSpectrumMeasureCursors(
+    int oldAX, int newAX, int oldBX, int newBX)
+{
+    const QRect plot = this->plotRect();
+    if (plot.width() <= 0)
+        return;
+    QRegion region(QRect(plot.left(), plot.top(), plot.width(), 86));
+    const auto add_line = [&](int x)
+    {
+        if (x >= plot.left() && x <= plot.right())
+            region += QRect(x - 4, plot.top(), 9, plot.height());
+    };
+    add_line(oldAX);
+    add_line(newAX);
+    add_line(oldBX);
+    add_line(newBX);
+    this->update(region);
+}
+
 void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
 {
     if (this->stftMode())
@@ -944,10 +982,11 @@ void vuprs::client::SpectrumWidget::mousePressEvent(QMouseEvent *event)
                 return;
             }
         }
+        const int old_x = this->cursorVisible_ ? this->cursorX_ : -1;
         this->cursorDragging_ = true;
         this->cursorVisible_ = true;
         this->cursorX_ = std::max(plot.left(), std::min(plot.right(), position.x()));
-        this->update();
+        this->repaintSpectrumCursor(old_x, this->cursorX_);
         event->accept();
         return;
     }
@@ -993,6 +1032,10 @@ void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
     const int x = position.x();
     if (this->spectrumMeasureDrag_ != 0)
     {
+        const int old_ax = plot.left() + qRound(
+            this->spectrumCursorA_ * std::max(1, plot.width() - 1));
+        const int old_bx = plot.left() + qRound(
+            this->spectrumCursorB_ * std::max(1, plot.width() - 1));
         const double fraction = std::clamp(
             static_cast<double>(x - plot.left()) / std::max(1, plot.width() - 1),
             0.0, 1.0);
@@ -1001,40 +1044,55 @@ void vuprs::client::SpectrumWidget::mouseMoveEvent(QMouseEvent *event)
         else
             this->spectrumCursorB_ = fraction;
         this->spectrumMeasureHover_ = this->spectrumMeasureDrag_;
-        this->update();
+        const int new_ax = plot.left() + qRound(
+            this->spectrumCursorA_ * std::max(1, plot.width() - 1));
+        const int new_bx = plot.left() + qRound(
+            this->spectrumCursorB_ * std::max(1, plot.width() - 1));
+        this->repaintSpectrumMeasureCursors(old_ax, new_ax, old_bx, new_bx);
         event->accept();
         return;
     }
+    const int previous_hover = this->spectrumMeasureHover_;
     this->spectrumMeasureHover_ = this->spectrumMeasureCursorsVisible_
                                       ? this->spectrumMeasureCursorAt(position)
                                       : 0;
     if (this->spectrumMeasureHover_ != 0)
     {
         this->setCursor(Qt::SplitHCursor);
-        this->update();
+        if (previous_hover != this->spectrumMeasureHover_)
+        {
+            const int ax = plot.left() + qRound(
+                this->spectrumCursorA_ * std::max(1, plot.width() - 1));
+            const int bx = plot.left() + qRound(
+                this->spectrumCursorB_ * std::max(1, plot.width() - 1));
+            this->repaintSpectrumMeasureCursors(ax, ax, bx, bx);
+        }
         QWidget::mouseMoveEvent(event);
         return;
     }
     this->unsetCursor();
     if (this->cursorDragging_)
     {
+        const int old_x = this->cursorX_;
         this->cursorX_ = std::max(plot.left(), std::min(plot.right(), x));
         this->cursorVisible_ = true;
-        this->update();
+        this->repaintSpectrumCursor(old_x, this->cursorX_);
         event->accept();
         return;
     }
+    const int old_x = this->cursorVisible_ ? this->cursorX_ : -1;
     if (plot.contains(position))
     {
         this->cursorX_ = x;
         this->cursorVisible_ = true;
-        this->update();
     }
     else if (this->cursorVisible_)
     {
         this->cursorVisible_ = false;
-        this->update();
     }
+    const int new_x = this->cursorVisible_ ? this->cursorX_ : -1;
+    if (old_x != new_x)
+        this->repaintSpectrumCursor(old_x, new_x);
     QWidget::mouseMoveEvent(event);
 }
 
@@ -1102,11 +1160,21 @@ void vuprs::client::SpectrumWidget::leaveEvent(QEvent *event)
     {
         this->spectrumMeasureHover_ = 0;
         this->unsetCursor();
+        if (this->spectrumMeasureCursorsVisible_)
+        {
+            const QRect plot = this->plotRect();
+            const int ax = plot.left() + qRound(
+                this->spectrumCursorA_ * std::max(1, plot.width() - 1));
+            const int bx = plot.left() + qRound(
+                this->spectrumCursorB_ * std::max(1, plot.width() - 1));
+            this->repaintSpectrumMeasureCursors(ax, ax, bx, bx);
+        }
     }
     if (!this->cursorDragging_)
     {
+        const int old_x = this->cursorVisible_ ? this->cursorX_ : -1;
         this->cursorVisible_ = false;
-        this->update();
+        this->repaintSpectrumCursor(old_x, -1);
     }
     QWidget::leaveEvent(event);
 }

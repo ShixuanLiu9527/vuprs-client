@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -31,6 +32,7 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
@@ -41,6 +43,7 @@
 #include <QShowEvent>
 #include <QPixmap>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QScrollArea>
@@ -145,6 +148,72 @@ namespace
     {
         return new RoundedMenu(parent);
     }
+
+    QWidget *MakeControlPopup(QWidget *parent, QWidget *content);
+
+    class RoundedComboBox : public QComboBox
+    {
+    public:
+        explicit RoundedComboBox(QWidget *parent = nullptr)
+            : QComboBox(parent)
+        {
+        }
+
+        void showPopup() override
+        {
+            if (this->count() <= 0)
+                return;
+            if (!this->popup_.isNull())
+                this->popup_->deleteLater();
+
+            auto *content = new QWidget;
+            auto *layout = new QVBoxLayout(content);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(0);
+            auto *list = new QListWidget(content);
+            list->setObjectName(QStringLiteral("comboPopupList"));
+            list->setFrameShape(QFrame::NoFrame);
+            list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            list->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+            for (int i = 0; i < this->count(); ++i)
+            {
+                auto *item = new QListWidgetItem(this->itemText(i), list);
+                if (!this->itemIcon(i).isNull())
+                    item->setIcon(this->itemIcon(i));
+            }
+            list->setCurrentRow(this->currentIndex());
+            list->setMinimumWidth(std::max(120, this->width() - 20));
+            list->setMaximumHeight(320);
+            layout->addWidget(list);
+            content->adjustSize();
+
+            auto *popup = MakeControlPopup(this, content);
+            this->popup_ = popup;
+            auto choose = [this, list, popup](QListWidgetItem *item)
+            {
+                if (item == nullptr)
+                    return;
+                this->setCurrentIndex(list->row(item));
+                popup->hide();
+            };
+            connect(list, &QListWidget::itemClicked, this, choose);
+            connect(list, &QListWidget::itemActivated, this, choose);
+            popup->adjustSize();
+            popup->move(this->mapToGlobal(QPoint(0, this->height() + 2)));
+            popup->show();
+            list->setFocus();
+        }
+
+        void hidePopup() override
+        {
+            if (!this->popup_.isNull())
+                this->popup_->hide();
+            QComboBox::hidePopup();
+        }
+
+    private:
+        QPointer<QWidget> popup_;
+    };
 
     QWidget *MakeControlPopup(QWidget *parent, QWidget *content)
     {
@@ -552,7 +621,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *beam_panel = new PanelCard(I18N("波束控制"));
     auto *beam_form = MakeFormLayout();
     beam_panel->contentLayout()->addLayout(beam_form);
-    this->beamformerCombo_ = new QComboBox;
+    this->beamformerCombo_ = new RoundedComboBox;
     this->beamformerCombo_->addItem(QStringLiteral("DCRCB"), QStringLiteral("dcrcb"));
     this->beamformerCombo_->addItem(QStringLiteral("MVDR"), QStringLiteral("mvdr"));
     this->beamformerCombo_->addItem(QStringLiteral("CBF"), QStringLiteral("cbf"));
@@ -727,7 +796,7 @@ void vuprs::client::MainWindow::buildUi()
 
     auto *y_toolbar = new QHBoxLayout;
     auto *y_label = new QLabel(I18N("Y轴"));
-    this->yModeCombo_ = new QComboBox;
+    this->yModeCombo_ = new RoundedComboBox;
     this->yModeCombo_->addItems({I18N("自适应"),
                                  I18N("固定范围"),
                                  I18N("零中心固定"),
@@ -872,8 +941,11 @@ void vuprs::client::MainWindow::buildUi()
     auto *spectrum_control_row = new QHBoxLayout;
     spectrum_control_row->setContentsMargins(0, 0, 0, 0);
     spectrum_control_row->setSpacing(6);
+    auto *spectrum_bottom_row = new QHBoxLayout;
+    spectrum_bottom_row->setContentsMargins(0, 0, 0, 0);
+    spectrum_bottom_row->setSpacing(6);
     spectrum_control_row->addWidget(new QLabel(I18N("窗函数")));
-    this->spectrumWindowCombo_ = new QComboBox;
+    this->spectrumWindowCombo_ = new RoundedComboBox;
     this->spectrumWindowCombo_->addItem(I18N("矩形"), static_cast<int>(SpectrumWindow::Rectangular));
     this->spectrumWindowCombo_->addItem(I18N("汉宁"), static_cast<int>(SpectrumWindow::Hann));
     this->spectrumWindowCombo_->addItem(I18N("汉明"), static_cast<int>(SpectrumWindow::Hamming));
@@ -883,22 +955,6 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumWindowCombo_->setMinimumWidth(100);
     this->spectrumWindowCombo_->setFocusPolicy(Qt::NoFocus);
     spectrum_control_row->addWidget(this->spectrumWindowCombo_);
-
-    spectrum_control_row->addWidget(new QLabel(I18N("幅度")));
-    this->spectrumScaleCombo_ = new QComboBox;
-    this->spectrumScaleCombo_->addItem(I18N("线性"), 0);
-    this->spectrumScaleCombo_->addItem(I18N("功率 (dB)"), 1);
-    this->spectrumScaleCombo_->setToolTip(I18N("频谱纵轴显示为线性幅度或功率 dB."));
-    this->spectrumScaleCombo_->setFocusPolicy(Qt::NoFocus);
-    this->spectrumScaleCombo_->setMinimumWidth(100);
-    spectrum_control_row->addWidget(this->spectrumScaleCombo_);
-    connect(this->spectrumScaleCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this](int)
-            {
-                this->spectrumWidget_->setSpectrumPowerMode(
-                    this->spectrumScaleCombo_->currentData().toInt() != 0);
-                this->updateSpectrum();
-            });
 
     this->spectrumCursorsButton_ = MakeButton(I18N("光标"));
     this->spectrumCursorsButton_->setCheckable(true);
@@ -917,7 +973,25 @@ void vuprs::client::MainWindow::buildUi()
     this->spectrumFreqMenuButton_ = MakeButton(I18N("频率范围 ▾"));
     SetButtonIcon(this->spectrumFreqMenuButton_, QStringLiteral("range"), kIconIdle);
     this->spectrumFreqMenuButton_->setToolTip(I18N("设置频谱频率显示范围."));
-    spectrum_control_row->addWidget(this->spectrumFreqMenuButton_);
+    spectrum_bottom_row->addWidget(this->spectrumFreqMenuButton_);
+
+    spectrum_bottom_row->addWidget(new QLabel(I18N("幅度")));
+    this->spectrumScaleCombo_ = new RoundedComboBox;
+    this->spectrumScaleCombo_->addItem(I18N("线性"), 0);
+    this->spectrumScaleCombo_->addItem(I18N("功率 (dB)"), 1);
+    this->spectrumScaleCombo_->setToolTip(I18N("频谱纵轴显示为线性幅度或功率 dB."));
+    this->spectrumScaleCombo_->setFocusPolicy(Qt::NoFocus);
+    this->spectrumScaleCombo_->setMinimumWidth(100);
+    this->spectrumScaleCombo_->setMaximumWidth(170);
+    this->spectrumScaleCombo_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    spectrum_bottom_row->addWidget(this->spectrumScaleCombo_);
+    connect(this->spectrumScaleCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int)
+            {
+                this->spectrumWidget_->setSpectrumPowerMode(
+                    this->spectrumScaleCombo_->currentData().toInt() != 0);
+                this->updateSpectrum();
+            });
 
     auto *spectrum_freq_content = new QWidget;
     auto *spectrum_freq_layout = new QHBoxLayout(spectrum_freq_content);
@@ -1027,7 +1101,8 @@ void vuprs::client::MainWindow::buildUi()
     auto *spectrum_export_button = MakeButton(I18N("导出 CSV..."));
     spectrum_export_button->setToolTip(
         I18N("将当前频谱导出为 CSV; 使用重采样时导出重采样后的结果."));
-    spectrum_playback_layout->addWidget(spectrum_export_button);
+    spectrum_bottom_row->addWidget(spectrum_export_button);
+    spectrum_bottom_row->addStretch(1);
     spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
     spectrum_control_row->addStretch(1);
     this->spectrumExpandButton_ = MakeButton(I18N("展开"));
@@ -1040,6 +1115,7 @@ void vuprs::client::MainWindow::buildUi()
 
     this->spectrumWidget_ = new SpectrumWidget;
     spectrum_page_layout->addLayout(spectrum_control_row);
+    spectrum_page_layout->addLayout(spectrum_bottom_row);
     spectrum_page_layout->addWidget(this->spectrumWidget_, 1);
     this->spectrumTabs_->addTab(spectrum_page, I18N("频谱"));
 
@@ -1053,7 +1129,7 @@ void vuprs::client::MainWindow::buildUi()
     stft_top_row->setContentsMargins(0, 0, 0, 0);
     stft_top_row->setSpacing(6);
     stft_top_row->addWidget(new QLabel(I18N("窗函数")));
-    this->stftWindowCombo_ = new QComboBox;
+    this->stftWindowCombo_ = new RoundedComboBox;
     this->stftWindowCombo_->addItem(I18N("矩形"), static_cast<int>(SpectrumWindow::Rectangular));
     this->stftWindowCombo_->addItem(I18N("汉宁"), static_cast<int>(SpectrumWindow::Hann));
     this->stftWindowCombo_->addItem(I18N("汉明"), static_cast<int>(SpectrumWindow::Hamming));
@@ -1065,7 +1141,7 @@ void vuprs::client::MainWindow::buildUi()
     stft_top_row->addWidget(this->stftWindowCombo_);
 
     stft_top_row->addWidget(new QLabel(I18N("显示模式")));
-    this->stftPowerCombo_ = new QComboBox;
+    this->stftPowerCombo_ = new RoundedComboBox;
     this->stftPowerCombo_->addItem(I18N("功率 (dB)"), 1);
     this->stftPowerCombo_->addItem(I18N("线性"), 0);
     this->stftPowerCombo_->setCurrentIndex(0);
@@ -1074,7 +1150,7 @@ void vuprs::client::MainWindow::buildUi()
     stft_top_row->addWidget(this->stftPowerCombo_);
 
     stft_top_row->addWidget(new QLabel(I18N("重叠")));
-    this->stftOverlapCombo_ = new QComboBox;
+    this->stftOverlapCombo_ = new RoundedComboBox;
     this->stftOverlapCombo_->addItem(QStringLiteral("0%"), 0);
     this->stftOverlapCombo_->addItem(QStringLiteral("25%"), 25);
     this->stftOverlapCombo_->addItem(QStringLiteral("50%"), 50);
@@ -1161,27 +1237,27 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->stftFreqApplyButton_, &QPushButton::clicked,
             stft_freq_popup, &QWidget::hide);
 
-    this->stftIntervalMenuButton_ = MakeButton(I18N("间隔 ▾"));
+    this->stftIntervalMenuButton_ = MakeButton(I18N("窗长 ▾"));
     SetButtonIcon(this->stftIntervalMenuButton_, QStringLiteral("interval"), kIconIdle);
-    this->stftIntervalMenuButton_->setToolTip(I18N("设置 STFT 帧间隔."));
+    this->stftIntervalMenuButton_->setToolTip(I18N("设置 STFT 窗口长度."));
     stft_bottom_row->addWidget(this->stftIntervalMenuButton_);
     auto *stft_interval_content = new QWidget;
     auto *stft_interval_layout = new QHBoxLayout(stft_interval_content);
     stft_interval_layout->setContentsMargins(0, 0, 0, 0);
     stft_interval_layout->setSpacing(6);
-    this->stftIntervalLabel_ = new QLabel(I18N("间隔"));
+    this->stftIntervalLabel_ = new QLabel(I18N("窗长"));
     stft_interval_layout->addWidget(this->stftIntervalLabel_);
     this->stftIntervalSpin_ = new QSpinBox;
     this->stftIntervalSpin_->setRange(1, 1000);
     this->stftIntervalSpin_->setValue(20);
     this->stftIntervalSpin_->setSuffix(QStringLiteral(" ms"));
     this->stftIntervalSpin_->setMinimumWidth(90);
-    this->stftIntervalSpin_->setToolTip(I18N("STFT 帧移（相邻帧时间步进）; 窗长由间隔和重叠率计算."));
+    this->stftIntervalSpin_->setToolTip(I18N("STFT 窗口长度; 帧移 = 窗长 × (1 - 重叠率)."));
     stft_interval_layout->addWidget(this->stftIntervalSpin_);
     this->stftApplyButton_ = MakeButton(I18N("应用"));
     this->stftApplyButton_->setProperty("accent", true);
     SetButtonIcon(this->stftApplyButton_, QStringLiteral("apply"), kIconOnAccent);
-    this->stftApplyButton_->setToolTip(I18N("应用 STFT 间隔并重新计算."));
+    this->stftApplyButton_->setToolTip(I18N("应用 STFT 窗长并重新计算."));
     stft_interval_layout->addWidget(this->stftApplyButton_);
     auto *stft_interval_popup = MakeControlPopup(this, stft_interval_content);
     connect(this->stftIntervalMenuButton_, &QPushButton::clicked, this,
@@ -1242,7 +1318,7 @@ void vuprs::client::MainWindow::buildUi()
     heat_controls_layout->setSpacing(6);
     auto *heat_toolbar = new QHBoxLayout;
     auto *mode_label = new QLabel(I18N("显示模式"));
-    this->scanModeCombo_ = new QComboBox;
+    this->scanModeCombo_ = new RoundedComboBox;
     this->scanModeCombo_->addItems({I18N("功率 (dB)"), I18N("线性")});
     this->scanModeCombo_->setToolTip(
         I18N("服务器发送的是 10log10(功率) 的 dB 值;线性模式显示原始功率(a.u.)."));
@@ -4629,10 +4705,8 @@ void vuprs::client::MainWindow::updateStftIntervalLimit()
     const double overlap = this->stftOverlapCombo_ != nullptr
                                ? this->stftOverlapCombo_->currentData().toInt() / 100.0
                                : 0.5;
-    const int max_hop = std::max(1, static_cast<int>(std::floor(
-        SpectrumWidget::kMaxStftFrameSize * (1.0 - overlap))));
     const int max_ms = std::max(1, std::min(1000, static_cast<int>(std::floor(
-        max_hop * 1000.0 / fs))));
+        SpectrumWidget::kMaxStftFrameSize * 1000.0 / fs))));
     const int old_value = this->stftIntervalSpin_->value();
     this->stftIntervalSpin_->setMaximum(max_ms);
     if (old_value > max_ms && this->stftWidget_ != nullptr)
@@ -4642,14 +4716,15 @@ void vuprs::client::MainWindow::updateStftIntervalLimit()
     }
     if (this->stftWindowInfoLabel_ != nullptr)
     {
-        const int hop_samples = std::max(1, static_cast<int>(std::llround(
-            this->stftIntervalSpin_->value() / 1000.0 * fs)));
         int frame_size = std::max(16, static_cast<int>(std::llround(
-            hop_samples / std::max(0.05, 1.0 - overlap))));
+            this->stftIntervalSpin_->value() / 1000.0 * fs)));
         frame_size = std::min(frame_size, SpectrumWidget::kMaxStftFrameSize);
+        const int hop = std::max(1, static_cast<int>(std::llround(
+            frame_size * (1.0 - overlap))));
         this->stftWindowInfoLabel_->setText(
-            I18N("窗 %1 点, Δf %2 Hz")
+            I18N("窗 %1 点, 帧移 %2 点, Δf %3 Hz")
                 .arg(frame_size)
+                .arg(hop)
                 .arg(fs / frame_size, 0, 'f', 2));
     }
 }
