@@ -479,13 +479,20 @@ void vuprs::client::WaveformWidget::paintEvent(QPaintEvent *event)
     {
         const double delta_seconds =
             std::abs(this->measureB_ - this->measureA_) * this->viewSpan_ / fs;
-        const QString delta_text =
+        const IntervalStats stats = this->measureIntervalStats();
+        QString measure_text =
             QStringLiteral("Δt=%1 s").arg(delta_seconds, 0, 'f', 3);
+        if (stats.valid)
+        {
+            measure_text += QStringLiteral("  RMS=%1  P-P=%2")
+                                .arg(stats.rms, 0, 'f', 5)
+                                .arg(stats.peakToPeak, 0, 'f', 5);
+        }
         painter.setPen(kMeasureA);
-        const int delta_width = metrics.horizontalAdvance(delta_text);
-        right_reserved = delta_width + 10;
-        painter.drawText(QRect(plot.right() - delta_width - 4, 4, delta_width + 4, 20),
-                         Qt::AlignRight | Qt::AlignVCenter, delta_text);
+        const int measure_width = metrics.horizontalAdvance(measure_text);
+        right_reserved = measure_width + 10;
+        painter.drawText(QRect(plot.right() - measure_width - 4, 4, measure_width + 4, 20),
+                         Qt::AlignRight | Qt::AlignVCenter, measure_text);
     }
     if (this->frozen_)
     {
@@ -601,6 +608,51 @@ void vuprs::client::WaveformWidget::drawMeasureCursors(QPainter &painter)
                           (this->measureDrag_ == 0 && this->measureHover_ == 2);
     draw_one(this->measureA_, kMeasureA, QStringLiteral("A"), a_active);
     draw_one(this->measureB_, kMeasureB, QStringLiteral("B"), b_active);
+}
+
+vuprs::client::WaveformWidget::IntervalStats
+vuprs::client::WaveformWidget::measureIntervalStats() const
+{
+    IntervalStats stats;
+    if (this->buffer_ == nullptr || this->viewSpan_ <= 0)
+        return stats;
+    if (this->statsClock_.isValid() && this->statsClock_.elapsed() < 250 &&
+        this->cachedStatsA_ == this->measureA_ && this->cachedStatsB_ == this->measureB_)
+        return this->cachedStats_;
+
+    qint64 a = this->xToSample(this->plotRect().left() +
+                               qRound(this->measureA_ * std::max(1, this->plotRect().width() - 1)));
+    qint64 b = this->xToSample(this->plotRect().left() +
+                               qRound(this->measureB_ * std::max(1, this->plotRect().width() - 1)));
+    if (a > b)
+        std::swap(a, b);
+    const qint64 first = std::max(a, this->buffer_->firstSampleIndex());
+    const qint64 last = std::min(b + 1, this->buffer_->lastSampleIndex());
+    if (last - first < 2)
+        return stats;
+
+    QVector<float> samples;
+    const qint64 count = this->buffer_->copyRange(first, last, &samples);
+    if (count < 2 || samples.isEmpty())
+        return stats;
+
+    double sum_squares = 0.0;
+    float minimum = samples.first();
+    float maximum = samples.first();
+    for (float value : samples)
+    {
+        sum_squares += static_cast<double>(value) * static_cast<double>(value);
+        minimum = std::min(minimum, value);
+        maximum = std::max(maximum, value);
+    }
+    stats.valid = true;
+    stats.rms = std::sqrt(sum_squares / static_cast<double>(samples.size()));
+    stats.peakToPeak = static_cast<double>(maximum) - static_cast<double>(minimum);
+    this->cachedStats_ = stats;
+    this->cachedStatsA_ = this->measureA_;
+    this->cachedStatsB_ = this->measureB_;
+    this->statsClock_.restart();
+    return stats;
 }
 
 int vuprs::client::WaveformWidget::measureCursorAt(const QPoint &position) const

@@ -19,6 +19,7 @@ namespace vuprs
             int connectTimeoutMs = 3000;
             int commandTimeoutMs = 5000;
             bool autoReconnect = true;
+            bool checkUpdatesOnStartup = true;
             int heartbeatIntervalMs = 2000;
             int heartbeatTimeoutMs = 8000;
             int dataTimeoutMs = 10000;

@@ -321,8 +321,13 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     theme_row->addWidget(this->themeSwitch_);
     theme_row->addWidget(this->themeValueLabel_);
     theme_row->addStretch(1);
+    this->checkUpdatesCheck_ = new QCheckBox(I18N("启动时检查更新"));
+    this->checkUpdatesCheck_->setChecked(this->config_.checkUpdatesOnStartup);
+    connect(this->checkUpdatesCheck_, &QAbstractButton::toggled,
+            this, &SettingsDialog::markDirty);
     interface_form->addRow(I18N("语言"), this->languageCombo_);
     interface_form->addRow(I18N("主题"), theme_row);
+    interface_form->addRow(QString(), this->checkUpdatesCheck_);
     interface_form->addRow(MakeHint(I18N("语言和主题修改后立即生效.")));
     connect(this->languageCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
@@ -485,6 +490,7 @@ bool vuprs::client::SettingsDialog::applyChanges()
     this->config_.connectTimeoutMs = this->connectTimeoutSpin_->value();
     this->config_.commandTimeoutMs = this->commandTimeoutSpin_->value();
     this->config_.autoReconnect = this->autoReconnectCheck_->isChecked();
+    this->config_.checkUpdatesOnStartup = this->checkUpdatesCheck_->isChecked();
     this->config_.historySeconds = this->historySpin_->value();
     this->config_.defaultWindowSeconds = this->defaultWindowSpin_->value();
     this->config_.beamQueueFrames = this->beamQueueSpin_->value();

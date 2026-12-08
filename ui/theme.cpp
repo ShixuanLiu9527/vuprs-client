@@ -262,6 +262,24 @@ QComboBox QAbstractItemView {
     outline: 0;
 }
 
+QListWidget#comboPopupList {
+    background: transparent;
+    color: #d6e0e9;
+    border: none;
+    outline: 0;
+    padding: 2px;
+}
+
+QListWidget#comboPopupList::item {
+    padding: 5px 10px;
+    border-radius: 5px;
+}
+
+QListWidget#comboPopupList::item:selected {
+    background: #34414d;
+    color: #e5eef6;
+}
+
 QPushButton {
     background: #2a3540;
     color: #d3dde6;
@@ -781,6 +799,24 @@ QComboBox QAbstractItemView {
     selection-background-color: #e6edf5;
     selection-color: #1e293b;
     outline: 0;
+}
+
+QListWidget#comboPopupList {
+    background: transparent;
+    color: #1e293b;
+    border: none;
+    outline: 0;
+    padding: 2px;
+}
+
+QListWidget#comboPopupList::item {
+    padding: 5px 10px;
+    border-radius: 5px;
+}
+
+QListWidget#comboPopupList::item:selected {
+    background: #e6edf5;
+    color: #1e293b;
 }
 
 QPushButton {

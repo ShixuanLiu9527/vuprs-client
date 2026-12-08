@@ -68,6 +68,27 @@ The right side contains tabs:
 
 The status bar at the bottom of the window shows transient operation results or error messages.
 
+### 2.1 Menus and shortcuts
+
+The top `File`, `Tools`, `Settings` and `Help` buttons provide common actions:
+
+| Action | Menu | Shortcut |
+| :--- | :--- | :--- |
+| Open BF/scan playback | File -> Open playback... | `Ctrl+O` |
+| Recent recordings | File -> Recent recordings | - |
+| Open recording folder | File -> Open recording folder | - |
+| Open log folder | File/Tools -> Open log folder | `Ctrl+L` |
+| Start/stop BF recording | Tools -> Start/stop recording | `Ctrl+R` |
+| Start/stop scan recording | Tools -> Start/stop scan recording | `Ctrl+Shift+R` |
+| Start/stop/restart beamformer | Tools | `F5` / `Shift+F5` / `F6` |
+| Expand/collapse spectrum or STFT plot | Tools | `Ctrl+E` |
+| Check for updates | Tools -> Check for updates... | `Ctrl+U` |
+| Settings | Settings | `Ctrl+,` |
+| Quit | File -> Quit | `Ctrl+Q` |
+| User guide / licenses | Help | - |
+
+`File -> Recent recordings` keeps the last 10 completed `.vbf`/`.vscn` files and opens the matching playback when clicked. Missing paths are skipped; `Clear recent list` empties the list.
+
 ## 3. Connecting to the Server
 
 The default connection mode is a direct DHCP connection:
@@ -244,7 +265,15 @@ The default for both live display and `.vbf` playback is `Zero-center adaptive`.
 
 ### 7.3 Spectrum
 
-The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the displayed window, using at least 256 samples, ending at the current display window's end; the panel shows frequency on the horizontal axis and linear magnitude in the original sample units on the vertical axis. If the displayed window is shorter than 256 samples, the spectrum panel stays visible and shows `Not enough data`. Hover or drag over the panel to read the frequency and amplitude of a vertical cursor.
+The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel below the waveform. When enabled, a background thread computes the FFT of the displayed window, using at least 256 samples, ending at the current display window's end; the panel shows frequency on the horizontal axis and either linear magnitude or power dB on the vertical axis (`Amplitude` selector). If the displayed window is shorter than 256 samples, the spectrum panel stays visible and shows `Not enough data`. Hover or drag over the panel to read the frequency and amplitude of a vertical cursor.
+
+The `Cursor` button shows two draggable A/B frequency cursors. The measurement box reports A/B frequencies, Δf, in-band power and RMS between the cursors. Spectrum CSV export writes both `Amplitude` and `Power (dB)` columns.
+
+The STFT `Overlap` selector offers 0%, 25%, 50% and 75%. `Window` is the fixed frame length; the hop is derived as `window x (1 - overlap)` and capped at 16384 samples. The window-length limit adjusts automatically when the sample rate changes, so window length and overlap always apply together. The top row shows the actual window, hop and frequency resolution. Moving the mouse over the time-frequency image shows a crosshair and the current `t / f / A` values. STFT A/B cursors show Δt. `Export CSV...` writes time, frequency, amplitude and dB data; `Export PNG...` writes the image.
+
+The `Expand`/`Collapse` button at the top-right of the spectrum or STFT page hides the waveform above and expands the plot to the full waveform-area height for detailed inspection.
+
+The `Disk` entry in the `System status` tab shows free/total space for the recording folder and estimates BF recording time from the current sample rate and bit depth. Below 1 GB it is shown in red.
 
 The `Received` entry in the `System status` tab shows frames per second and cumulative received bytes.
 
@@ -306,7 +335,7 @@ The file dialog supports `.vbf` and `.part`. When loading:
 - If the file end is incomplete, only complete frames are loaded.
 - There are only BF records and no scan data, so playback only shows the BF waveform.
 
-After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
+After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar, but playback stays paused; click `Play` to start. Real-time reception and recording are not affected by playback.
 
 ### 9.2 Playback Controls
 
@@ -441,6 +470,7 @@ Configuration file fields:
 | `server.heartbeat_interval_ms` | number | Heartbeat interval, default 2000 |
 | `server.heartbeat_timeout_ms` | number | Heartbeat timeout, default 8000 |
 | `server.data_timeout_ms` | number | BF data-stream watchdog threshold, default 10000 |
+| `update.check_on_startup` | bool | Check GitHub releases 3 seconds after startup, default `true` |
 | `waveform.history_seconds` | number | Waveform history length, seconds |
 | `waveform.default_window_seconds` | number | Default display window, seconds |
 | `waveform.queue_frames` | number | BF receive queue capacity |
@@ -463,6 +493,7 @@ The runtime status card shows:
 - `Inference`: whether inference is ready.
 - `Fault ID`: argmax index of the most recent inference tensor; shows `No valid inference` when there is no inference data.
 - `Scan`: scan state.
+- `Disk`: free/total space for the recording folder and estimated BF recording time from the current sample rate and bit depth; below 1 GB it is shown in red with a status-bar/log warning, and recording stops automatically below 100 MB.
 - `Received`: frames per second and cumulative received bytes.
 
 The `Log` card records:
@@ -480,7 +511,17 @@ The same log is also written to:
 %LOCALAPPDATA%/VUPRS/VUPRS Client/logs/client.log
 ```
 
-When the file exceeds 5 MB, it is rotated to `client.log.1` at startup; one previous file is kept. Check it first when diagnosing connection problems.
+Logs rotate automatically at 5 MB during a session, and the previous `client.log` is archived as `client-YYYYMMDD-HHmmss-zzz.log` at startup. Up to 10 archived logs are kept; older archives are deleted automatically. Use `File/Tools -> Open log folder`. Check this folder first when diagnosing connection problems.
+
+### 11.1 Update check and upgrade
+
+`Tools -> Check for updates...` (`Ctrl+U`) queries the latest GitHub release. If a newer version exists, the version, release notes and an `Open release page` button are shown; otherwise the client reports that it is up to date. `Settings -> Software` contains `Check for updates at startup`, enabled by default; it checks 3 seconds after startup and only writes failures to the log.
+
+To upgrade, download `VUPRS-Client-<version>-x64-setup.exe` from the release page, close the client and run the installer over the existing installation. User configuration, recordings and logs stay in AppData/Documents and are preserved. The portable build can be extracted over the old folder. The release page also provides SHA256 checksums.
+
+### 11.2 Help and licenses
+
+The `Help` menu opens the Chinese user guide, English user guide, developer GitHub, version information, release notes and third-party licenses. The guides link directly to `docs/usage_cn.md` and `docs/usage.md` in the repository. `Version information`/`Third-party licenses` opens the in-app about page with the version, Qt version, build date, config/log paths, and license information and links for Qt (LGPLv3), FFTW (GPLv2+), MinGW-w64 and Inno Setup.
 
 The client sends a `ping` heartbeat every 2 seconds. If no reply arrives for 8 seconds, it closes the connection and reconnects automatically, backing off at 1/2/4/8/15 seconds. A manual disconnect disables reconnection. While the beamformer is running, 10 seconds without BF frames shows `Data stream interrupted` in the system status; after 30 seconds the client forces a reconnect. Recording requires at least 512 MB (BF) or 128 MB (scan) free space, and stops automatically below 100 MB.
 
