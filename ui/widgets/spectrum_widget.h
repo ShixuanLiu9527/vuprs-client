@@ -64,6 +64,7 @@ namespace vuprs
             void setSpectrumPowerMode(bool powerDb);
             void setStftPowerMode(bool powerDb);
             void setStftOverlap(double overlapFraction);
+            void setStftInfoText(const QString &text);
             void setSpectrumMeasureCursorsVisible(bool visible);
             void setStftMeasureCursorsVisible(bool visible);
 
@@ -179,6 +180,7 @@ namespace vuprs
             QTimer *refreshTimer_ = nullptr;
             bool hasData_ = false;
             QString statusMessage_;
+            QString stftInfoText_;
             bool cursorVisible_ = false;
             bool cursorDragging_ = false;
             int cursorX_ = -1;

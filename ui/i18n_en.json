@@ -572,5 +572,6 @@
   "设置 STFT 窗口长度.": "Set the STFT window length.",
   "STFT 窗口长度; 帧移 = 窗长 × (1 - 重叠率).": "STFT window length; hop = window length x (1 - overlap).",
   "应用 STFT 窗长并重新计算.": "Apply the STFT window length and recompute.",
-  "窗 %1 点, 帧移 %2 点, Δf %3 Hz": "Window %1 samples, hop %2 samples, Δf %3 Hz"
+  "窗 %1 点, 帧移 %2 点, Δf %3 Hz": "Window %1 samples, hop %2 samples, Δf %3 Hz",
+  "STFT 帧重叠比例; 帧移 = 窗长 × (1 - 重叠率).": "STFT frame overlap; hop = window length x (1 - overlap)."
 }

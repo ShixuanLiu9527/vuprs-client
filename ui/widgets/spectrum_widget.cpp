@@ -274,6 +274,12 @@ void vuprs::client::SpectrumWidget::setStftOverlap(double overlapFraction)
             : 0.5;
 }
 
+void vuprs::client::SpectrumWidget::setStftInfoText(const QString &text)
+{
+    this->stftInfoText_ = text;
+    this->update();
+}
+
 void vuprs::client::SpectrumWidget::setSpectrumMeasureCursorsVisible(bool visible)
 {
     this->spectrumMeasureCursorsVisible_ = visible;
@@ -1210,9 +1216,18 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         stft_power_db = this->settings_.stftPowerDb;
     }
 
+    const QString title = mode == SpectrumDisplayMode::Stft ? I18N("时频图") : I18N("频谱");
     painter.setPen(kText);
     painter.drawText(QRect(16, 8, size.width() - 32, 20), Qt::AlignLeft | Qt::AlignVCenter,
-                     mode == SpectrumDisplayMode::Stft ? I18N("时频图") : I18N("频谱"));
+                     title);
+    if (mode == SpectrumDisplayMode::Stft && !this->stftInfoText_.isEmpty())
+    {
+        const QFontMetrics metrics(painter.font());
+        const int info_x = 16 + metrics.horizontalAdvance(title) + 18;
+        painter.setPen(kAxis);
+        painter.drawText(QRect(info_x, 8, size.width() - info_x - 16, 20),
+                         Qt::AlignLeft | Qt::AlignVCenter, this->stftInfoText_);
+    }
 
     if (!has_data ||
         (mode == SpectrumDisplayMode::Stft

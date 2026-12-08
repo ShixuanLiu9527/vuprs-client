@@ -391,7 +391,6 @@ namespace vuprs
             QComboBox *stftWindowCombo_ = nullptr;
             QComboBox *stftPowerCombo_ = nullptr;
             QComboBox *stftOverlapCombo_ = nullptr;
-            QLabel *stftWindowInfoLabel_ = nullptr;
             QPushButton *stftFreqMenuButton_ = nullptr;
             QPushButton *stftIntervalMenuButton_ = nullptr;
             QPushButton *stftCursorsButton_ = nullptr;

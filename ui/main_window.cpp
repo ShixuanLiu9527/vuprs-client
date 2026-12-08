@@ -120,27 +120,54 @@ namespace
         {
             this->setWindowFlags(this->windowFlags() | Qt::FramelessWindowHint |
                                  Qt::NoDropShadowWindowHint);
+            this->setAttribute(Qt::WA_TranslucentBackground, true);
+            this->setAttribute(Qt::WA_NoSystemBackground, true);
+            this->setAutoFillBackground(false);
         }
 
     protected:
         void showEvent(QShowEvent *event) override
         {
+            this->applyThemeStyle();
             QMenu::showEvent(event);
-            this->updateRoundedMask();
         }
 
-        void resizeEvent(QResizeEvent *event) override
+        void paintEvent(QPaintEvent *event) override
         {
-            QMenu::resizeEvent(event);
-            this->updateRoundedMask();
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            const bool dark = vuprs::client::darkTheme();
+            painter.setPen(QPen(dark ? QColor(52, 65, 78) : QColor(216, 225, 236), 1));
+            painter.setBrush(dark ? QColor(37, 47, 58) : QColor(255, 255, 255));
+            painter.drawRoundedRect(QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                    8.0, 8.0);
+            QMenu::paintEvent(event);
         }
 
     private:
-        void updateRoundedMask()
+        void applyThemeStyle()
         {
-            QPainterPath path;
-            path.addRoundedRect(QRectF(this->rect()), 8.0, 8.0);
-            this->setMask(QRegion(path.toFillPolygon().toPolygon()));
+            const bool dark = vuprs::client::darkTheme();
+            const QString text = dark ? QStringLiteral("#c9d5df") : QStringLiteral("#334155");
+            const QString text_sel = dark ? QStringLiteral("#e0edf8") : QStringLiteral("#2f5f95");
+            const QString selected = dark ? QStringLiteral("#34414d") : QStringLiteral("#e9eff6");
+            const QString separator = dark ? QStringLiteral("#34414e") : QStringLiteral("#e2e8f0");
+            this->setStyleSheet(QStringLiteral(
+                "QMenu { background: transparent; border: none; padding: 6px; }"
+                "QMenu::item { color: %1; background: transparent; border-radius: 6px;"
+                " padding: 5px 20px 5px 12px; }"
+                "QMenu::item:selected { background: %2; color: %3; }"
+                "QMenu::item:disabled { color: %1; }"
+                "QMenu::separator { height: 1px; background: %4; margin: 4px 8px; }")
+                                    .arg(text, selected, text_sel, separator));
+            QPalette palette = this->palette();
+            palette.setColor(QPalette::Window, Qt::transparent);
+            palette.setColor(QPalette::Base, Qt::transparent);
+            palette.setColor(QPalette::Text, QColor(text));
+            palette.setColor(QPalette::WindowText, QColor(text));
+            palette.setColor(QPalette::Disabled, QPalette::Text,
+                             dark ? QColor(120, 132, 144) : QColor(148, 163, 184));
+            this->setPalette(palette);
         }
     };
 
@@ -183,7 +210,10 @@ namespace
             }
             list->setCurrentRow(this->currentIndex());
             list->setMinimumWidth(std::max(120, this->width() - 20));
-            list->setMaximumHeight(320);
+            int row_height = list->sizeHintForRow(0);
+            if (row_height <= 0)
+                row_height = 28;
+            list->setFixedHeight(std::min(320, row_height * std::max(1, this->count()) + 8));
             layout->addWidget(list);
             content->adjustSize();
 
@@ -758,12 +788,12 @@ void vuprs::client::MainWindow::buildUi()
     auto *wave_page = new QWidget;
     wave_page->setObjectName(QStringLiteral("tabPage"));
     auto *wave_layout = new QVBoxLayout(wave_page);
-    wave_layout->setContentsMargins(4, 10, 10, 10);
-    wave_layout->setSpacing(8);
+    wave_layout->setContentsMargins(6, 6, 6, 6);
+    wave_layout->setSpacing(6);
     auto *wave_controls_card = new QFrame;
     wave_controls_card->setObjectName(QStringLiteral("surfaceCard"));
     auto *wave_controls_layout = new QVBoxLayout(wave_controls_card);
-    wave_controls_layout->setContentsMargins(10, 8, 10, 8);
+    wave_controls_layout->setContentsMargins(8, 6, 8, 6);
     wave_controls_layout->setSpacing(6);
     auto *wave_toolbar = new QHBoxLayout;
     this->autoFollowCheck_ = new QCheckBox(I18N("自动跟随"));
@@ -919,7 +949,7 @@ void vuprs::client::MainWindow::buildUi()
     auto *wave_plot_card = new QFrame;
     wave_plot_card->setObjectName(QStringLiteral("plotCard"));
     auto *wave_plot_layout = new QVBoxLayout(wave_plot_card);
-    wave_plot_layout->setContentsMargins(8, 8, 8, 8);
+    wave_plot_layout->setContentsMargins(6, 6, 6, 6);
     this->waveformWidget_ = new WaveformWidget;
     this->waveformWidget_->setYMode(WaveformWidget::YMode::ZeroCenterAdaptive);
     wave_plot_layout->addWidget(this->waveformWidget_);
@@ -1157,13 +1187,9 @@ void vuprs::client::MainWindow::buildUi()
     this->stftOverlapCombo_->addItem(QStringLiteral("75%"), 75);
     this->stftOverlapCombo_->setCurrentIndex(2);
     this->stftOverlapCombo_->setToolTip(
-        I18N("STFT 帧重叠比例; 窗长由间隔和重叠率自动计算."));
+        I18N("STFT 帧重叠比例; 帧移 = 窗长 × (1 - 重叠率)."));
     this->stftOverlapCombo_->setFocusPolicy(Qt::NoFocus);
     stft_top_row->addWidget(this->stftOverlapCombo_);
-    this->stftWindowInfoLabel_ = new QLabel;
-    this->stftWindowInfoLabel_->setToolTip(
-        I18N("由间隔、重叠率和采样率计算出的 STFT 窗长与频率分辨率."));
-    stft_top_row->addWidget(this->stftWindowInfoLabel_);
     connect(this->stftOverlapCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
             {
@@ -4714,14 +4740,14 @@ void vuprs::client::MainWindow::updateStftIntervalLimit()
         this->stftWidget_->setStftIntervalSeconds(
             this->stftIntervalSpin_->value() / 1000.0);
     }
-    if (this->stftWindowInfoLabel_ != nullptr)
+    if (this->stftWidget_ != nullptr)
     {
         int frame_size = std::max(16, static_cast<int>(std::llround(
             this->stftIntervalSpin_->value() / 1000.0 * fs)));
         frame_size = std::min(frame_size, SpectrumWidget::kMaxStftFrameSize);
         const int hop = std::max(1, static_cast<int>(std::llround(
             frame_size * (1.0 - overlap))));
-        this->stftWindowInfoLabel_->setText(
+        this->stftWidget_->setStftInfoText(
             I18N("窗 %1 点, 帧移 %2 点, Δf %3 Hz")
                 .arg(frame_size)
                 .arg(hop)
