@@ -44,6 +44,8 @@ namespace vuprs
         public:
             /** Upper bound for samples used by one FFT update. */
             static constexpr int kMaxInputSamples = 2097152;
+            /** Upper bound for the STFT window; the UI keeps interval/overlap within it. */
+            static constexpr int kMaxStftFrameSize = 16384;
 
             explicit SpectrumWidget(QWidget *parent = nullptr);
             ~SpectrumWidget() override;
@@ -109,7 +111,7 @@ namespace vuprs
                 double resampleRateHz = 0.0;
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
-                double stftOverlap = -1.0;
+                double stftOverlap = 0.5;
                 double timeOffsetSeconds = 0.0;
                 bool spectrumPowerDb = false;
                 bool stftPowerDb = true;

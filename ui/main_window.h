@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <QJsonObject>
+#include <QList>
 #include <QMainWindow>
 #include <QStringList>
 #include "core/algorithm_values.h"
@@ -122,6 +123,9 @@ namespace vuprs
             void applyStftSettings();
             void updateSpectrumResampleApplyState();
             void updateStftApplyState();
+            void updateStftIntervalLimit();
+            void setSpectrumPlotExpanded(bool expanded);
+            void updateSpectrumExpandButtons();
             void updateSpectrumControls();
 
         private:
@@ -253,6 +257,7 @@ namespace vuprs
             QAction *recordAction_ = nullptr;
             QAction *scanRecordAction_ = nullptr;
             QAction *spectrumAction_ = nullptr;
+            QAction *expandPlotAction_ = nullptr;
             QAction *checkUpdatesAction_ = nullptr;
             bool updateCheckManual_ = false;
             bool connected_ = false;
@@ -368,6 +373,10 @@ namespace vuprs
             QComboBox *spectrumWindowCombo_ = nullptr;
             QComboBox *spectrumScaleCombo_ = nullptr;
             QPushButton *spectrumCursorsButton_ = nullptr;
+            QPushButton *spectrumExpandButton_ = nullptr;
+            QPushButton *stftExpandButton_ = nullptr;
+            bool spectrumPlotExpanded_ = false;
+            QList<int> savedPlotSplitterSizes_;
             QPushButton *spectrumFreqMenuButton_ = nullptr;
             QPushButton *spectrumResampleMenuButton_ = nullptr;
             QDoubleSpinBox *spectrumFreqMinSpin_ = nullptr;
@@ -382,6 +391,7 @@ namespace vuprs
             QComboBox *stftWindowCombo_ = nullptr;
             QComboBox *stftPowerCombo_ = nullptr;
             QComboBox *stftOverlapCombo_ = nullptr;
+            QLabel *stftWindowInfoLabel_ = nullptr;
             QPushButton *stftFreqMenuButton_ = nullptr;
             QPushButton *stftIntervalMenuButton_ = nullptr;
             QPushButton *stftCursorsButton_ = nullptr;

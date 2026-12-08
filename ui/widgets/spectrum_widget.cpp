@@ -24,7 +24,6 @@ namespace
     const QColor kStftA(255, 159, 67);
     const QColor kStftB(179, 136, 255);
     constexpr double kPi = 3.14159265358979323846;
-    constexpr int kStftFrameSize = 1024;
     constexpr int kMaxStftFrames = 2000;
 
     QString FormatFrequency(double hz)
@@ -266,9 +265,9 @@ void vuprs::client::SpectrumWidget::setStftOverlap(double overlapFraction)
 {
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->settings_.stftOverlap =
-        std::isfinite(overlapFraction) && overlapFraction >= 0.0
+        std::isfinite(overlapFraction)
             ? std::clamp(overlapFraction, 0.0, 0.95)
-            : -1.0;
+            : 0.5;
 }
 
 void vuprs::client::SpectrumWidget::setSpectrumMeasureCursorsVisible(bool visible)
@@ -550,9 +549,17 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     if (samples.size() < 16)
         return result;
 
-    const int frame_size = std::min<int>(kStftFrameSize, static_cast<int>(samples.size()));
+    int hop = std::max(1, static_cast<int>(std::llround(
+        std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
+    const double overlap = std::clamp(settings.stftOverlap, 0.0, 0.95);
+    const double overlap_denominator = std::max(0.05, 1.0 - overlap);
+    int frame_size = std::max(16, static_cast<int>(std::llround(
+        static_cast<double>(hop) / overlap_denominator)));
+    frame_size = std::min(frame_size, SpectrumWidget::kMaxStftFrameSize);
+    frame_size = std::min(frame_size, static_cast<int>(samples.size()));
     if (frame_size < 16)
         return result;
+    hop = std::min(hop, frame_size);
     result.fftSize = frame_size;
     result.stftStartSeconds = settings.timeOffsetSeconds;
     result.stftDurationSeconds = static_cast<double>(samples.size()) / sampleRateHz;
@@ -578,13 +585,6 @@ vuprs::client::SpectrumWidget::Result vuprs::client::SpectrumWidget::computeStft
     result.displayMinHz = min_hz;
     result.displayMaxHz = max_hz;
 
-    int hop = std::max(1, static_cast<int>(std::llround(
-        std::max(0.001, settings.stftIntervalSeconds) * sampleRateHz)));
-    if (settings.stftOverlap >= 0.0)
-    {
-        hop = std::max(1, static_cast<int>(std::llround(
-            static_cast<double>(frame_size) * (1.0 - settings.stftOverlap))));
-    }
     int frames = 1 + static_cast<int>((samples.size() - frame_size) / static_cast<size_t>(hop));
     if (frames > kMaxStftFrames)
     {

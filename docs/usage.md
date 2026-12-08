@@ -81,6 +81,7 @@ The top `File`, `Tools`, `Settings` and `Help` buttons provide common actions:
 | Start/stop BF recording | Tools -> Start/stop recording | `Ctrl+R` |
 | Start/stop scan recording | Tools -> Start/stop scan recording | `Ctrl+Shift+R` |
 | Start/stop/restart beamformer | Tools | `F5` / `Shift+F5` / `F6` |
+| Expand/collapse spectrum or STFT plot | Tools | `Ctrl+E` |
 | Check for updates | Tools -> Check for updates... | `Ctrl+U` |
 | Settings | Settings | `Ctrl+,` |
 | Quit | File -> Quit | `Ctrl+Q` |
@@ -268,7 +269,9 @@ The `Spectrum` button after the Y-axis controls shows or hides a spectrum panel 
 
 The `Cursor` button shows two draggable A/B frequency cursors. The measurement box reports A/B frequencies, Δf, in-band power and RMS between the cursors. Spectrum CSV export writes both `Amplitude` and `Power (dB)` columns.
 
-The STFT `Overlap` selector offers Auto, 0%, 25%, 50% and 75%. Auto follows the `Interval` setting; a fixed overlap disables the interval button and derives the hop from the 1024-point frame length. Moving the mouse over the time-frequency image shows a crosshair and the current `t / f / A` values. STFT A/B cursors show Δt. `Export CSV...` writes time, frequency, amplitude and dB data; `Export PNG...` writes the image.
+The STFT `Overlap` selector offers 0%, 25%, 50% and 75%. `Interval` is the time step (hop) between adjacent frames; the window length is derived as `interval / (1 - overlap)` and capped at 16384 samples. The interval limit adjusts automatically when the sample rate or overlap changes, so both settings always apply. Moving the mouse over the time-frequency image shows a crosshair and the current `t / f / A` values. STFT A/B cursors show Δt. `Export CSV...` writes time, frequency, amplitude and dB data; `Export PNG...` writes the image.
+
+The `Expand`/`Collapse` button at the top-right of the spectrum or STFT page hides the waveform above and expands the plot to the full waveform-area height for detailed inspection.
 
 The `Disk` entry in the `System status` tab shows free/total space for the recording folder and estimates BF recording time from the current sample rate and bit depth. Below 1 GB it is shown in red.
 

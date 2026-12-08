@@ -34,7 +34,11 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPen>
+#include <QRegion>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QPixmap>
 #include <QPlainTextEdit>
 #include <QProgressDialog>
@@ -103,6 +107,43 @@ namespace
         auto *button = new QPushButton(text);
         button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
         return button;
+    }
+
+    class RoundedMenu : public QMenu
+    {
+    public:
+        explicit RoundedMenu(QWidget *parent = nullptr)
+            : QMenu(parent)
+        {
+            this->setWindowFlags(this->windowFlags() | Qt::FramelessWindowHint |
+                                 Qt::NoDropShadowWindowHint);
+        }
+
+    protected:
+        void showEvent(QShowEvent *event) override
+        {
+            QMenu::showEvent(event);
+            this->updateRoundedMask();
+        }
+
+        void resizeEvent(QResizeEvent *event) override
+        {
+            QMenu::resizeEvent(event);
+            this->updateRoundedMask();
+        }
+
+    private:
+        void updateRoundedMask()
+        {
+            QPainterPath path;
+            path.addRoundedRect(QRectF(this->rect()), 8.0, 8.0);
+            this->setMask(QRegion(path.toFillPolygon().toPolygon()));
+        }
+    };
+
+    QMenu *MakeMenu(QWidget *parent)
+    {
+        return new RoundedMenu(parent);
     }
 
     QWidget *MakeControlPopup(QWidget *parent, QWidget *content)
@@ -989,6 +1030,12 @@ void vuprs::client::MainWindow::buildUi()
     spectrum_playback_layout->addWidget(spectrum_export_button);
     spectrum_control_row->addWidget(this->spectrumPlaybackControls_);
     spectrum_control_row->addStretch(1);
+    this->spectrumExpandButton_ = MakeButton(I18N("展开"));
+    this->spectrumExpandButton_->setCheckable(true);
+    this->spectrumExpandButton_->setToolTip(I18N("展开频谱到整个波形区域的高度."));
+    spectrum_control_row->addWidget(this->spectrumExpandButton_);
+    connect(this->spectrumExpandButton_, &QPushButton::toggled,
+            this, &MainWindow::setSpectrumPlotExpanded);
     this->spectrumPlaybackControls_->setVisible(false);
 
     this->spectrumWidget_ = new SpectrumWidget;
@@ -1002,10 +1049,10 @@ void vuprs::client::MainWindow::buildUi()
     stft_page_layout->setContentsMargins(8, 8, 8, 8);
     stft_page_layout->setSpacing(6);
 
-    auto *stft_control_row = new QHBoxLayout;
-    stft_control_row->setContentsMargins(0, 0, 0, 0);
-    stft_control_row->setSpacing(6);
-    stft_control_row->addWidget(new QLabel(I18N("窗函数")));
+    auto *stft_top_row = new QHBoxLayout;
+    stft_top_row->setContentsMargins(0, 0, 0, 0);
+    stft_top_row->setSpacing(6);
+    stft_top_row->addWidget(new QLabel(I18N("窗函数")));
     this->stftWindowCombo_ = new QComboBox;
     this->stftWindowCombo_->addItem(I18N("矩形"), static_cast<int>(SpectrumWindow::Rectangular));
     this->stftWindowCombo_->addItem(I18N("汉宁"), static_cast<int>(SpectrumWindow::Hann));
@@ -1015,42 +1062,56 @@ void vuprs::client::MainWindow::buildUi()
     this->stftWindowCombo_->setToolTip(I18N("STFT 使用的窗函数."));
     this->stftWindowCombo_->setMinimumWidth(100);
     this->stftWindowCombo_->setFocusPolicy(Qt::NoFocus);
-    stft_control_row->addWidget(this->stftWindowCombo_);
+    stft_top_row->addWidget(this->stftWindowCombo_);
 
-    stft_control_row->addWidget(new QLabel(I18N("显示模式")));
+    stft_top_row->addWidget(new QLabel(I18N("显示模式")));
     this->stftPowerCombo_ = new QComboBox;
     this->stftPowerCombo_->addItem(I18N("功率 (dB)"), 1);
     this->stftPowerCombo_->addItem(I18N("线性"), 0);
     this->stftPowerCombo_->setCurrentIndex(0);
     this->stftPowerCombo_->setToolTip(I18N("STFT 幅度显示模式."));
     this->stftPowerCombo_->setFocusPolicy(Qt::NoFocus);
-    stft_control_row->addWidget(this->stftPowerCombo_);
+    stft_top_row->addWidget(this->stftPowerCombo_);
 
-    stft_control_row->addWidget(new QLabel(I18N("重叠")));
+    stft_top_row->addWidget(new QLabel(I18N("重叠")));
     this->stftOverlapCombo_ = new QComboBox;
-    this->stftOverlapCombo_->addItem(I18N("自动"), -1);
     this->stftOverlapCombo_->addItem(QStringLiteral("0%"), 0);
     this->stftOverlapCombo_->addItem(QStringLiteral("25%"), 25);
     this->stftOverlapCombo_->addItem(QStringLiteral("50%"), 50);
     this->stftOverlapCombo_->addItem(QStringLiteral("75%"), 75);
+    this->stftOverlapCombo_->setCurrentIndex(2);
     this->stftOverlapCombo_->setToolTip(
-        I18N("STFT 相邻帧的重叠比例; 自动时使用“间隔”设置."));
+        I18N("STFT 帧重叠比例; 窗长由间隔和重叠率自动计算."));
     this->stftOverlapCombo_->setFocusPolicy(Qt::NoFocus);
-    stft_control_row->addWidget(this->stftOverlapCombo_);
+    stft_top_row->addWidget(this->stftOverlapCombo_);
+    this->stftWindowInfoLabel_ = new QLabel;
+    this->stftWindowInfoLabel_->setToolTip(
+        I18N("由间隔、重叠率和采样率计算出的 STFT 窗长与频率分辨率."));
+    stft_top_row->addWidget(this->stftWindowInfoLabel_);
     connect(this->stftOverlapCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int)
             {
                 const int overlap = this->stftOverlapCombo_->currentData().toInt();
-                if (this->stftIntervalMenuButton_ != nullptr)
-                    this->stftIntervalMenuButton_->setEnabled(overlap < 0);
-                this->stftWidget_->setStftOverlap(overlap < 0 ? -1.0 : overlap / 100.0);
+                this->stftWidget_->setStftOverlap(overlap / 100.0);
+                this->updateStftIntervalLimit();
                 this->updateSpectrum();
             });
+    stft_top_row->addStretch(1);
+    this->stftExpandButton_ = MakeButton(I18N("展开"));
+    this->stftExpandButton_->setCheckable(true);
+    this->stftExpandButton_->setToolTip(I18N("展开时频图到整个波形区域的高度."));
+    stft_top_row->addWidget(this->stftExpandButton_);
+    connect(this->stftExpandButton_, &QPushButton::toggled,
+            this, &MainWindow::setSpectrumPlotExpanded);
+
+    auto *stft_bottom_row = new QHBoxLayout;
+    stft_bottom_row->setContentsMargins(0, 0, 0, 0);
+    stft_bottom_row->setSpacing(6);
 
     this->stftFreqMenuButton_ = MakeButton(I18N("频率范围 ▾"));
     SetButtonIcon(this->stftFreqMenuButton_, QStringLiteral("range"), kIconIdle);
     this->stftFreqMenuButton_->setToolTip(I18N("设置时频图频率显示范围."));
-    stft_control_row->addWidget(this->stftFreqMenuButton_);
+    stft_bottom_row->addWidget(this->stftFreqMenuButton_);
     auto *stft_freq_content = new QWidget;
     auto *stft_freq_layout = new QHBoxLayout(stft_freq_content);
     stft_freq_layout->setContentsMargins(0, 0, 0, 0);
@@ -1103,7 +1164,7 @@ void vuprs::client::MainWindow::buildUi()
     this->stftIntervalMenuButton_ = MakeButton(I18N("间隔 ▾"));
     SetButtonIcon(this->stftIntervalMenuButton_, QStringLiteral("interval"), kIconIdle);
     this->stftIntervalMenuButton_->setToolTip(I18N("设置 STFT 帧间隔."));
-    stft_control_row->addWidget(this->stftIntervalMenuButton_);
+    stft_bottom_row->addWidget(this->stftIntervalMenuButton_);
     auto *stft_interval_content = new QWidget;
     auto *stft_interval_layout = new QHBoxLayout(stft_interval_content);
     stft_interval_layout->setContentsMargins(0, 0, 0, 0);
@@ -1115,7 +1176,7 @@ void vuprs::client::MainWindow::buildUi()
     this->stftIntervalSpin_->setValue(20);
     this->stftIntervalSpin_->setSuffix(QStringLiteral(" ms"));
     this->stftIntervalSpin_->setMinimumWidth(90);
-    this->stftIntervalSpin_->setToolTip(I18N("STFT 相邻帧的时间间隔."));
+    this->stftIntervalSpin_->setToolTip(I18N("STFT 帧移（相邻帧时间步进）; 窗长由间隔和重叠率计算."));
     stft_interval_layout->addWidget(this->stftIntervalSpin_);
     this->stftApplyButton_ = MakeButton(I18N("应用"));
     this->stftApplyButton_->setProperty("accent", true);
@@ -1133,24 +1194,25 @@ void vuprs::client::MainWindow::buildUi()
     this->stftCursorsButton_->setCheckable(true);
     SetButtonIcon(this->stftCursorsButton_, QStringLiteral("cursors"), kIconIdle);
     this->stftCursorsButton_->setToolTip(I18N("显示/隐藏 STFT 的 A/B 测量光标."));
-    stft_control_row->addWidget(this->stftCursorsButton_);
+    stft_bottom_row->addWidget(this->stftCursorsButton_);
 
     auto *stft_export_csv_button = MakeButton(I18N("导出 CSV..."));
     stft_export_csv_button->setToolTip(
         I18N("将当前时频图的时间、频率、幅度和 dB 数据导出为 CSV."));
-    stft_control_row->addWidget(stft_export_csv_button);
+    stft_bottom_row->addWidget(stft_export_csv_button);
     auto *stft_export_button = MakeButton(I18N("导出 PNG..."));
     stft_export_button->setToolTip(
         I18N("将当前时频图导出为 PNG; 图片包含时间轴、频率轴及单位."));
-    stft_control_row->addWidget(stft_export_button);
-    stft_control_row->addStretch(1);
+    stft_bottom_row->addWidget(stft_export_button);
+    stft_bottom_row->addStretch(1);
     this->stftWidget_ = new SpectrumWidget;
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
     const double initial_frequency_max =
         std::max(1.0, this->algorithmValues_.upperFrequency);
     this->spectrumWidget_->setFrequencyRange(0.0, initial_frequency_max);
     this->stftWidget_->setFrequencyRange(0.0, initial_frequency_max);
-    stft_page_layout->addLayout(stft_control_row);
+    stft_page_layout->addLayout(stft_top_row);
+    stft_page_layout->addLayout(stft_bottom_row);
     stft_page_layout->addWidget(this->stftWidget_, 1);
     this->spectrumTabs_->addTab(stft_page, QStringLiteral("STFT"));
     this->spectrumTabs_->setTabToolTip(1,
@@ -1556,14 +1618,16 @@ void vuprs::client::MainWindow::buildUi()
     connect(this->azSpin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double)
             { this->hemisphereWidget_->setBeamDirection(this->altSpin_->value(), this->azSpin_->value()); });
 
-    auto *file_menu = new QMenu(this);
+    auto *file_menu = MakeMenu(this);
     QAction *open_playback_action = file_menu->addAction(I18N("打开回放..."));
     open_playback_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/open.svg"), kIconIdle, 16));
     open_playback_action->setShortcut(QKeySequence::Open);
     this->addAction(open_playback_action);
     connect(open_playback_action, &QAction::triggered, this, &MainWindow::onOpenMediaFile);
 
-    this->recentRecordingsMenu_ = file_menu->addMenu(I18N("最近录制"));
+    this->recentRecordingsMenu_ = new RoundedMenu(file_menu);
+    this->recentRecordingsMenu_->setTitle(I18N("最近录制"));
+    file_menu->addMenu(this->recentRecordingsMenu_);
     this->rebuildRecentRecordingsMenu();
 
     QAction *open_recording_action = file_menu->addAction(I18N("打开录制目录"));
@@ -1582,7 +1646,7 @@ void vuprs::client::MainWindow::buildUi()
     connect(file_button, &QPushButton::clicked, this, [this, file_button, file_menu]()
             { file_menu->exec(file_button->mapToGlobal(QPoint(0, file_button->height()))); });
 
-    auto *tools_menu = new QMenu(this);
+    auto *tools_menu = MakeMenu(this);
     QAction *connect_board_action = tools_menu->addAction(I18N("连接板卡"));
     connect_board_action->setIcon(makeSvgIcon(QStringLiteral(":/icons/action/link.svg"), kIconIdle, 16));
     connect(connect_board_action, &QAction::triggered, this, &MainWindow::onBoardConnectClicked);
@@ -1623,6 +1687,12 @@ void vuprs::client::MainWindow::buildUi()
                     this->spectrumToggleButton_->isChecked() != checked)
                     this->spectrumToggleButton_->setChecked(checked);
             });
+    this->expandPlotAction_ = tools_menu->addAction(I18N("展开/收起图表"));
+    this->expandPlotAction_->setCheckable(true);
+    this->expandPlotAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+E")));
+    this->addAction(this->expandPlotAction_);
+    connect(this->expandPlotAction_, &QAction::toggled,
+            this, &MainWindow::setSpectrumPlotExpanded);
     this->checkUpdatesAction_ = tools_menu->addAction(I18N("检查更新..."));
     this->checkUpdatesAction_->setShortcut(QKeySequence(QStringLiteral("Ctrl+U")));
     this->addAction(this->checkUpdatesAction_);
@@ -1632,7 +1702,7 @@ void vuprs::client::MainWindow::buildUi()
     connect(tools_button, &QPushButton::clicked, this, [this, tools_button, tools_menu]()
             { tools_menu->exec(tools_button->mapToGlobal(QPoint(0, tools_button->height()))); });
 
-    auto *help_menu = new QMenu(this);
+    auto *help_menu = MakeMenu(this);
     QAction *help_cn_action = help_menu->addAction(I18N("使用说明（中文）"));
     connect(help_cn_action, &QAction::triggered, this, []()
             {
@@ -4390,6 +4460,8 @@ void vuprs::client::MainWindow::onSpectrumToggled(bool enabled)
     }
     else
     {
+        if (this->spectrumPlotExpanded_)
+            this->setSpectrumPlotExpanded(false);
         this->spectrumWidget_->clear();
         if (this->stftWidget_ != nullptr)
             this->stftWidget_->clear();
@@ -4402,6 +4474,7 @@ void vuprs::client::MainWindow::updateSpectrum()
         this->stftWidget_ == nullptr || !this->spectrumCard_->isVisible())
         return;
 
+    this->updateStftIntervalLimit();
     const bool playback = this->playbackActive_;
     const bool stft_mode = playback && this->spectrumTabs_ != nullptr &&
                            this->spectrumTabs_->currentIndex() == 1;
@@ -4505,15 +4578,14 @@ void vuprs::client::MainWindow::applyStftSettings()
     this->stftWidget_->setRemoveDc(true);
     this->stftWidget_->setResampleRate(0.0);
     this->stftWidget_->setDisplayMode(SpectrumDisplayMode::Stft);
-    if (this->stftIntervalSpin_ != nullptr)
-        this->stftWidget_->setStftIntervalSeconds(this->stftIntervalSpin_->value() / 1000.0);
     if (this->stftOverlapCombo_ != nullptr)
     {
         const int overlap = this->stftOverlapCombo_->currentData().toInt();
-        this->stftWidget_->setStftOverlap(overlap < 0 ? -1.0 : overlap / 100.0);
-        if (this->stftIntervalMenuButton_ != nullptr)
-            this->stftIntervalMenuButton_->setEnabled(overlap < 0);
+        this->stftWidget_->setStftOverlap(overlap / 100.0);
     }
+    this->updateStftIntervalLimit();
+    if (this->stftIntervalSpin_ != nullptr)
+        this->stftWidget_->setStftIntervalSeconds(this->stftIntervalSpin_->value() / 1000.0);
     this->stftSettingsDirty_ = false;
     this->updateStftApplyState();
     this->updateSpectrum();
@@ -4543,6 +4615,91 @@ void vuprs::client::MainWindow::updateStftApplyState()
         this->stftApplyButton_->setIcon(QIcon());
     else
         SetButtonIcon(this->stftApplyButton_, QStringLiteral("apply"), kIconOnAccent);
+}
+
+void vuprs::client::MainWindow::updateStftIntervalLimit()
+{
+    if (this->stftIntervalSpin_ == nullptr)
+        return;
+    const double fs = this->playbackActive_ && this->playbackSampleRateHz_ > 0.0
+                          ? this->playbackSampleRateHz_
+                          : this->currentSampleRateHz();
+    if (fs <= 0.0)
+        return;
+    const double overlap = this->stftOverlapCombo_ != nullptr
+                               ? this->stftOverlapCombo_->currentData().toInt() / 100.0
+                               : 0.5;
+    const int max_hop = std::max(1, static_cast<int>(std::floor(
+        SpectrumWidget::kMaxStftFrameSize * (1.0 - overlap))));
+    const int max_ms = std::max(1, std::min(1000, static_cast<int>(std::floor(
+        max_hop * 1000.0 / fs))));
+    const int old_value = this->stftIntervalSpin_->value();
+    this->stftIntervalSpin_->setMaximum(max_ms);
+    if (old_value > max_ms && this->stftWidget_ != nullptr)
+    {
+        this->stftWidget_->setStftIntervalSeconds(
+            this->stftIntervalSpin_->value() / 1000.0);
+    }
+    if (this->stftWindowInfoLabel_ != nullptr)
+    {
+        const int hop_samples = std::max(1, static_cast<int>(std::llround(
+            this->stftIntervalSpin_->value() / 1000.0 * fs)));
+        int frame_size = std::max(16, static_cast<int>(std::llround(
+            hop_samples / std::max(0.05, 1.0 - overlap))));
+        frame_size = std::min(frame_size, SpectrumWidget::kMaxStftFrameSize);
+        this->stftWindowInfoLabel_->setText(
+            I18N("窗 %1 点, Δf %2 Hz")
+                .arg(frame_size)
+                .arg(fs / frame_size, 0, 'f', 2));
+    }
+}
+
+void vuprs::client::MainWindow::setSpectrumPlotExpanded(bool expanded)
+{
+    if (this->wavePlotSplitter_ == nullptr || this->spectrumCard_ == nullptr)
+        return;
+    if (expanded && !this->spectrumCard_->isVisible() &&
+        this->spectrumToggleButton_ != nullptr)
+        this->spectrumToggleButton_->setChecked(true);
+    if (expanded == this->spectrumPlotExpanded_)
+        return;
+    QWidget *wave_card = this->wavePlotSplitter_->widget(0);
+    if (expanded)
+    {
+        this->savedPlotSplitterSizes_ = this->wavePlotSplitter_->sizes();
+        this->spectrumPlotExpanded_ = true;
+        if (wave_card != nullptr)
+            wave_card->setVisible(false);
+        this->wavePlotSplitter_->setSizes({0, 10000});
+    }
+    else
+    {
+        this->spectrumPlotExpanded_ = false;
+        if (wave_card != nullptr)
+            wave_card->setVisible(true);
+        if (!this->savedPlotSplitterSizes_.isEmpty())
+            this->wavePlotSplitter_->setSizes(this->savedPlotSplitterSizes_);
+    }
+    this->updateSpectrumExpandButtons();
+}
+
+void vuprs::client::MainWindow::updateSpectrumExpandButtons()
+{
+    const auto update_one = [this](QPushButton *button)
+    {
+        if (button == nullptr)
+            return;
+        const QSignalBlocker blocker(button);
+        button->setChecked(this->spectrumPlotExpanded_);
+        button->setText(this->spectrumPlotExpanded_ ? I18N("收起") : I18N("展开"));
+    };
+    update_one(this->spectrumExpandButton_);
+    update_one(this->stftExpandButton_);
+    if (this->expandPlotAction_ != nullptr)
+    {
+        const QSignalBlocker blocker(this->expandPlotAction_);
+        this->expandPlotAction_->setChecked(this->spectrumPlotExpanded_);
+    }
 }
 
 void vuprs::client::MainWindow::updateSpectrumControls()

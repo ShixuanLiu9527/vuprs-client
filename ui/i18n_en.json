@@ -559,5 +559,12 @@
   "磁盘: %1/%2 GB 可用": "Disk: %1/%2 GB free",
   ", BF 约 %1 h": ", BF approx. %1 h",
   "磁盘空间不足: 录制目录剩余 %1 GB": "Low disk space: recording folder has %1 GB free",
-  "磁盘空间恢复: 录制目录剩余 %1 GB": "Disk space recovered: recording folder has %1 GB free"
+  "磁盘空间恢复: 录制目录剩余 %1 GB": "Disk space recovered: recording folder has %1 GB free",
+  "展开时频图到整个波形区域的高度.": "Expand the STFT plot to the full waveform area height.",
+  "展开频谱到整个波形区域的高度.": "Expand the spectrum to the full waveform area height.",
+  "STFT 帧重叠比例; 窗长由间隔和重叠率自动计算.": "STFT frame overlap; the window length is derived from interval and overlap.",
+  "STFT 帧移（相邻帧时间步进）; 窗长由间隔和重叠率计算.": "STFT hop (time step between frames); the window length is derived from interval and overlap.",
+  "由间隔、重叠率和采样率计算出的 STFT 窗长与频率分辨率.": "STFT window length and frequency resolution derived from interval, overlap and sample rate.",
+  "窗 %1 点, Δf %2 Hz": "Window %1 samples, Δf %2 Hz",
+  "展开/收起图表": "Expand/collapse plot"
 }
