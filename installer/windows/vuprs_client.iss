@@ -61,11 +61,11 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.vbf"; ValueType: string; ValueName: ""; ValueData: "VUPRS.Client.Vbf"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vbf"; ValueType: string; ValueName: ""; ValueData: "VUPRS BF recording"; Flags: uninsdeletekey; Tasks: fileassoc
-Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vbf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExeName},0"; Tasks: fileassoc
+Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vbf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\file_vbf.ico,0"; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vbf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --playback ""%1"""; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\.vscn"; ValueType: string; ValueName: ""; ValueData: "VUPRS.Client.Vscn"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vscn"; ValueType: string; ValueName: ""; ValueData: "VUPRS scan recording"; Flags: uninsdeletekey; Tasks: fileassoc
-Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vscn\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExeName},0"; Tasks: fileassoc
+Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vscn\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\file_vscn.ico,0"; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VUPRS.Client.Vscn\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --scan-playback ""%1"""; Tasks: fileassoc
 
 [Run]

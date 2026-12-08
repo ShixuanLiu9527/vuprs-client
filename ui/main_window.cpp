@@ -455,6 +455,15 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     this->setConnectedUi(false);
     this->updateConnectionStatus(I18N("未连接"));
     this->updateStatusLabels();
+    QTimer::singleShot(0, this, [this]()
+                       {
+                           if (this->scanModeCombo_ != nullptr)
+                           {
+                               this->scanModeCombo_->clearFocus();
+                               this->scanModeCombo_->style()->unpolish(this->scanModeCombo_);
+                               this->scanModeCombo_->style()->polish(this->scanModeCombo_);
+                           }
+                       });
     this->logMessage(LOG("VUPRS 上位机已启动;协议版本 1,单连接控制 + 数据推送."));
     this->logMessage(LOG("任务ID: task%1,录制目录: %2")
                          .arg(this->taskId_, this->recordingDirectoryPath()));
@@ -1335,12 +1344,12 @@ void vuprs::client::MainWindow::buildUi()
     auto *heat_page = new QWidget;
     heat_page->setObjectName(QStringLiteral("tabPage"));
     auto *heat_layout = new QVBoxLayout(heat_page);
-    heat_layout->setContentsMargins(4, 10, 10, 10);
-    heat_layout->setSpacing(8);
+    heat_layout->setContentsMargins(6, 6, 6, 6);
+    heat_layout->setSpacing(6);
     auto *heat_controls_card = new QFrame;
     heat_controls_card->setObjectName(QStringLiteral("surfaceCard"));
     auto *heat_controls_layout = new QVBoxLayout(heat_controls_card);
-    heat_controls_layout->setContentsMargins(10, 8, 10, 8);
+    heat_controls_layout->setContentsMargins(8, 6, 8, 6);
     heat_controls_layout->setSpacing(6);
     auto *heat_toolbar = new QHBoxLayout;
     auto *mode_label = new QLabel(I18N("显示模式"));
@@ -1348,6 +1357,10 @@ void vuprs::client::MainWindow::buildUi()
     this->scanModeCombo_->addItems({I18N("功率 (dB)"), I18N("线性")});
     this->scanModeCombo_->setToolTip(
         I18N("服务器发送的是 10log10(功率) 的 dB 值;线性模式显示原始功率(a.u.)."));
+    this->scanModeCombo_->setFocusPolicy(Qt::NoFocus);
+    this->scanModeCombo_->setStyleSheet(QStringLiteral(
+        "QComboBox { border: 1px solid palette(mid); }"
+        "QComboBox:focus { border: 1px solid palette(mid); }"));
     mode_label->setToolTip(this->scanModeCombo_->toolTip());
     this->threeDButton_ = MakeButton(I18N("三维"));
     this->threeDButton_->setCheckable(true);
@@ -1416,13 +1429,13 @@ void vuprs::client::MainWindow::buildUi()
     auto *hemisphere_card = new QFrame;
     hemisphere_card->setObjectName(QStringLiteral("plotCard"));
     auto *hemisphere_layout = new QVBoxLayout(hemisphere_card);
-    hemisphere_layout->setContentsMargins(8, 8, 8, 8);
+    hemisphere_layout->setContentsMargins(6, 6, 6, 6);
     hemisphere_layout->addWidget(this->hemisphereWidget_);
 
     this->inferenceCard_ = new QFrame;
     this->inferenceCard_->setObjectName(QStringLiteral("plotCard"));
     auto *inference_card_layout = new QVBoxLayout(this->inferenceCard_);
-    inference_card_layout->setContentsMargins(8, 8, 8, 8);
+    inference_card_layout->setContentsMargins(6, 6, 6, 6);
     inference_card_layout->addWidget(inference_panel);
 
     auto *content_splitter = new QSplitter(Qt::Horizontal);
@@ -1945,14 +1958,12 @@ void vuprs::client::MainWindow::connectToServer(const QString &host, quint16 por
 
 void vuprs::client::MainWindow::openPlayback(const QString &path)
 {
-    if (this->loadPlaybackFile(path))
-        this->onPlaybackToggle();
+    this->loadPlaybackFile(path);
 }
 
 void vuprs::client::MainWindow::openScanPlayback(const QString &path)
 {
-    if (this->loadScanPlaybackFile(path))
-        this->onScanPlaybackToggle();
+    this->loadScanPlaybackFile(path);
 }
 
 void vuprs::client::MainWindow::setTabIndex(int index)

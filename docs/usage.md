@@ -335,7 +335,7 @@ The file dialog supports `.vbf` and `.part`. When loading:
 - If the file end is incomplete, only complete frames are loaded.
 - There are only BF records and no scan data, so playback only shows the BF waveform.
 
-After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar. Real-time reception and recording are not affected by playback.
+After loading completes, the client automatically switches to the `Output waveform` tab and shows the playback control bar, but playback stays paused; click `Play` to start. Real-time reception and recording are not affected by playback.
 
 ### 9.2 Playback Controls
 

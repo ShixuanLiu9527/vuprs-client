@@ -182,7 +182,7 @@ void vuprs::client::SpectrumWidget::setStatusMessage(const QString &message)
         std::lock_guard<std::mutex> lock(this->mutex_);
         this->pending_ = false;
         this->pendingSamples_.clear();
-        this->result_ = Result();
+        this->result_ = std::make_shared<Result>();
         this->hasData_ = false;
         this->statusMessage_ = message;
         this->cursorVisible_ = false;
@@ -200,7 +200,7 @@ void vuprs::client::SpectrumWidget::clear()
         std::lock_guard<std::mutex> lock(this->mutex_);
         this->pending_ = false;
         this->pendingSamples_.clear();
-        this->result_ = Result();
+        this->result_ = std::make_shared<Result>();
         this->hasData_ = false;
         this->statusMessage_.clear();
         this->cursorVisible_ = false;
@@ -328,13 +328,13 @@ bool vuprs::client::SpectrumWidget::spectrumExportData(ExportData *data) const
     if (data == nullptr)
         return false;
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (!this->hasData_ || this->result_.stft || this->result_.magnitudes.isEmpty())
+    if (!this->hasData_ || this->result_->stft || this->result_->magnitudes.isEmpty())
         return false;
-    data->frequencies = this->result_.frequencies;
-    data->magnitudes = this->result_.magnitudes;
-    data->sampleRateHz = this->result_.sampleRateHz;
-    data->sourceSamples = this->result_.sourceSamples;
-    data->fftSize = this->result_.fftSize;
+    data->frequencies = this->result_->frequencies;
+    data->magnitudes = this->result_->magnitudes;
+    data->sampleRateHz = this->result_->sampleRateHz;
+    data->sourceSamples = this->result_->sourceSamples;
+    data->fftSize = this->result_->fftSize;
     return true;
 }
 
@@ -343,20 +343,20 @@ bool vuprs::client::SpectrumWidget::stftExportData(StftExportData *data) const
     if (data == nullptr)
         return false;
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (!this->hasData_ || !this->result_.stft ||
-        this->result_.stftFrames <= 0 || this->result_.stftBins <= 0 ||
-        this->result_.stftMagnitudes.isEmpty())
+    if (!this->hasData_ || !this->result_->stft ||
+        this->result_->stftFrames <= 0 || this->result_->stftBins <= 0 ||
+        this->result_->stftMagnitudes.isEmpty())
         return false;
-    data->times = this->result_.stftTimes;
+    data->times = this->result_->stftTimes;
     for (double &time : data->times)
-        time += this->result_.stftStartSeconds;
-    data->frequencies = this->result_.stftFrequencies;
-    data->magnitudes = this->result_.stftMagnitudes;
-    data->sampleRateHz = this->result_.sampleRateHz;
+        time += this->result_->stftStartSeconds;
+    data->frequencies = this->result_->stftFrequencies;
+    data->magnitudes = this->result_->stftMagnitudes;
+    data->sampleRateHz = this->result_->sampleRateHz;
     data->overlap = this->settings_.stftOverlap;
-    data->fftSize = this->result_.fftSize;
-    data->frames = this->result_.stftFrames;
-    data->bins = this->result_.stftBins;
+    data->fftSize = this->result_->fftSize;
+    data->frames = this->result_->stftFrames;
+    data->bins = this->result_->stftBins;
     return true;
 }
 
@@ -401,10 +401,10 @@ void vuprs::client::SpectrumWidget::workerLoop()
             std::lock_guard<std::mutex> lock(this->mutex_);
             if (!this->stop_)
             {
-                this->result_ = std::move(result);
-                this->hasData_ = this->result_.stft
-                                     ? (this->result_.stftFrames > 0 && this->result_.stftBins > 0)
-                                     : !this->result_.magnitudes.isEmpty();
+                this->result_ = std::make_shared<Result>(std::move(result));
+                this->hasData_ = this->result_->stft
+                                     ? (this->result_->stftFrames > 0 && this->result_->stftBins > 0)
+                                     : !this->result_->magnitudes.isEmpty();
                 ++this->resultGeneration_;
             }
         }
@@ -916,11 +916,16 @@ void vuprs::client::SpectrumWidget::repaintSpectrumCursor(int oldX, int newX)
     const QRect plot = this->plotRect();
     if (plot.width() <= 0)
         return;
-    QRegion region(QRect(plot.left(), plot.top(), plot.width(), 34));
+    QRegion region;
     const auto add_line = [&](int x)
     {
         if (x >= plot.left() && x <= plot.right())
+        {
             region += QRect(x - 4, plot.top(), 9, plot.height());
+            const int left = std::max(plot.left(), x - 340);
+            const int right = std::min(plot.right(), x + 340);
+            region += QRect(left, plot.top(), right - left, 34);
+        }
     };
     add_line(oldX);
     add_line(newX);
@@ -933,7 +938,8 @@ void vuprs::client::SpectrumWidget::repaintSpectrumMeasureCursors(
     const QRect plot = this->plotRect();
     if (plot.width() <= 0)
         return;
-    QRegion region(QRect(plot.left(), plot.top(), plot.width(), 86));
+    QRegion region(QRect(plot.left(), plot.top(),
+                         std::min(plot.width(), 620), 86));
     const auto add_line = [&](int x)
     {
         if (x >= plot.left() && x <= plot.right())
@@ -1200,21 +1206,24 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
     background.addRoundedRect(QRectF(QPoint(0, 0), size).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
     painter.fillPath(background, kBackground);
 
-    Result result;
+    std::shared_ptr<const Result> result_snapshot;
     bool has_data = false;
     QString status_message;
     SpectrumDisplayMode mode = SpectrumDisplayMode::Spectrum;
     bool spectrum_power_db = false;
     bool stft_power_db = true;
+    quint64 result_generation = 0;
     {
         std::lock_guard<std::mutex> lock(this->mutex_);
-        result = this->result_;
+        result_snapshot = this->result_;
         has_data = this->hasData_;
         status_message = this->statusMessage_;
         mode = this->settings_.displayMode;
         spectrum_power_db = this->settings_.spectrumPowerDb;
         stft_power_db = this->settings_.stftPowerDb;
+        result_generation = this->resultGeneration_;
     }
+    const Result &result = *result_snapshot;
 
     const QString title = mode == SpectrumDisplayMode::Stft ? I18N("时频图") : I18N("频谱");
     painter.setPen(kText);
@@ -1460,8 +1469,35 @@ void vuprs::client::SpectrumWidget::paintScene(QPainter &painter, const QSize &s
         }
     }
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setPen(QPen(kCurve, 1.4));
-    painter.drawPath(curve);
+    const bool use_curve_cache = drawCursor && size == this->size();
+    if (use_curve_cache)
+    {
+        if (this->spectrumCurveCache_.isNull() ||
+            this->spectrumCurveSize_ != size ||
+            this->spectrumCurveGeneration_ != result_generation ||
+            this->spectrumCurvePower_ != spectrum_power_db)
+        {
+            const qreal dpr = this->devicePixelRatioF();
+            this->spectrumCurveCache_ = QPixmap(
+                QSize(static_cast<int>(size.width() * dpr),
+                      static_cast<int>(size.height() * dpr)));
+            this->spectrumCurveCache_.setDevicePixelRatio(dpr);
+            this->spectrumCurveCache_.fill(Qt::transparent);
+            QPainter cache_painter(&this->spectrumCurveCache_);
+            cache_painter.setRenderHint(QPainter::Antialiasing, true);
+            cache_painter.setPen(QPen(kCurve, 1.4));
+            cache_painter.drawPath(curve);
+            this->spectrumCurveSize_ = size;
+            this->spectrumCurveGeneration_ = result_generation;
+            this->spectrumCurvePower_ = spectrum_power_db;
+        }
+        painter.drawPixmap(0, 0, this->spectrumCurveCache_);
+    }
+    else
+    {
+        painter.setPen(QPen(kCurve, 1.4));
+        painter.drawPath(curve);
+    }
 
     if (drawCursor && this->spectrumMeasureCursorsVisible_)
     {

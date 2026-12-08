@@ -2,9 +2,11 @@
 #define VUPRS_CLIENT_SPECTRUM_WIDGET_H
 
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+#include <QPixmap>
 #include <QVector>
 #include <QWidget>
 
@@ -176,7 +178,11 @@ namespace vuprs
             quint64 pendingGeneration_ = 0;
             quint64 resultGeneration_ = 0;
             quint64 refreshedGeneration_ = 0;
-            Result result_;
+            QPixmap spectrumCurveCache_;
+            QSize spectrumCurveSize_;
+            quint64 spectrumCurveGeneration_ = 0;
+            bool spectrumCurvePower_ = false;
+            std::shared_ptr<Result> result_ = std::make_shared<Result>();
             QTimer *refreshTimer_ = nullptr;
             bool hasData_ = false;
             QString statusMessage_;

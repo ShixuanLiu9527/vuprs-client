@@ -119,6 +119,9 @@ if (Test-Path $stage) {
 }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item $exe.FullName (Join-Path $stage "vuprs_client.exe")
+foreach ($icon in @("file_vbf.ico", "file_vscn.ico")) {
+    Copy-Item (Join-Path $rootDir "ui\icons\$icon") (Join-Path $stage $icon)
+}
 
 Write-Host "Deploying Qt runtime..." -ForegroundColor Cyan
 & $WinDeployQt --release --compiler-runtime --no-translations --no-opengl-sw --no-system-d3d-compiler --dir $stage (Join-Path $stage "vuprs_client.exe")

@@ -206,9 +206,15 @@ void vuprs::client::HemisphereWidget::updateColorScale()
 
 QRect vuprs::client::HemisphereWidget::circleRect() const
 {
-    const int available = std::max(120, std::min(this->width() - 146, this->height() - 92));
-    const int side = std::max(100, available);
-    return QRect(20, 58, side, side);
+    constexpr int left_margin = 20;
+    constexpr int right_reserve = 126;
+    constexpr int top_margin = 58;
+    const int content_width = std::max(120, this->width() - left_margin - right_reserve);
+    const int content_height = std::max(120, this->height() - top_margin - 34);
+    const int side = std::max(100, std::min(content_width, content_height));
+    const int x = left_margin + (content_width - side) / 2;
+    const int y = top_margin + (content_height - side) / 2;
+    return QRect(x, y, side, side);
 }
 
 QRectF vuprs::client::HemisphereWidget::colorBarRect() const
@@ -216,7 +222,7 @@ QRectF vuprs::client::HemisphereWidget::colorBarRect() const
     if (this->threeD_)
         return QRectF(this->width() - 96, 58, 20.0, std::max(120, this->height() - 104));
     const QRect circle = this->circleRect();
-    return QRectF(circle.right() + 18, circle.top(), 20.0, circle.height());
+    return QRectF(this->width() - 96, circle.top(), 20.0, circle.height());
 }
 
 bool vuprs::client::HemisphereWidget::pointToWidget(const GridPoint &point, QPointF *target) const
@@ -500,18 +506,17 @@ void vuprs::client::HemisphereWidget::drawColorBar(QPainter &painter)
 
 void vuprs::client::HemisphereWidget::drawTitle(QPainter &painter)
 {
-    const QRect circle = this->circleRect();
     painter.setPen(kAxis);
     painter.setFont(this->font());
     const QString title = I18N("空间扫描能量   1° 插值  %1").arg(this->unitLabel());
-    painter.drawText(QRect(circle.left(), 14, this->width() - 40, 20),
+    painter.drawText(QRect(20, 14, this->width() - 40, 20),
                      Qt::AlignLeft | Qt::AlignVCenter, title);
     const QString min_text = this->formatValue(this->scaleMinValue()) + QLatin1Char(' ') + this->unitLabel();
     const QString max_text = this->formatValue(this->scaleMaxValue()) + QLatin1Char(' ') + this->unitLabel();
     const QString subtitle = I18N("alt_min=%1°  min=%2  max=%3")
                                  .arg(this->hasFrame_ ? this->frame_.altMinDeg : 0.0, 0, 'f', 1)
                                  .arg(min_text, max_text);
-    painter.drawText(QRect(circle.left(), 36, this->width() - 40, 20),
+    painter.drawText(QRect(20, 36, this->width() - 40, 20),
                      Qt::AlignLeft | Qt::AlignVCenter, subtitle);
 }
 
