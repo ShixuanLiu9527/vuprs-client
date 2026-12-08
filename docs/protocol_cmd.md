@@ -77,6 +77,7 @@ Commands:
 | Command | params | Description |
 | :--- | :--- | :--- |
 | `ack` | `{}` | Protocol version, server version, capabilities, server limits, inference tensor length |
+| `ping` | `{}` | Heartbeat; returns `server_time_ns` |
 | `start` | `{}` | Start the beamformer |
 | `stop` | `{}` | Stop the beamformer |
 | `reset` | `{}` | Stop and then restart with the current configuration |
@@ -92,6 +93,8 @@ Commands:
 All numeric parameters still use JSON strings.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (number of elements, `0` when not ready) and `inference_format` (`"q31"`). The client should query this length before receiving inference data.
+
+`ping` is answered immediately by the server's network thread, so it is not delayed by `start/stop` or other control work. The client sends it periodically (2 s by default) and treats a missing reply after `heartbeat_timeout_ms` (8 s by default) as a broken connection, then closes the socket and reconnects. The response contains `server_time_ns` (UTC nanoseconds as a string).
 
 The `alt_min` of `enable_scan` must be strictly greater than 10 degrees and no more than 90 degrees; otherwise invalid parameters are returned. `algorithm` is optional: `"mvdr_dl"` (server default, with per-bin CBF fallback) or `"cbf"`. The client defaults to `"cbf"` and always sends the field explicitly. `get_status` reports the active value as `scan_algorithm`.
 
@@ -202,7 +205,7 @@ The first 32 bytes of the payload are the data header, followed by `tensor_lengt
 - The control response queue defaults to 16; when full, the connection is closed.
 - A new client connection replaces the old client.
 - `get_status` returns the running state, connection state, inference availability, etc.; queue depth/dropped-frame statistics can be extended as needed.
-- Control commands are executed serially on a separate worker thread, so `start/stop` do not block network reads and writes.
+- Control commands are executed serially on a separate worker thread, so `start/stop` do not block network reads and writes. `ping` is answered directly on the network thread and bypasses this queue.
 
 ## 9. Client Implementation Locations
 

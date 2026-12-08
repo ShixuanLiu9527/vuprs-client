@@ -437,6 +437,10 @@ Configuration file fields:
 | `server.port` | number | Board port used by the Connect board button |
 | `server.connect_timeout_ms` | number | Connection timeout, milliseconds |
 | `server.command_timeout_ms` | number | Command timeout, milliseconds |
+| `server.auto_reconnect` | bool | Reconnect automatically after an unexpected disconnect, default `true` |
+| `server.heartbeat_interval_ms` | number | Heartbeat interval, default 2000 |
+| `server.heartbeat_timeout_ms` | number | Heartbeat timeout, default 8000 |
+| `server.data_timeout_ms` | number | BF data-stream watchdog threshold, default 10000 |
 | `waveform.history_seconds` | number | Waveform history length, seconds |
 | `waveform.default_window_seconds` | number | Default display window, seconds |
 | `waveform.queue_frames` | number | BF receive queue capacity |
@@ -469,6 +473,16 @@ The `Log` card records:
 - Parameter validation failures and file errors.
 
 The status bar temporarily shows the result of the most recent operation. For detailed errors, see the `Log` card.
+
+The same log is also written to:
+
+```text
+%LOCALAPPDATA%/VUPRS/VUPRS Client/logs/client.log
+```
+
+When the file exceeds 5 MB, it is rotated to `client.log.1` at startup; one previous file is kept. Check it first when diagnosing connection problems.
+
+The client sends a `ping` heartbeat every 2 seconds. If no reply arrives for 8 seconds, it closes the connection and reconnects automatically, backing off at 1/2/4/8/15 seconds. A manual disconnect disables reconnection. While the beamformer is running, 10 seconds without BF frames shows `Data stream interrupted` in the system status; after 30 seconds the client forces a reconnect. Recording requires at least 512 MB (BF) or 128 MB (scan) free space, and stops automatically below 100 MB.
 
 ## 12. Debugging without a Board
 

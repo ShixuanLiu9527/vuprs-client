@@ -4,7 +4,11 @@
         "host": "192.168.50.10",
         "port": 8080,
         "connect_timeout_ms": 3000,
-        "command_timeout_ms": 5000
+        "command_timeout_ms": 5000,
+        "auto_reconnect": true,
+        "heartbeat_interval_ms": 2000,
+        "heartbeat_timeout_ms": 8000,
+        "data_timeout_ms": 10000
     },
     "waveform": {
         "history_seconds": 60,

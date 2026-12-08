@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -108,10 +109,14 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
     this->connectTimeoutSpin_->setSingleStep(500);
     this->commandTimeoutSpin_ = MakeSpin(500, 30000, this->config_.commandTimeoutMs, QStringLiteral(" ms"));
     this->commandTimeoutSpin_->setSingleStep(500);
+    this->autoReconnectCheck_ = new QCheckBox(I18N("断线自动重连"));
+    this->autoReconnectCheck_->setChecked(this->config_.autoReconnect);
+    connect(this->autoReconnectCheck_, &QAbstractButton::toggled, this, &SettingsDialog::markDirty);
     server_form->addRow(I18N("板卡地址"), this->hostEdit_);
     server_form->addRow(I18N("板卡端口"), this->portSpin_);
     server_form->addRow(I18N("连接超时"), this->connectTimeoutSpin_);
     server_form->addRow(I18N("命令超时"), this->commandTimeoutSpin_);
+    server_form->addRow(QString(), this->autoReconnectCheck_);
     SetFieldToolTip(server_form, this->hostEdit_,
                     I18N("连接板卡按钮使用的板卡 IP 或主机名. 保存到 client_config.json."));
     SetFieldToolTip(server_form, this->portSpin_,
@@ -120,6 +125,8 @@ vuprs::client::SettingsDialog::SettingsDialog(const AppConfig &config,
                     I18N("TCP 连接超时时间, 下次连接时生效."));
     SetFieldToolTip(server_form, this->commandTimeoutSpin_,
                     I18N("单条控制命令等待响应的超时时间, 下次启动后生效."));
+    this->autoReconnectCheck_->setToolTip(
+        I18N("心跳超时或网络意外断开后自动重连; 手动点击断开不重连."));
     client_layout->addWidget(server_panel);
 
     auto *waveform_panel = new PanelCard(I18N("波形"));
@@ -477,6 +484,7 @@ bool vuprs::client::SettingsDialog::applyChanges()
     this->config_.port = static_cast<quint16>(this->portSpin_->value());
     this->config_.connectTimeoutMs = this->connectTimeoutSpin_->value();
     this->config_.commandTimeoutMs = this->commandTimeoutSpin_->value();
+    this->config_.autoReconnect = this->autoReconnectCheck_->isChecked();
     this->config_.historySeconds = this->historySpin_->value();
     this->config_.defaultWindowSeconds = this->defaultWindowSpin_->value();
     this->config_.beamQueueFrames = this->beamQueueSpin_->value();

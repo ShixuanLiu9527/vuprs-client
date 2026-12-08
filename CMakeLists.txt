@@ -21,6 +21,7 @@ add_library(vuprs_client_core STATIC
     core/fibonacci.cpp
     core/waveform_buffer.cpp
     core/app_config.cpp
+    core/file_logger.cpp
     core/parameter_limits.cpp
     core/inference_utils.cpp
     net/control_client.cpp

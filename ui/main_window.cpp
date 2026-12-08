@@ -46,6 +46,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStorageInfo>
 #include <QStringConverter>
 #include <QStringList>
 #include <QStyle>
@@ -292,6 +293,10 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     this->statusTimer_->setInterval(500);
     connect(this->statusTimer_, &QTimer::timeout, this, &MainWindow::onStatusTimer);
     this->statusTimer_->start();
+
+    this->reconnectTimer_ = new QTimer(this);
+    this->reconnectTimer_->setSingleShot(true);
+    connect(this->reconnectTimer_, &QTimer::timeout, this, &MainWindow::attemptReconnect);
 
     this->playbackTimer_ = new QTimer(this);
     this->playbackTimer_->setInterval(30);
@@ -1469,7 +1474,9 @@ void vuprs::client::MainWindow::setupNetwork()
 {
     this->networkThread_ = new QThread(this);
     this->client_ = new ControlClient(this->beamQueue_, this->scanQueue_, this->inferenceQueue_,
-                                      this->config_.commandTimeoutMs);
+                                      this->config_.commandTimeoutMs,
+                                      this->config_.heartbeatIntervalMs,
+                                      this->config_.heartbeatTimeoutMs);
     this->client_->setRecorder(this->recorder_);
     this->client_->setScanRecorder(this->scanRecorder_);
     this->client_->moveToThread(this->networkThread_);
@@ -1500,6 +1507,9 @@ void vuprs::client::MainWindow::shutdownNetwork()
 
 void vuprs::client::MainWindow::closeEvent(QCloseEvent *event)
 {
+    this->closing_ = true;
+    if (this->reconnectTimer_ != nullptr)
+        this->reconnectTimer_->stop();
     if (this->playbackTimer_ != nullptr)
         this->playbackTimer_->stop();
     if (this->scanPlaybackTimer_ != nullptr)
@@ -1578,11 +1588,17 @@ void vuprs::client::MainWindow::onDisconnectClicked()
 {
     if (this->client_ == nullptr || !this->connected_)
         return;
+    this->reconnectSuppressed_ = true;
+    this->reconnectAttempting_ = false;
+    this->reconnectAttempt_ = 0;
+    if (this->reconnectTimer_ != nullptr)
+        this->reconnectTimer_->stop();
     this->logMessage(LOG("断开服务器连接"));
     this->client_->disconnectFromServer();
 }
 
-bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 port, const QString &source)
+bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 port, const QString &source,
+                                                bool reconnect)
 {
     if (this->connected_)
     {
@@ -1594,24 +1610,159 @@ bool vuprs::client::MainWindow::startConnection(const QString &host, quint16 por
         this->logMessage(LOG("正在连接,忽略重复连接请求"));
         return false;
     }
+    if (!reconnect)
+    {
+        this->reconnectSuppressed_ = false;
+        this->reconnectAttempting_ = false;
+        this->reconnectAttempt_ = 0;
+        if (this->reconnectTimer_ != nullptr)
+            this->reconnectTimer_->stop();
+    }
     const QString clean_host = host.trimmed();
     if (!isValidHost(clean_host) || port == 0)
     {
         this->logMessage(LOG("地址或端口无效"));
-        QMessageBox::warning(this, I18N("连接"),
-                             I18N("地址或端口无效,请在设置中检查板卡连接配置"));
+        this->reconnectAttempting_ = false;
+        if (!reconnect)
+        {
+            QMessageBox::warning(this, I18N("连接"),
+                                 I18N("地址或端口无效,请在设置中检查板卡连接配置"));
+        }
         return false;
     }
 
     this->currentHost_ = clean_host;
     this->currentPort_ = port;
     this->connectSource_ = source;
+    this->reconnectAttempting_ = reconnect;
     this->identityConfirmed_ = false;
     this->connecting_ = true;
     this->setConnectingUi(true);
     this->logMessage(QStringLiteral("%1 %2:%3 ...").arg(I18n::englishText(source), clean_host).arg(port));
     this->client_->connectToServer(clean_host, port, this->config_.connectTimeoutMs);
     return true;
+}
+
+void vuprs::client::MainWindow::scheduleReconnect(const QString &reason)
+{
+    if (this->closing_ || this->reconnectSuppressed_ || !this->config_.autoReconnect)
+        return;
+    if (this->connected_ || this->connecting_)
+        return;
+    if (this->currentHost_.isEmpty() || this->currentPort_ == 0)
+        return;
+    if (this->reconnectTimer_ == nullptr || this->reconnectTimer_->isActive())
+        return;
+
+    ++this->reconnectAttempt_;
+    const int exponent = std::min(this->reconnectAttempt_ - 1, 4);
+    const int delay_ms = std::min(15000, 1000 << exponent);
+    this->logMessage(LOG("连接不可用(%1), %2 秒后进行第 %3 次自动重连")
+                         .arg(I18n::englishText(reason))
+                         .arg(delay_ms / 1000)
+                         .arg(this->reconnectAttempt_));
+    this->reconnectTimer_->start(delay_ms);
+    this->updateConnectionStatus(I18N("重连等待 %1 s").arg(delay_ms / 1000));
+    this->statusBar()->showMessage(
+        I18N("连接已断开, %1 秒后自动重连").arg(delay_ms / 1000), delay_ms);
+    this->updateConnectSpinnerState();
+}
+
+void vuprs::client::MainWindow::attemptReconnect()
+{
+    if (this->closing_ || this->reconnectSuppressed_ || !this->config_.autoReconnect)
+        return;
+    if (this->connected_ || this->connecting_)
+        return;
+    if (this->currentHost_.isEmpty() || this->currentPort_ == 0)
+        return;
+    this->updateConnectionStatus(I18N("重连中..."));
+    if (!this->startConnection(this->currentHost_, this->currentPort_,
+                               I18N("自动重连"), true))
+    {
+        this->scheduleReconnect(I18N("重连失败"));
+    }
+}
+
+void vuprs::client::MainWindow::updateDataWatchdog(qint64 now)
+{
+    if (!this->connected_)
+    {
+        this->dataStalled_ = false;
+        return;
+    }
+    if (!this->deviceRunning_ || !this->identityConfirmed_)
+    {
+        if (this->dataStalled_)
+        {
+            this->dataStalled_ = false;
+            this->updateConnectionStatus(I18N("已连接"));
+        }
+        return;
+    }
+    if (this->client_ != nullptr)
+        this->lastBeamFrameMs_ = std::max(this->lastBeamFrameMs_, this->client_->lastBfFrameMs());
+    if (this->lastBeamFrameMs_ <= 0)
+    {
+        this->lastBeamFrameMs_ = now;
+        return;
+    }
+
+    const qint64 silence_ms = now - this->lastBeamFrameMs_;
+    if (silence_ms < this->config_.dataTimeoutMs)
+    {
+        if (this->dataStalled_)
+        {
+            this->dataStalled_ = false;
+            this->updateConnectionStatus(I18N("已连接"));
+            this->statusBar()->showMessage(I18N("数据流已恢复"), 4000);
+            this->logMessage(LOG("数据流已恢复"));
+        }
+        return;
+    }
+
+    if (!this->dataStalled_)
+    {
+        this->dataStalled_ = true;
+        this->logMessage(LOG("数据流看门狗: 已 %1 秒未收到 BF 帧")
+                             .arg(silence_ms / 1000.0, 0, 'f', 1));
+        this->updateConnectionStatus(I18N("数据流中断"));
+        this->statusBar()->showMessage(I18N("数据流中断, 正在检查连接"), 5000);
+    }
+
+    if (silence_ms >= static_cast<qint64>(this->config_.dataTimeoutMs) * 3)
+    {
+        this->logMessage(LOG("数据流持续中断, 尝试重新连接服务器"));
+        this->dataStalled_ = false;
+        this->lastBeamFrameMs_ = 0;
+        if (this->client_ != nullptr)
+            this->client_->disconnectFromServer();
+    }
+}
+
+bool vuprs::client::MainWindow::hasRecordingDiskSpace(qint64 required_bytes, bool notify)
+{
+    const QString directory = this->recordingDirectoryPath();
+    QDir().mkpath(directory);
+    QStorageInfo storage(directory);
+    if (!storage.isValid() || !storage.isReady())
+    {
+        this->logMessage(LOG("无法读取录制目录磁盘空间: ") + directory);
+        return true;
+    }
+    const qint64 available = storage.bytesAvailable();
+    this->lastDiskCheckMs_ = QDateTime::currentMSecsSinceEpoch();
+    if (available >= required_bytes)
+        return true;
+
+    const QString message =
+        I18N("录制目录剩余空间不足: %1 MB, 至少需要 %2 MB. 请清理磁盘后重试.")
+            .arg(available / (1024.0 * 1024.0), 0, 'f', 0)
+            .arg(required_bytes / (1024.0 * 1024.0), 0, 'f', 0);
+    this->logMessage(LOG("磁盘空间不足: ") + message);
+    if (notify)
+        QMessageBox::warning(this, I18N("磁盘空间不足"), message);
+    return false;
 }
 
 void vuprs::client::MainWindow::onMockClicked()
@@ -1638,6 +1789,22 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
     }
     this->connecting_ = false;
     this->connected_ = connected;
+    if (connected)
+    {
+        const bool was_reconnect = this->reconnectAttempting_;
+        this->reconnectAttempting_ = false;
+        this->reconnectAttempt_ = 0;
+        if (this->reconnectTimer_ != nullptr)
+            this->reconnectTimer_->stop();
+        this->lastBeamFrameMs_ = QDateTime::currentMSecsSinceEpoch();
+        this->dataStalled_ = false;
+        if (was_reconnect)
+            this->logMessage(LOG("自动重连成功"));
+    }
+    else
+    {
+        this->lastBeamFrameMs_ = 0;
+    }
     this->identityConfirmed_ = false;
     this->applyParametersPending_ = false;
     this->applyBeamformerPending_ = false;
@@ -1698,6 +1865,7 @@ void vuprs::client::MainWindow::onConnectionChanged(bool connected, const QStrin
         if (this->settingsDialog_ != nullptr)
             this->settingsDialog_->setServerReady(false);
         this->updateStatusLabels();
+        this->scheduleReconnect(detail);
     }
 }
 
@@ -1816,7 +1984,12 @@ void vuprs::client::MainWindow::onCommandFinished(quint32 requestId,
         const QString running = params.value(QStringLiteral("running")).toString();
         const QString inference = params.value(QStringLiteral("inference_ready")).toString();
         const QString scan = params.value(QStringLiteral("scan_enabled")).toString();
+        const bool was_running = this->deviceRunning_;
         this->deviceRunning_ = running == QStringLiteral("1");
+        if (!was_running && this->deviceRunning_)
+            this->lastBeamFrameMs_ = QDateTime::currentMSecsSinceEpoch();
+        if (!this->deviceRunning_)
+            this->dataStalled_ = false;
         this->inferenceReady_ = inference == QStringLiteral("1");
         this->scanEnabled_ = scan == QStringLiteral("1");
         this->applyInferenceMetadata(params);
@@ -1931,6 +2104,7 @@ void vuprs::client::MainWindow::onDataTimer()
     const int count = this->beamQueue_->drain(&frames, 128);
     if (count > 0)
     {
+        this->lastBeamFrameMs_ = QDateTime::currentMSecsSinceEpoch();
         const double old_rate = this->waveformBuffer_.sampleRateHz();
         for (const BeamFrame &frame : frames)
         {
@@ -2040,6 +2214,30 @@ void vuprs::client::MainWindow::onStatusTimer()
     this->maybeFinishScanRecording();
     this->updateScanRecordingUi();
     this->updateSaveStatusUi();
+    this->updateDataWatchdog(now);
+    if ((this->recordingUi_ || this->scanRecordingUi_) &&
+        now - this->lastDiskCheckMs_ >= 5000)
+    {
+        this->lastDiskCheckMs_ = now;
+        const QString directory = this->recordingDirectoryPath();
+        QStorageInfo storage(directory);
+        if (storage.isValid() && storage.isReady())
+        {
+            const qint64 available = storage.bytesAvailable();
+            constexpr qint64 kMinimumRecordingBytes = 100LL * 1024 * 1024;
+            if (available < kMinimumRecordingBytes)
+            {
+                this->logMessage(LOG("录制磁盘剩余空间不足 (%1 MB), 停止录制")
+                                     .arg(available / (1024.0 * 1024.0), 0, 'f', 1));
+                const bool had_bf = this->recordingUi_;
+                const bool had_scan = this->scanRecordingUi_;
+                if (had_bf)
+                    this->stopRecording(I18N("磁盘空间不足"), !had_scan);
+                if (had_scan)
+                    this->stopScanRecording(I18N("磁盘空间不足"), true);
+            }
+        }
+    }
     this->updateStatusLabels();
 }
 
@@ -2178,6 +2376,8 @@ void vuprs::client::MainWindow::onRecordClicked()
         if (!saveAppConfig(this->config_, &config_error))
             this->logMessage(LOG("保存录制目录失败: ") + config_error);
     }
+    if (!this->hasRecordingDiskSpace(512LL * 1024 * 1024, true))
+        return;
 
     const int index = nextRecordingIndex(directory, this->taskId_, this->nextRecordingIndex_);
     const QString path = recordingFilePath(directory, this->taskId_, index);
@@ -3215,6 +3415,15 @@ void vuprs::client::MainWindow::applyConfig(const AppConfig &config)
     {
         this->logMessage(LOG("接收队列帧数/命令超时将在下次启动后生效"));
     }
+    if (!this->config_.autoReconnect && this->reconnectTimer_ != nullptr)
+    {
+        this->reconnectTimer_->stop();
+        if (!this->connected_ && !this->connecting_)
+        {
+            this->updateConnectionStatus(I18N("未连接"));
+            this->updateConnectSpinnerState();
+        }
+    }
     this->updateRecordingUi();
     this->updateWaveformApplyFeedback();
 }
@@ -3937,6 +4146,7 @@ void vuprs::client::MainWindow::updateConnectSpinnerState()
     if (this->connectSpinnerTimer_ == nullptr)
         return;
     const bool spinning = this->connecting_ ||
+                          (this->reconnectTimer_ != nullptr && this->reconnectTimer_->isActive()) ||
                           (this->connected_ && !this->identityConfirmed_);
     if (spinning)
     {
@@ -4397,6 +4607,8 @@ void vuprs::client::MainWindow::onScanRecordClicked()
         if (!saveAppConfig(this->config_, &config_error))
             this->logMessage(LOG("保存录制目录失败: ") + config_error);
     }
+    if (!this->hasRecordingDiskSpace(128LL * 1024 * 1024, true))
+        return;
 
     const int index = nextScanRecordingIndex(directory, this->taskId_, this->nextScanRecordingIndex_);
     const QString path = scanRecordingFilePath(directory, this->taskId_, index);

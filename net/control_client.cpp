@@ -1,5 +1,7 @@
 #include "net/control_client.h"
 
+#include <algorithm>
+#include <QDateTime>
 #include <QDebug>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -10,12 +12,16 @@ vuprs::client::ControlClient::ControlClient(std::shared_ptr<FrameQueue<BeamFrame
                                              std::shared_ptr<FrameQueue<ScanFrame>> scanQueue,
                                              std::shared_ptr<FrameQueue<InferenceFrame>> inferenceQueue,
                                              int commandTimeoutMs,
+                                             int heartbeatIntervalMs,
+                                             int heartbeatTimeoutMs,
                                              QObject *parent)
     : QObject(parent),
       beamQueue_(std::move(beamQueue)),
       scanQueue_(std::move(scanQueue)),
       inferenceQueue_(std::move(inferenceQueue)),
-      commandTimeoutMs_(commandTimeoutMs)
+      commandTimeoutMs_(commandTimeoutMs),
+      heartbeatIntervalMs_(heartbeatIntervalMs),
+      heartbeatTimeoutMs_(heartbeatTimeoutMs)
 {
     this->parser_ = std::make_unique<FrameParser>(
         [this](const FrameHeader &header, const QByteArray &payload)
@@ -58,6 +64,10 @@ void vuprs::client::ControlClient::initialize()
                          if (this->busy_)
                              this->finishCurrent(false, -2, QStringLiteral("命令超时"), QJsonObject());
                      });
+
+    this->heartbeatTimer_ = new QTimer(this);
+    this->heartbeatTimer_->setInterval(std::max(250, this->heartbeatIntervalMs_));
+    QObject::connect(this->heartbeatTimer_, &QTimer::timeout, this, &ControlClient::onHeartbeatTimer);
 }
 
 void vuprs::client::ControlClient::connectToServer(const QString &host, quint16 port, int timeoutMs)
@@ -108,6 +118,7 @@ void vuprs::client::ControlClient::setScanRecorder(const std::shared_ptr<ScanRec
 void vuprs::client::ControlClient::doShutdown()
 {
     this->doDisconnect();
+    this->stopHeartbeat();
     if (this->connectTimer_ != nullptr)
         this->connectTimer_->stop();
     if (this->commandTimer_ != nullptr)
@@ -122,6 +133,8 @@ void vuprs::client::ControlClient::doShutdown()
 void vuprs::client::ControlClient::doConnect(const QString &host, quint16 port, int timeoutMs)
 {
     this->initialize();
+    this->stopHeartbeat();
+    this->lastBfFrameMs_.store(0);
     this->beamQueue_->clear();
     this->scanQueue_->clear();
     this->inferenceQueue_->clear();
@@ -150,6 +163,7 @@ void vuprs::client::ControlClient::doConnect(const QString &host, quint16 port, 
 
 void vuprs::client::ControlClient::doDisconnect()
 {
+    this->stopHeartbeat();
     if (this->socket_ != nullptr && this->socket_->state() != QAbstractSocket::UnconnectedState)
     {
         this->socket_->abort();
@@ -194,12 +208,14 @@ void vuprs::client::ControlClient::onConnected()
     if (this->socket_ != nullptr)
         this->socket_->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     emit this->connectionChanged(true, QStringLiteral("已连接"));
+    this->startHeartbeat();
     this->sendNext();
 }
 
 void vuprs::client::ControlClient::onDisconnected()
 {
     this->connected_ = false;
+    this->stopHeartbeat();
     if (this->connectTimer_ != nullptr)
         this->connectTimer_->stop();
     if (this->commandTimer_ != nullptr)
@@ -250,6 +266,17 @@ void vuprs::client::ControlClient::onFrame(const FrameHeader &header, const QByt
             this->abortWithError(error);
             return;
         }
+        if (this->heartbeatPending_ && response.requestId == this->heartbeatRequestId_)
+        {
+            this->heartbeatPending_ = false;
+            if (!response.ok && !this->heartbeatRejectedLogged_)
+            {
+                this->heartbeatRejectedLogged_ = true;
+                qWarning() << "[client] heartbeat rejected (server may not support ping):"
+                           << response.info;
+            }
+            return;
+        }
         if (!this->busy_ || response.requestId != this->currentCommand_.requestId)
         {
             qWarning() << "[client] unexpected control response id" << response.requestId;
@@ -272,6 +299,7 @@ void vuprs::client::ControlClient::onFrame(const FrameHeader &header, const QByt
             this->abortWithError(error);
             return;
         }
+        this->lastBfFrameMs_.store(QDateTime::currentMSecsSinceEpoch());
         this->beamQueue_->push(frame);
         std::shared_ptr<RecordingWriter> recorder;
         {
@@ -355,6 +383,7 @@ void vuprs::client::ControlClient::finishCurrent(bool ok, int error, const QStri
 void vuprs::client::ControlClient::abortWithError(const QString &error)
 {
     this->connected_ = false;
+    this->stopHeartbeat();
     if (this->connectTimer_ != nullptr)
         this->connectTimer_->stop();
     if (this->commandTimer_ != nullptr)
@@ -370,4 +399,64 @@ void vuprs::client::ControlClient::abortWithError(const QString &error)
         this->socket_->abort();
     emit this->protocolError(error);
     emit this->connectionChanged(false, error);
+}
+
+void vuprs::client::ControlClient::startHeartbeat()
+{
+    this->heartbeatPending_ = false;
+    this->heartbeatRequestId_ = 0;
+    this->heartbeatRejectedLogged_ = false;
+    if (this->heartbeatTimer_ == nullptr || this->heartbeatIntervalMs_ <= 0)
+        return;
+    this->heartbeatTimer_->start();
+    this->sendHeartbeat();
+}
+
+void vuprs::client::ControlClient::stopHeartbeat()
+{
+    if (this->heartbeatTimer_ != nullptr)
+        this->heartbeatTimer_->stop();
+    this->heartbeatPending_ = false;
+    this->heartbeatRequestId_ = 0;
+}
+
+void vuprs::client::ControlClient::sendHeartbeat()
+{
+    if (!this->connected_.load() || this->socket_ == nullptr ||
+        this->heartbeatPending_ || this->heartbeatIntervalMs_ <= 0)
+        return;
+
+    quint32 request_id = this->nextRequestId_++;
+    if (request_id == 0)
+        request_id = this->nextRequestId_++;
+    const QByteArray frame = encodeControlRequest(request_id, QStringLiteral("ping"), QJsonObject());
+    const qint64 written = this->socket_->write(frame);
+    if (written != frame.size())
+    {
+        this->abortWithError(QStringLiteral("心跳发送失败"));
+        return;
+    }
+    this->sentBytes_ += static_cast<quint64>(frame.size());
+    this->heartbeatRequestId_ = request_id;
+    this->heartbeatPending_ = true;
+    this->heartbeatSentMs_ = QDateTime::currentMSecsSinceEpoch();
+}
+
+void vuprs::client::ControlClient::onHeartbeatTimer()
+{
+    if (!this->connected_.load())
+    {
+        this->stopHeartbeat();
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (this->heartbeatPending_ && this->heartbeatTimeoutMs_ > 0 &&
+        now - this->heartbeatSentMs_ >= this->heartbeatTimeoutMs_)
+    {
+        this->heartbeatPending_ = false;
+        this->abortWithError(QStringLiteral("心跳超时, 服务器无响应"));
+        return;
+    }
+    if (!this->heartbeatPending_)
+        this->sendHeartbeat();
 }
