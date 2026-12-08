@@ -18,6 +18,10 @@ namespace vuprs
             quint16 port = defaultServerPort();
             int connectTimeoutMs = 3000;
             int commandTimeoutMs = 5000;
+            bool autoReconnect = true;
+            int heartbeatIntervalMs = 2000;
+            int heartbeatTimeoutMs = 8000;
+            int dataTimeoutMs = 10000;
             int historySeconds = 60;
             int defaultWindowSeconds = 10;
             int beamQueueFrames = 256;

@@ -29,6 +29,24 @@ namespace
         return fallback;
     }
 
+    bool ReadBool(const QJsonObject &object, const QString &key, bool fallback)
+    {
+        const QJsonValue value = object.value(key);
+        if (value.isBool())
+            return value.toBool();
+        if (value.isDouble())
+            return value.toInt() != 0;
+        if (value.isString())
+        {
+            const QString text = value.toString().trimmed().toLower();
+            if (text == QStringLiteral("true") || text == QStringLiteral("1"))
+                return true;
+            if (text == QStringLiteral("false") || text == QStringLiteral("0"))
+                return false;
+        }
+        return fallback;
+    }
+
     QString ReadString(const QJsonObject &object, const QString &key, const QString &fallback)
     {
         const QJsonValue value = object.value(key);
@@ -80,6 +98,10 @@ namespace
         config.port = ReadPort(server, QStringLiteral("port"), config.port);
         config.connectTimeoutMs = ReadInt(server, QStringLiteral("connect_timeout_ms"), config.connectTimeoutMs);
         config.commandTimeoutMs = ReadInt(server, QStringLiteral("command_timeout_ms"), config.commandTimeoutMs);
+        config.autoReconnect = ReadBool(server, QStringLiteral("auto_reconnect"), config.autoReconnect);
+        config.heartbeatIntervalMs = ReadInt(server, QStringLiteral("heartbeat_interval_ms"), config.heartbeatIntervalMs);
+        config.heartbeatTimeoutMs = ReadInt(server, QStringLiteral("heartbeat_timeout_ms"), config.heartbeatTimeoutMs);
+        config.dataTimeoutMs = ReadInt(server, QStringLiteral("data_timeout_ms"), config.dataTimeoutMs);
 
         const QJsonObject waveform = root.value(QStringLiteral("waveform")).toObject();
         config.historySeconds = ReadInt(waveform, QStringLiteral("history_seconds"), config.historySeconds);
@@ -108,6 +130,10 @@ namespace
             config.port = vuprs::client::defaultServerPort();
         config.connectTimeoutMs = qBound(500, config.connectTimeoutMs, 30000);
         config.commandTimeoutMs = qBound(500, config.commandTimeoutMs, 30000);
+        config.heartbeatIntervalMs = qBound(500, config.heartbeatIntervalMs, 30000);
+        config.heartbeatTimeoutMs = qBound(config.heartbeatIntervalMs,
+                                          config.heartbeatTimeoutMs, 120000);
+        config.dataTimeoutMs = qBound(2000, config.dataTimeoutMs, 120000);
         config.historySeconds = qBound(5, config.historySeconds, 300);
         config.defaultWindowSeconds = qBound(1, config.defaultWindowSeconds, config.historySeconds);
         config.beamQueueFrames = qBound(32, config.beamQueueFrames, 4096);
@@ -130,6 +156,10 @@ namespace
         server["port"] = static_cast<int>(config.port);
         server["connect_timeout_ms"] = config.connectTimeoutMs;
         server["command_timeout_ms"] = config.commandTimeoutMs;
+        server["auto_reconnect"] = config.autoReconnect;
+        server["heartbeat_interval_ms"] = config.heartbeatIntervalMs;
+        server["heartbeat_timeout_ms"] = config.heartbeatTimeoutMs;
+        server["data_timeout_ms"] = config.dataTimeoutMs;
 
         QJsonObject waveform;
         waveform["history_seconds"] = config.historySeconds;

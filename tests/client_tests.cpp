@@ -783,6 +783,57 @@ private slots:
         server.close();
     }
 
+    void controlClientHeartbeatTimeout()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QObject::connect(&server, &QTcpServer::newConnection, [&]()
+                         {
+                             QTcpSocket *peer = server.nextPendingConnection();
+                             QVERIFY(peer != nullptr);
+                             /* Accept the TCP connection but never answer heartbeat pings. */
+                         });
+
+        auto beam_queue = std::make_shared<vuprs::client::FrameQueue<vuprs::client::BeamFrame>>(8);
+        auto scan_queue = std::make_shared<vuprs::client::FrameQueue<vuprs::client::ScanFrame>>(8);
+        auto inference_queue = std::make_shared<vuprs::client::FrameQueue<vuprs::client::InferenceFrame>>(8);
+        QThread thread;
+        auto *client = new vuprs::client::ControlClient(beam_queue, scan_queue, inference_queue,
+                                                        1000, 200, 500);
+        client->moveToThread(&thread);
+        QObject::connect(&thread, &QThread::started, client, &vuprs::client::ControlClient::initialize);
+        QSignalSpy changes(client, &vuprs::client::ControlClient::connectionChanged);
+        struct ThreadCleanup
+        {
+            QThread &thread;
+            vuprs::client::ControlClient *client;
+            ~ThreadCleanup()
+            {
+                if (thread.isRunning() && client != nullptr)
+                {
+                    QMetaObject::invokeMethod(client, "doShutdown", Qt::BlockingQueuedConnection);
+                    thread.quit();
+                    thread.wait(3000);
+                }
+                delete client;
+            }
+        } cleanup{thread, client};
+        thread.start();
+
+        client->connectToServer(QStringLiteral("127.0.0.1"), server.serverPort(), 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(client->isConnected(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!client->isConnected(), 3000);
+
+        bool heartbeat_failure = false;
+        for (const QList<QVariant> &args : changes)
+        {
+            if (!args.at(0).toBool() && args.at(1).toString().contains(QStringLiteral("心跳")))
+                heartbeat_failure = true;
+        }
+        QVERIFY(heartbeat_failure);
+        server.close();
+    }
+
     void vbfWriteFormat()
     {
         vuprs::client::BeamFrame frame;

@@ -285,7 +285,7 @@ Y 轴控件后面的 `频谱` 按钮用于显示或隐藏波形下方的频谱�
 
 ### 8.4 异常退出
 
-如果程序崩溃或被强制结束, 目录中会保留未完成的 `.vbf.part` 文件. 该文件没有文件尾, 但其中完整的记录仍可回放或导出 CSV. 客户端在回放时会记录 "文件末尾不完整" 或 "缺少文件尾" 提示.
+如果程序崩溃或被强制结束, 目录中会保留未完成的 `.vbf.part` 文件. 该文件没有文件尾, 但其中完整的记录仍可回放或导出 CSV. 客户端启动时会扫描录制目录, 并在日志中列出发现的 `.part` 文件数量; 在回放时会记录 "文件末尾不完整" 或 "缺少文件尾" 提示.
 
 `.vbf` 只录制 BF 波形; 空间扫描功率单独写入 `.vscn` 文件, 推理 tensor 不写入这两种格式. BF 记录头中旧的推理字段为兼容保留, 新录制的实时帧写 `flags=0`, `inference_identity=-1`; 旧录制文件仍可回放和导出.
 
@@ -438,6 +438,10 @@ CSV 每个采样一行, 体积通常远大于原 `.vbf` 文件.
 | `server.port` | number | `连接板卡` 按钮使用的板卡端口 |
 | `server.connect_timeout_ms` | number | 连接超时, 毫秒 |
 | `server.command_timeout_ms` | number | 命令超时, 毫秒 |
+| `server.auto_reconnect` | bool | 意外断开后是否自动重连, 默认 `true` |
+| `server.heartbeat_interval_ms` | number | 心跳间隔, 默认 2000 |
+| `server.heartbeat_timeout_ms` | number | 心跳超时, 默认 8000 |
+| `server.data_timeout_ms` | number | BF 数据流看门狗阈值, 默认 10000 |
 | `waveform.history_seconds` | number | 波形历史长度, 秒 |
 | `waveform.default_window_seconds` | number | 默认显示窗口, 秒 |
 | `waveform.queue_frames` | number | BF 接收队列容量 |
@@ -472,6 +476,16 @@ CSV 每个采样一行, 体积通常远大于原 `.vbf` 文件.
 日志内容始终使用英文, 不随界面语言变化; 发送/接收命令分别用 `->` / `<-` 表示, 日志使用紧凑的 9 pt 排版.
 
 状态栏临时显示最近一次操作结果. 详细错误请查看 `日志` 卡片.
+
+同一份日志还会写入:
+
+```text
+%LOCALAPPDATA%/VUPRS/VUPRS Client/logs/client.log
+```
+
+日志超过 5 MB 时, 启动会将其轮转为 `client.log.1`, 只保留一份历史文件. 连接异常时优先查看该文件.
+
+客户端每 2 秒发送一次 `ping` 心跳; 8 秒未收到回复会关闭连接并自动重连. 自动重连采用 1/2/4/8/15 秒退避, 用户手动点击断开后不会重连. 波束形成器运行中若 10 秒没有收到 BF 帧, 系统状态会显示 `数据流中断`; 持续 30 秒仍无数据时客户端会主动重连. 录制前要求至少 512 MB (BF) 或 128 MB (扫描) 可用空间, 录制中低于 100 MB 会自动停止录制.
 
 ## 12. 无板卡联调
 

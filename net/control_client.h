@@ -4,6 +4,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QQueue>
@@ -30,6 +31,8 @@ namespace vuprs
                           std::shared_ptr<FrameQueue<ScanFrame>> scanQueue,
                           std::shared_ptr<FrameQueue<InferenceFrame>> inferenceQueue,
                           int commandTimeoutMs = 5000,
+                          int heartbeatIntervalMs = 2000,
+                          int heartbeatTimeoutMs = 8000,
                           QObject *parent = nullptr);
             ~ControlClient() override;
 
@@ -47,6 +50,7 @@ namespace vuprs
             std::shared_ptr<FrameQueue<InferenceFrame>> inferenceQueue() const { return this->inferenceQueue_; }
             quint64 receivedBytes() const { return this->receivedBytes_.load(); }
             quint64 sentBytes() const { return this->sentBytes_.load(); }
+            qint64 lastBfFrameMs() const { return this->lastBfFrameMs_.load(); }
             bool isConnected() const { return this->connected_.load(); }
 
         signals:
@@ -83,6 +87,10 @@ namespace vuprs
             void sendNext();
             void finishCurrent(bool ok, int error, const QString &info, const QJsonObject &params);
             void abortWithError(const QString &error);
+            void startHeartbeat();
+            void stopHeartbeat();
+            void sendHeartbeat();
+            void onHeartbeatTimer();
 
             std::shared_ptr<FrameQueue<BeamFrame>> beamQueue_;
             std::shared_ptr<FrameQueue<ScanFrame>> scanQueue_;
@@ -92,7 +100,14 @@ namespace vuprs
             QTcpSocket *socket_ = nullptr;
             QTimer *connectTimer_ = nullptr;
             QTimer *commandTimer_ = nullptr;
+            QTimer *heartbeatTimer_ = nullptr;
             int commandTimeoutMs_ = 5000;
+            int heartbeatIntervalMs_ = 2000;
+            int heartbeatTimeoutMs_ = 8000;
+            quint32 heartbeatRequestId_ = 0;
+            bool heartbeatPending_ = false;
+            bool heartbeatRejectedLogged_ = false;
+            QElapsedTimer heartbeatSentClock_;
             bool initialized_ = false;
             std::atomic<bool> connected_{false};
 
@@ -107,6 +122,7 @@ namespace vuprs
 
             std::atomic<quint64> receivedBytes_{0};
             std::atomic<quint64> sentBytes_{0};
+            std::atomic<qint64> lastBfFrameMs_{0};
         };
     }
 }

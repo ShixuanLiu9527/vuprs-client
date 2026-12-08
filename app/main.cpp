@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <algorithm>
+#include <cstdio>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QFont>
@@ -8,6 +9,7 @@
 #include <QSettings>
 #include <QTimer>
 #include "app_version.h"
+#include "core/file_logger.h"
 #include "ui/app_icon.h"
 #include "ui/i18n.h"
 #include "ui/main_window.h"
@@ -19,6 +21,11 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("VUPRS"));
     QCoreApplication::setApplicationName(QStringLiteral("VUPRS Client"));
     QCoreApplication::setApplicationVersion(QStringLiteral(VUPRS_CLIENT_VERSION));
+    QString log_error;
+    if (!vuprs::client::initializeFileLogging(&log_error))
+        std::fprintf(stderr, "VUPRS Client: %s\n", log_error.toUtf8().constData());
+    qInfo().noquote() << "VUPRS Client" << VUPRS_CLIENT_VERSION << "starting; log file:"
+                      << vuprs::client::logFilePath();
     vuprs::client::I18n::initialize();
     QApplication::setStyle(QStringLiteral("Fusion"));
     QFont app_font;
@@ -112,5 +119,7 @@ int main(int argc, char *argv[])
                                app.quit();
                            });
     }
-    return app.exec();
+    const int exit_code = app.exec();
+    vuprs::client::shutdownFileLogging();
+    return exit_code;
 }

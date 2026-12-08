@@ -6,6 +6,7 @@
 #include "core/app_config.h"
 #include "core/parameter_limits.h"
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -70,6 +71,7 @@ namespace vuprs
             QSpinBox *portSpin_ = nullptr;
             QSpinBox *connectTimeoutSpin_ = nullptr;
             QSpinBox *commandTimeoutSpin_ = nullptr;
+            QCheckBox *autoReconnectCheck_ = nullptr;
             QSpinBox *historySpin_ = nullptr;
             QSpinBox *defaultWindowSpin_ = nullptr;
             QSpinBox *beamQueueSpin_ = nullptr;

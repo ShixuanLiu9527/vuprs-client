@@ -126,7 +126,12 @@ namespace vuprs
             void setConnectedUi(bool connected);
             void setConnectingUi(bool connecting);
             bool serverReady() const;
-            bool startConnection(const QString &host, quint16 port, const QString &source);
+            bool startConnection(const QString &host, quint16 port, const QString &source,
+                                 bool reconnect = false);
+            void scheduleReconnect(const QString &reason);
+            void attemptReconnect();
+            void updateDataWatchdog(qint64 now);
+            bool hasRecordingDiskSpace(qint64 required_bytes, bool notify);
             void updateConnectionButtons();
             void applySettingsFromDialog(SettingsDialog &dialog);
             void finishSettingsApply();
@@ -231,6 +236,13 @@ namespace vuprs
             QString connectSource_;
             bool connected_ = false;
             bool connecting_ = false;
+            bool reconnectAttempting_ = false;
+            bool reconnectSuppressed_ = false;
+            bool closing_ = false;
+            int reconnectAttempt_ = 0;
+            qint64 lastBeamFrameMs_ = 0;
+            bool dataStalled_ = false;
+            qint64 lastDiskCheckMs_ = 0;
             bool identityConfirmed_ = false;
             QString serverVersion_;
             QString serverProtocol_;
@@ -280,6 +292,7 @@ namespace vuprs
 
             QTimer *dataTimer_ = nullptr;
             QTimer *statusTimer_ = nullptr;
+            QTimer *reconnectTimer_ = nullptr;
             QTimer *recordPulseTimer_ = nullptr;
             QTimer *connectSpinnerTimer_ = nullptr;
             int connectSpinnerAngle_ = 0;

@@ -77,6 +77,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 | 命令 | params | 说明 |
 | :--- | :--- | :--- |
 | `ack` | `{}` | 协议版本, 服务器版本, 能力, 服务端限制, 推理 tensor 长度 |
+| `ping` | `{}` | 心跳, 返回 `server_time_ns` |
 | `start` | `{}` | 启动波束形成器 |
 | `stop` | `{}` | 停止波束形成器 |
 | `reset` | `{}` | 停止后按当前配置重启 |
@@ -92,6 +93,8 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 所有数值参数仍使用 JSON 字符串.
 
 `ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
+
+`ping` 由服务端网络线程立即回复, 不会被 `start/stop` 等控制命令阻塞. 客户端周期性发送 (默认 2 秒), 超过 `heartbeat_timeout_ms` (默认 8 秒) 未收到回复时视为连接异常, 关闭 socket 并自动重连. 响应中的 `server_time_ns` 为 UTC 纳秒时间戳字符串.
 
 `enable_scan` 的 `alt_min` 必须严格大于 10 度, 且不超过 90 度; 否则返回参数非法. `algorithm` 可选: `"mvdr_dl"` (服务端默认, 逐频点 CBF 回退) 或 `"cbf"`. 客户端默认使用 `"cbf"`, 并始终显式发送该字段. `get_status` 通过 `scan_algorithm` 返回当前值.
 
@@ -202,7 +205,7 @@ payload 前 32 字节为数据头, 随后是 `tensor_length` 个 little-endian `
 - 控制响应队列默认 16; 满时关闭连接.
 - 新客户端连接替换旧客户端.
 - `get_status` 返回运行状态, 连接状态, 推理是否可用等; 队列深度/丢帧统计可按需扩展.
-- 控制命令在独立 worker 线程串行执行, `start/stop` 不会阻塞网络读写.
+- 控制命令在独立 worker 线程串行执行, `start/stop` 不会阻塞网络读写. `ping` 由网络线程直接回复, 不经过该队列.
 
 ## 9. 客户端实现位置
 
