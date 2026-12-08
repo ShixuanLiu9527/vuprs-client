@@ -493,5 +493,6 @@
   "磁盘空间不足: ": "Low disk space: ",
   "录制磁盘剩余空间不足 (%1 MB), 停止录制": "Recording disk has only %1 MB free; stopping recording",
   "心跳超时, 服务器无响应": "Heartbeat timeout; server not responding",
-  "心跳发送失败": "Failed to send heartbeat"
+  "心跳发送失败": "Failed to send heartbeat",
+  "发现 %1 个未完成录制文件(.part), 可在 打开回放 中继续查看": "Found %1 incomplete recording file(s) (.part); open them from Open playback"
 }

@@ -312,6 +312,14 @@ vuprs::client::MainWindow::MainWindow(QWidget *parent)
     this->logMessage(LOG("VUPRS 上位机已启动;协议版本 1,单连接控制 + 数据推送."));
     this->logMessage(LOG("任务ID: task%1,录制目录: %2")
                          .arg(this->taskId_, this->recordingDirectoryPath()));
+    const QStringList partial_recordings =
+        QDir(this->recordingDirectoryPath()).entryList(QStringList{QStringLiteral("*.part")},
+                                                       QDir::Files);
+    if (!partial_recordings.isEmpty())
+    {
+        this->logMessage(LOG("发现 %1 个未完成录制文件(.part), 可在 打开回放 中继续查看")
+                             .arg(partial_recordings.size()));
+    }
     this->logMessage(LOG("配置文件: %1%2")
                          .arg(appConfigFilePath(),
                               config_created ? LOG("(已创建)") : QString()));

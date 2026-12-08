@@ -282,7 +282,7 @@ Recording stops automatically when the connection is disconnected. A normal prog
 
 ### 8.4 Abnormal Exit
 
-If the program crashes or is forcibly terminated, an incomplete `.vbf.part` file remains in the directory. This file has no footer, but its complete records can still be played back or exported to CSV. During playback, the client logs "file end incomplete" or "missing footer" hints.
+If the program crashes or is forcibly terminated, an incomplete `.vbf.part` file remains in the directory. This file has no footer, but its complete records can still be played back or exported to CSV. At startup the client scans the recording directory and logs how many `.part` files it finds. During playback, it logs "file end incomplete" or "missing footer" hints.
 
 Only BF waveforms are recorded in `.vbf`. Spatial scan power is stored separately in `.vscn` files; inference tensors are not written to either format. The legacy inference fields in the BF record header are retained for compatibility; newly recorded real-time frames write `flags=0` and `inference_identity=-1`; old recording files can still be played back and exported.
 
