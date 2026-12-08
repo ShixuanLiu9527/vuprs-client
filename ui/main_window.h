@@ -4,6 +4,7 @@
 #include <memory>
 #include <QJsonObject>
 #include <QMainWindow>
+#include <QStringList>
 #include "core/algorithm_values.h"
 #include "core/app_config.h"
 #include "core/beam_frame.h"
@@ -11,11 +12,13 @@
 #include "core/parameter_limits.h"
 #include "core/waveform_buffer.h"
 
+class QAction;
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QMenu;
 class QPlainTextEdit;
 class QProgressDialog;
 class QPushButton;
@@ -34,6 +37,7 @@ namespace vuprs
         class RecordingWriter;
         class ScanRecordingWriter;
         class SettingsDialog;
+        class UpdateChecker;
         class WaveformWidget;
         class SpectrumWidget;
         class HemisphereWidget;
@@ -90,7 +94,10 @@ namespace vuprs
             void onOpenMediaFile();
             void onExportPlaybackCsv();
             void onExportSpectrumCsv();
+            void onExportStftCsv();
             void onExportStftPng();
+            void onCheckForUpdates();
+            void onShowAbout();
             void onOpenSettings();
             void onPlaybackToggle();
             void onPlaybackClose();
@@ -131,7 +138,13 @@ namespace vuprs
             void scheduleReconnect(const QString &reason);
             void attemptReconnect();
             void updateDataWatchdog(qint64 now);
+            void updateDiskStatus(qint64 now);
             bool hasRecordingDiskSpace(qint64 required_bytes, bool notify);
+            void checkForUpdates(bool manual);
+            void addRecentRecording(const QString &path);
+            void rebuildRecentRecordingsMenu();
+            void openRecordingDirectory();
+            void openLogDirectory();
             void updateConnectionButtons();
             void applySettingsFromDialog(SettingsDialog &dialog);
             void finishSettingsApply();
@@ -203,6 +216,7 @@ namespace vuprs
             double appliedAltDeg_ = 0.0;
             double appliedAzDeg_ = 0.0;
             ControlClient *client_ = nullptr;
+            UpdateChecker *updateChecker_ = nullptr;
             QThread *networkThread_ = nullptr;
             std::shared_ptr<RecordingWriter> recorder_;
             std::shared_ptr<ScanRecordingWriter> scanRecorder_;
@@ -234,6 +248,13 @@ namespace vuprs
             QString currentHost_;
             quint16 currentPort_ = 0;
             QString connectSource_;
+            QStringList recentRecordings_;
+            QMenu *recentRecordingsMenu_ = nullptr;
+            QAction *recordAction_ = nullptr;
+            QAction *scanRecordAction_ = nullptr;
+            QAction *spectrumAction_ = nullptr;
+            QAction *checkUpdatesAction_ = nullptr;
+            bool updateCheckManual_ = false;
             bool connected_ = false;
             bool connecting_ = false;
             bool reconnectAttempting_ = false;
@@ -243,6 +264,8 @@ namespace vuprs
             qint64 lastBeamFrameMs_ = 0;
             bool dataStalled_ = false;
             qint64 lastDiskCheckMs_ = 0;
+            qint64 lastDiskMonitorMs_ = 0;
+            int diskWarningLevel_ = 0;
             bool identityConfirmed_ = false;
             QString serverVersion_;
             QString serverProtocol_;
@@ -331,6 +354,7 @@ namespace vuprs
             QLabel *inferenceLabel_ = nullptr;
             QLabel *faultLabel_ = nullptr;
             QLabel *protocolLabel_ = nullptr;
+            QLabel *diskStatusLabel_ = nullptr;
             QLabel *dataStatusLabel_ = nullptr;
             QLabel *saveStatusLabel_ = nullptr;
 
@@ -342,6 +366,8 @@ namespace vuprs
             QPushButton *waveformCursorsButton_ = nullptr;
             QPushButton *spectrumToggleButton_ = nullptr;
             QComboBox *spectrumWindowCombo_ = nullptr;
+            QComboBox *spectrumScaleCombo_ = nullptr;
+            QPushButton *spectrumCursorsButton_ = nullptr;
             QPushButton *spectrumFreqMenuButton_ = nullptr;
             QPushButton *spectrumResampleMenuButton_ = nullptr;
             QDoubleSpinBox *spectrumFreqMinSpin_ = nullptr;
@@ -355,6 +381,7 @@ namespace vuprs
             SpectrumWidget *stftWidget_ = nullptr;
             QComboBox *stftWindowCombo_ = nullptr;
             QComboBox *stftPowerCombo_ = nullptr;
+            QComboBox *stftOverlapCombo_ = nullptr;
             QPushButton *stftFreqMenuButton_ = nullptr;
             QPushButton *stftIntervalMenuButton_ = nullptr;
             QPushButton *stftCursorsButton_ = nullptr;

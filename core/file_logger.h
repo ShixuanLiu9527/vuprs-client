@@ -13,9 +13,9 @@ namespace vuprs
         /**
          * @brief Install a Qt message handler that appends to the log file.
          *
-         * The previous log is rotated to client.log.1 once it exceeds 5 MB.
-         * Returns false and sets @p error when the file cannot be opened; the
-         * existing message handler is left untouched in that case.
+         * Logs rotate at 5 MB into client-YYYYMMDD-HHmmss-zzz.log files and
+         * only the newest 10 archives are kept. Returns false and sets @p error
+         * when the file cannot be opened; the existing handler is left untouched.
          */
         bool initializeFileLogging(QString *error = nullptr);
 

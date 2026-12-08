@@ -2,6 +2,7 @@
 #define VUPRS_CLIENT_WAVEFORM_WIDGET_H
 
 #include <QtGlobal>
+#include <QElapsedTimer>
 #include <QPoint>
 #include <QWidget>
 #include "core/waveform_buffer.h"
@@ -81,6 +82,17 @@ namespace vuprs
             void drawMeasureCursors(QPainter &painter);
             void drawOverlay(QPainter &painter);
             int measureCursorAt(const QPoint &position) const;
+            struct IntervalStats
+            {
+                bool valid = false;
+                double rms = 0.0;
+                double peakToPeak = 0.0;
+            };
+            IntervalStats measureIntervalStats() const;
+            mutable IntervalStats cachedStats_;
+            mutable double cachedStatsA_ = -1.0;
+            mutable double cachedStatsB_ = -1.0;
+            mutable QElapsedTimer statsClock_;
 
             WaveformBuffer *buffer_ = nullptr;
             bool autoFollow_ = true;

@@ -10,6 +10,9 @@
         "heartbeat_timeout_ms": 8000,
         "data_timeout_ms": 10000
     },
+    "update": {
+        "check_on_startup": true
+    },
     "waveform": {
         "history_seconds": 60,
         "default_window_seconds": 10,

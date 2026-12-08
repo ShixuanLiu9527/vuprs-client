@@ -823,6 +823,7 @@ private slots:
         client->connectToServer(QStringLiteral("127.0.0.1"), server.serverPort(), 1000);
         QTRY_VERIFY_WITH_TIMEOUT(client->isConnected(), 3000);
         QTRY_VERIFY_WITH_TIMEOUT(!client->isConnected(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(changes.count() >= 3, 3000);
 
         bool heartbeat_failure = false;
         for (const QList<QVariant> &args : changes)

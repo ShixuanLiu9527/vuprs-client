@@ -9,14 +9,17 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStandardPaths>
+#include <QStringList>
 
 namespace
 {
     constexpr qint64 kMaxLogBytes = 5 * 1024 * 1024;
+    constexpr int kMaxArchivedLogs = 10;
 
     QMutex g_mutex;
     QFile g_file;
     QString g_path;
+    qint64 g_bytes_written = 0;
     bool g_installed = false;
 
     const char *LevelName(QtMsgType type)
@@ -37,14 +40,75 @@ namespace
         return "?";
     }
 
+    void PruneArchivesLocked(const QString &directory)
+    {
+        QDir dir(directory);
+        const QStringList archives = dir.entryList(
+            QStringList{QStringLiteral("client-*.log")}, QDir::Files, QDir::Time);
+        for (int i = kMaxArchivedLogs; i < archives.size(); ++i)
+            QFile::remove(dir.filePath(archives[i]));
+    }
+
+    QString NextArchivePathLocked(const QString &directory, const QDateTime &timestamp)
+    {
+        const QString base = QStringLiteral("client-") +
+                             timestamp.toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"));
+        QString path = QDir(directory).filePath(base + QStringLiteral(".log"));
+        int suffix = 1;
+        while (QFile::exists(path))
+        {
+            path = QDir(directory).filePath(
+                base + QStringLiteral("-%1.log").arg(suffix++));
+        }
+        return path;
+    }
+
+    bool OpenActiveLocked(const QString &path, QString *error)
+    {
+        g_file.setFileName(path);
+        if (!g_file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+        {
+            if (error != nullptr)
+                *error = QStringLiteral("无法打开日志文件 %1: %2").arg(path, g_file.errorString());
+            return false;
+        }
+        g_bytes_written = g_file.size();
+        return true;
+    }
+
+    void RotateLocked()
+    {
+        if (!g_file.isOpen())
+            return;
+        const QString directory = QFileInfo(g_path).absolutePath();
+        g_file.flush();
+        g_file.close();
+        const QString archive =
+            NextArchivePathLocked(directory, QDateTime::currentDateTime());
+        if (!QFile::rename(g_path, archive))
+        {
+            QString error;
+            OpenActiveLocked(g_path, &error);
+            return;
+        }
+        PruneArchivesLocked(directory);
+        QString error;
+        OpenActiveLocked(g_path, &error);
+    }
+
     void WriteLogLine(const QString &line)
     {
         QMutexLocker locker(&g_mutex);
         if (!g_file.isOpen())
             return;
         const QByteArray bytes = line.toUtf8() + '\n';
+        if (g_bytes_written > 0 && g_bytes_written + bytes.size() > kMaxLogBytes)
+            RotateLocked();
+        if (!g_file.isOpen())
+            return;
         g_file.write(bytes);
         g_file.flush();
+        g_bytes_written += bytes.size();
     }
 
     void MessageHandler(QtMsgType type, const QMessageLogContext &context, const QString &message)
@@ -82,27 +146,31 @@ bool vuprs::client::initializeFileLogging(QString *error)
 
     const QString path = logFilePath();
     const QFileInfo info(path);
-    if (!QDir().mkpath(info.absolutePath()))
+    const QString directory = info.absolutePath();
+    if (!QDir().mkpath(directory))
     {
         if (error != nullptr)
-            *error = QStringLiteral("无法创建日志目录: ") + info.absolutePath();
+            *error = QStringLiteral("无法创建日志目录: ") + directory;
         return false;
     }
 
-    const QString rotated = path + QStringLiteral(".1");
-    if (info.exists() && info.size() >= kMaxLogBytes)
+    if (info.exists())
     {
-        QFile::remove(rotated);
-        QFile::rename(path, rotated);
+        if (info.size() > 0)
+        {
+            const QString archive =
+                NextArchivePathLocked(directory, QDateTime::currentDateTime());
+            QFile::rename(path, archive);
+        }
+        else
+        {
+            QFile::remove(path);
+        }
     }
+    PruneArchivesLocked(directory);
 
-    g_file.setFileName(path);
-    if (!g_file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
-    {
-        if (error != nullptr)
-            *error = QStringLiteral("无法打开日志文件 %1: %2").arg(path, g_file.errorString());
+    if (!OpenActiveLocked(path, error))
         return false;
-    }
     g_path = path;
     qInstallMessageHandler(MessageHandler);
     g_installed = true;

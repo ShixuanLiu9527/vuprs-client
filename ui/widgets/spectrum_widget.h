@@ -59,7 +59,10 @@ namespace vuprs
             void setStftIntervalSeconds(double seconds);
             void setTimeOffsetSeconds(double seconds);
             void setFrequencyRange(double minHz, double maxHz);
+            void setSpectrumPowerMode(bool powerDb);
             void setStftPowerMode(bool powerDb);
+            void setStftOverlap(double overlapFraction);
+            void setSpectrumMeasureCursorsVisible(bool visible);
             void setStftMeasureCursorsVisible(bool visible);
 
             struct ExportData
@@ -71,8 +74,21 @@ namespace vuprs
                 int fftSize = 0;
             };
 
+            struct StftExportData
+            {
+                QVector<double> times;
+                QVector<double> frequencies;
+                QVector<float> magnitudes;
+                double sampleRateHz = 0.0;
+                double overlap = -1.0;
+                int fftSize = 0;
+                int frames = 0;
+                int bins = 0;
+            };
+
             bool hasData() const;
             bool spectrumExportData(ExportData *data) const;
+            bool stftExportData(StftExportData *data) const;
             QImage renderImage(const QSize &logicalSize, qreal scale);
 
             QSize sizeHint() const override;
@@ -93,7 +109,9 @@ namespace vuprs
                 double resampleRateHz = 0.0;
                 SpectrumDisplayMode displayMode = SpectrumDisplayMode::Spectrum;
                 double stftIntervalSeconds = 0.02;
+                double stftOverlap = -1.0;
                 double timeOffsetSeconds = 0.0;
+                bool spectrumPowerDb = false;
                 bool stftPowerDb = true;
                 double frequencyMinHz = 0.0;
                 double frequencyLimitHz = 0.0;
@@ -133,6 +151,12 @@ namespace vuprs
             bool stftMode() const;
             int stftMeasureCursorAt(const QPoint &position) const;
             void drawStftMeasureCursors(QPainter &painter, const QRect &heat);
+            void drawStftHover(QPainter &painter, const QRect &heat, const Result &result,
+                               bool powerDb);
+            int spectrumMeasureCursorAt(const QPoint &position) const;
+            void drawSpectrumMeasureCursors(QPainter &painter, const QRect &plot,
+                                            const Result &result, bool powerDb,
+                                            double minFrequency, double frequencySpan);
             void paintScene(QPainter &painter, const QSize &size, bool drawCursor);
 
             std::thread worker_;
@@ -152,11 +176,18 @@ namespace vuprs
             bool cursorVisible_ = false;
             bool cursorDragging_ = false;
             int cursorX_ = -1;
+            bool spectrumMeasureCursorsVisible_ = false;
+            double spectrumCursorA_ = 0.2;
+            double spectrumCursorB_ = 0.8;
+            int spectrumMeasureDrag_ = 0;
+            int spectrumMeasureHover_ = 0;
             double stftCursorA_ = 1.0 / 3.0;
             double stftCursorB_ = 2.0 / 3.0;
             int stftMeasureDrag_ = 0;
             int stftMeasureHover_ = 0;
             bool stftMeasureCursorsVisible_ = false;
+            bool stftHoverVisible_ = false;
+            QPoint stftHoverPos_;
             void *plan_ = nullptr;
             double *planInput_ = nullptr;
             void *planOutput_ = nullptr;

@@ -24,6 +24,7 @@ add_library(vuprs_client_core STATIC
     core/file_logger.cpp
     core/parameter_limits.cpp
     core/inference_utils.cpp
+    core/update_checker.cpp
     net/control_client.cpp
     record/vbf_format.cpp
     record/vbf_reader.cpp
@@ -46,6 +47,7 @@ add_executable(vuprs_client
     ui/main_window.cpp
     ui/app_icon.cpp
     ui/i18n.cpp
+    ui/dialogs/about_dialog.cpp
     ui/dialogs/settings_dialog.cpp
     ui/dialogs/time_range_dialog.cpp
     ui/widgets/waveform_widget.cpp

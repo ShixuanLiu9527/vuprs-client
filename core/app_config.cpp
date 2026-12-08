@@ -103,6 +103,10 @@ namespace
         config.heartbeatTimeoutMs = ReadInt(server, QStringLiteral("heartbeat_timeout_ms"), config.heartbeatTimeoutMs);
         config.dataTimeoutMs = ReadInt(server, QStringLiteral("data_timeout_ms"), config.dataTimeoutMs);
 
+        const QJsonObject update = root.value(QStringLiteral("update")).toObject();
+        config.checkUpdatesOnStartup =
+            ReadBool(update, QStringLiteral("check_on_startup"), config.checkUpdatesOnStartup);
+
         const QJsonObject waveform = root.value(QStringLiteral("waveform")).toObject();
         config.historySeconds = ReadInt(waveform, QStringLiteral("history_seconds"), config.historySeconds);
         config.defaultWindowSeconds = ReadInt(waveform, QStringLiteral("default_window_seconds"), config.defaultWindowSeconds);
@@ -161,6 +165,9 @@ namespace
         server["heartbeat_timeout_ms"] = config.heartbeatTimeoutMs;
         server["data_timeout_ms"] = config.dataTimeoutMs;
 
+        QJsonObject update;
+        update["check_on_startup"] = config.checkUpdatesOnStartup;
+
         QJsonObject waveform;
         waveform["history_seconds"] = config.historySeconds;
         waveform["default_window_seconds"] = config.defaultWindowSeconds;
@@ -181,6 +188,7 @@ namespace
         QJsonObject root;
         root["config_version"] = 1;
         root["server"] = server;
+        root["update"] = update;
         root["waveform"] = waveform;
         root["recording"] = recording;
         root["heatmap"] = heatmap;
