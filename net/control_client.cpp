@@ -439,7 +439,7 @@ void vuprs::client::ControlClient::sendHeartbeat()
     this->sentBytes_ += static_cast<quint64>(frame.size());
     this->heartbeatRequestId_ = request_id;
     this->heartbeatPending_ = true;
-    this->heartbeatSentMs_ = QDateTime::currentMSecsSinceEpoch();
+    this->heartbeatSentClock_.start();
 }
 
 void vuprs::client::ControlClient::onHeartbeatTimer()
@@ -449,9 +449,8 @@ void vuprs::client::ControlClient::onHeartbeatTimer()
         this->stopHeartbeat();
         return;
     }
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (this->heartbeatPending_ && this->heartbeatTimeoutMs_ > 0 &&
-        now - this->heartbeatSentMs_ >= this->heartbeatTimeoutMs_)
+        this->heartbeatSentClock_.hasExpired(this->heartbeatTimeoutMs_))
     {
         this->heartbeatPending_ = false;
         this->abortWithError(QStringLiteral("心跳超时, 服务器无响应"));

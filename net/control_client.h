@@ -4,6 +4,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QQueue>
@@ -106,7 +107,7 @@ namespace vuprs
             quint32 heartbeatRequestId_ = 0;
             bool heartbeatPending_ = false;
             bool heartbeatRejectedLogged_ = false;
-            qint64 heartbeatSentMs_ = 0;
+            QElapsedTimer heartbeatSentClock_;
             bool initialized_ = false;
             std::atomic<bool> connected_{false};
 
