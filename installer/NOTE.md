@@ -6,5 +6,5 @@ This directory contains the Windows installer definition and message files.
   shortcuts and `.vbf` / `.vscn` file associations.
 - `windows/ChineseSimplified.isl` - Simplified Chinese installer messages.
 
-Build the installer with `scripts/build_installer.ps1`; see
+Build the installer with `scripts/build_installer.sh`; see
 [docs/build.md](../docs/build.md#4-create-the-windows-installer) for details.

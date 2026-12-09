@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: windows-latest
@@ -17,8 +21,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Verify version and release notes
-        shell: pwsh
-        run: ./scripts/verify_release.ps1
+        run: bash scripts/verify_release.sh
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -29,62 +32,37 @@ jobs:
           cache: true
 
       - name: Configure tool paths
-        shell: pwsh
         run: |
-          $qt = $env:QT_ROOT_DIR
-          if ([string]::IsNullOrWhiteSpace($qt)) {
-              throw "QT_ROOT_DIR was not set by the Qt action"
-          }
+          set -euo pipefail
+          qt="${QT_ROOT_DIR:-}"
+          if [ -z "${qt}" ] || [ ! -d "$(cygpath -u "${qt}")" ]; then
+              echo "QT_ROOT_DIR was not set by the Qt action" >&2
+              exit 1
+          fi
 
-          $gpp = Get-Command g++.exe -ErrorAction SilentlyContinue
-          if ($null -ne $gpp) {
-              $mingw = Split-Path -Parent $gpp.Source
-          }
-          else {
-              $tools = $env:IQTA_TOOLS
-              if (-not [string]::IsNullOrWhiteSpace($tools)) {
-                  $candidate = Get-ChildItem -Path $tools -Filter "g++.exe" -Recurse -ErrorAction SilentlyContinue |
-                      Select-Object -First 1
-                  if ($null -ne $candidate) {
-                      $mingw = Split-Path -Parent $candidate.FullName
-                  }
-              }
-          }
-          if ([string]::IsNullOrWhiteSpace($mingw)) {
-              throw "MinGW bin directory was not found"
-          }
+          mingw=""
+          if [ -n "${IQTA_TOOLS:-}" ]; then
+              gpp="$(find "$(cygpath -u "${IQTA_TOOLS}")" -name g++.exe -type f -print -quit)"
+              if [ -n "${gpp}" ]; then
+                  mingw="$(dirname "${gpp}")"
+              fi
+          fi
+          if [ -z "${mingw}" ] && command -v g++.exe >/dev/null 2>&1; then
+              mingw="$(dirname "$(command -v g++.exe)")"
+          fi
+          if [ -z "${mingw}" ]; then
+              echo "MinGW bin directory was not found" >&2
+              exit 1
+          fi
 
-          $qt = $qt.Replace("\", "/")
-          $mingw = $mingw.Replace("\", "/")
-          "QT_ROOT=$qt" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "MINGW_BIN=$mingw" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "QT_ROOT=$qt"
-          Write-Host "MINGW_BIN=$mingw"
-
-      - name: Build and test
-        shell: bash
-        run: ./build.sh
+          echo "QT_ROOT=$(cygpath -m "${qt}")" >> "${GITHUB_ENV}"
+          echo "MINGW_BIN=$(cygpath -m "${mingw}")" >> "${GITHUB_ENV}"
 
       - name: Install Inno Setup
-        shell: pwsh
         run: choco install innosetup --no-progress -y
 
-      - name: Build portable package and installer
-        shell: pwsh
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1 -SkipBuild
-
-      - name: Create checksums
-        shell: pwsh
-        run: |
-          $files = @()
-          $files += Get-ChildItem -Path "dist" -Filter "*.exe" -File
-          $files += Get-ChildItem -Path "build-portable" -Filter "*.zip" -File
-          $lines = foreach ($file in $files) {
-              $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              "$hash  $($file.Name)"
-          }
-          $lines | Set-Content -LiteralPath "dist/SHA256SUMS.txt" -Encoding ascii
+      - name: Build, test and package
+        run: bash scripts/package_release.sh --require-installer
 
       - name: Upload release files
         uses: actions/upload-artifact@v4
