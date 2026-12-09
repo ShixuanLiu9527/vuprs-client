@@ -86,15 +86,15 @@ ctest --test-dir build --output-on-failure
 
 ## 3. Create the Portable Bundle
 
-In PowerShell from the repository root:
+From Git Bash at the repository root:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
+```bash
+bash scripts/package_windows.sh
 ```
 
 The packaging script:
 
-1. Builds `vuprs_client` (unless `-SkipBuild` is used).
+1. Builds `vuprs_client` (unless `--skip-build` is used).
 2. Copies the executable to `build-portable/VUPRS-Client/`.
 3. Runs `windeployqt` to deploy Qt DLLs and required plugins.
 4. Copies any missing MinGW runtime DLLs.
@@ -111,32 +111,32 @@ build-portable/VUPRS-Client-portable.zip  portable archive
 
 Useful options:
 
-```powershell
--SkipBuild              # package the current executable
--BuildDir build         # alternate CMake build directory
--OutDir build-portable  # alternate output directory
--NoZip                  # skip the zip archive
+```bash
+--skip-build              # package the current executable
+--build-dir build         # alternate CMake build directory
+--out-dir build-portable  # alternate output directory
+--no-zip                  # skip the zip archive
 ```
 
 ## 4. Create the Windows Installer
 
 Install Inno Setup 6.5 or newer:
 
-```powershell
+```bash
 winget install JRSoftware.InnoSetup
 ```
 
 Then run:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
+```bash
+bash scripts/build_installer.sh
 ```
 
-`build_installer.ps1` performs the following:
+`build_installer.sh` performs the following:
 
-1. Reads the version from `CMakeLists.txt` unless `-Version` is supplied.
+1. Reads the version from `CMakeLists.txt` unless `--version` is supplied.
 2. Finds `ISCC.exe` in `PATH`, `Program Files`, or `%LOCALAPPDATA%\Programs`.
-3. Calls `package_windows.ps1` unless `-SkipPortable` is used.
+3. Calls `package_windows.sh` unless `--skip-portable` is used.
 4. Passes the version, portable staging directory and output directory to `installer/windows/vuprs_client.iss`.
 5. Compiles the installer with Inno Setup.
 
@@ -160,9 +160,9 @@ Installer behavior:
 
 Useful options:
 
-```powershell
--SkipBuild                     # reuse the current executable
--SkipPortable                  # reuse build-portable/VUPRS-Client
+```bash
+--skip-build                     # reuse the current executable
+--skip-portable                  # reuse build-portable/VUPRS-Client
 -Version 1.0.0                 # override the version
 -InnoSetupCompiler <path>      # explicit ISCC.exe path
 ```
@@ -204,11 +204,21 @@ To rebuild everything from scratch:
 ./build.sh --clean
 ```
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1 -SkipBuild
+```bash
+bash scripts/build_installer.sh --skip-build
 ```
 
-If `build-portable` or `dist` contains stale output, delete those directories first or use `-SkipBuild`/`-SkipPortable` carefully.
+If `build-portable` or `dist` contains stale output, delete those directories first or use `--skip-build`/`--skip-portable` carefully.
+
+## Local Pre-checkin
+
+Run the release-equivalent build, tests and packaging from Git Bash:
+
+```bash
+./precheckin.sh
+```
+
+This calls `scripts/package_release.sh`, which uses `build.sh` (Release build + `ctest`), creates the portable zip and builds the installer when Inno Setup is installed. Use `--require-installer` to make a missing ISCC.exe a hard failure. The same package script is used by the GitHub workflows, so local pre-checkin and CI cannot drift apart. Pull requests also run `.github/workflows/precheckin.yml`, which performs the same build, tests and packaging on a Windows runner.
 
 ## Automated GitHub Release
 
@@ -243,14 +253,14 @@ CI pins Qt **6.8.3**, the latest 6.8 LTS patch available in Qt's online reposito
 git checkout main
 git pull --rebase
 
-# 2. Create an annotated tag for the release commit
-git tag -a v1.0.0 -m "VUPRS Client 1.0.0"
+# 2. Run the local release-equivalent build and tests
+./precheckin.sh
 
-# 3. Push only this tag to trigger GitHub Actions
-git push origin v1.0.0
+# 3. Tag and push the release
+./release.sh v1.0.0
 ```
 
-A plain `git push` does not push tags. The tag push is the release trigger.
+`release.sh` verifies the tag and release notes, creates the annotated tag and pushes only that tag. Use `./release.sh v1.0.0 --force` only when rebuilding an existing version. A plain `git push` does not push tags.
 
 ### GitHub Actions flow
 
@@ -276,16 +286,11 @@ Check docs/releases/v1.0.0.md exists
 Install Qt 6.8.3 MinGW 64-bit and MinGW tools
         |
         v
-Run ./build.sh (build + tests)
-        |
-        v
 Install Inno Setup
         |
         v
-Run scripts/build_installer.ps1 -SkipBuild
-        |
-        v
-Create dist/SHA256SUMS.txt
+Run bash scripts/package_release.sh --require-installer
+(build + tests + portable package + installer + checksums)
         |
         v
 Upload installer, portable zip and checksums
@@ -322,15 +327,15 @@ The workflow currently does not sign the executable or installer. Add a certific
 - **Qt not found**: set `QT_ROOT` to the Qt `mingw_64` directory.
 - **MinGW not found**: set `MINGW_BIN` to the Qt `Tools/mingw1310_64/bin` directory.
 - **Link error: cannot open output file vuprs_client.exe**: close any running `vuprs_client.exe` instance.
-- **ISCC.exe not found**: install Inno Setup 6.5+ or pass `-InnoSetupCompiler`.
+- **ISCC.exe not found**: install Inno Setup 6.5+ or pass `--iscc`.
 - **Installer SmartScreen warning**: the current installer is unsigned; code signing requires a certificate and `signtool`.
 - **Installation/upgrade file lock**: close the application before installing a newer version.
 
 ## Release Checklist
 
 1. Update `project(... VERSION ...)` and release notes.
-2. Run `./build.sh` and confirm tests pass.
-3. Run `scripts/build_installer.ps1`.
+2. Run `./precheckin.sh`; it performs the release build, tests and packaging.
+3. Run `./release.sh v<version>` after merging to main.
 4. Install on a clean Windows 10/11 x64 VM as a normal user.
 5. Verify shortcuts, Chinese/English installer UI, `.vbf`/`.vscn` associations, playback and uninstall.
 6. Optionally sign the installer and executable.

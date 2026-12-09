@@ -82,15 +82,15 @@ ctest --test-dir build --output-on-failure
 
 ## 3. 生成绿色版
 
-在 PowerShell 中运行:
+在 Git Bash 中运行:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_windows.ps1
+```bash
+bash scripts/package_windows.sh
 ```
 
 打包脚本会:
 
-1. 构建 `vuprs_client` (使用 `-SkipBuild` 时跳过).
+1. 构建 `vuprs_client` (使用 `--skip-build` 时跳过).
 2. 复制 exe 到 `build-portable/VUPRS-Client/`.
 3. 用 `windeployqt` 部署 Qt DLL 和所需插件.
 4. 补齐 MinGW 运行库.
@@ -107,32 +107,32 @@ build-portable/VUPRS-Client-portable.zip  绿色版压缩包
 
 常用参数:
 
-```powershell
--SkipBuild              # 直接打包当前 exe
--BuildDir build         # 指定 CMake 构建目录
--OutDir build-portable  # 指定输出目录
--NoZip                  # 不生成 zip
+```bash
+--skip-build              # 直接打包当前 exe
+--build-dir build         # 指定 CMake 构建目录
+--out-dir build-portable  # 指定输出目录
+--no-zip                  # 不生成 zip
 ```
 
 ## 4. 生成 Windows 安装包
 
 先安装 Inno Setup 6.5 或更新版本:
 
-```powershell
+```bash
 winget install JRSoftware.InnoSetup
 ```
 
 然后运行:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1
+```bash
+bash scripts/build_installer.sh
 ```
 
 脚本会:
 
-1. 从 `CMakeLists.txt` 读取版本号, 也可用 `-Version` 覆盖.
+1. 从 `CMakeLists.txt` 读取版本号, 也可用 `--version` 覆盖.
 2. 在 `PATH`, `Program Files` 或 `%LOCALAPPDATA%\Programs` 中查找 `ISCC.exe`.
-3. 调用 `package_windows.ps1` 生成绿色版; 使用 `-SkipPortable` 时跳过.
+3. 调用 `package_windows.sh` 生成绿色版; 使用 `--skip-portable` 时跳过.
 4. 把版本号, 绿色版目录和输出目录传给 `installer/windows/vuprs_client.iss`.
 5. 用 Inno Setup 编译安装包.
 
@@ -156,9 +156,9 @@ dist/VUPRS-Client-<版本>-x64-setup.exe
 
 常用参数:
 
-```powershell
--SkipBuild                     # 复用当前 exe
--SkipPortable                  # 复用 build-portable/VUPRS-Client
+```bash
+--skip-build                     # 复用当前 exe
+--skip-portable                  # 复用 build-portable/VUPRS-Client
 -Version 1.0.0                 # 覆盖版本号
 -InnoSetupCompiler <path>      # 指定 ISCC.exe
 ```
@@ -198,11 +198,21 @@ project(vuprs_client VERSION 1.0.0 LANGUAGES CXX)
 ./build.sh --clean
 ```
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_installer.ps1 -SkipBuild
+```bash
+bash scripts/build_installer.sh --skip-build
 ```
 
-如果 `build-portable` 或 `dist` 里还有旧产物, 可以先删除, 或谨慎使用 `-SkipBuild` / `-SkipPortable`.
+如果 `build-portable` 或 `dist` 里还有旧产物, 可以先删除, 或谨慎使用 `--skip-build` / `--skip-portable`.
+
+## 本地预检查
+
+在 Git Bash 中执行与 release 相同的构建, 测试和打包:
+
+```bash
+./precheckin.sh
+```
+
+该脚本调用 `scripts/package_release.sh`, 内部使用 `build.sh` (Release 构建 + `ctest`), 生成绿色版 zip, 并在安装了 Inno Setup 时生成安装包. 使用 `--require-installer` 可以将缺少 `ISCC.exe` 作为硬失败. GitHub workflow 也复用同一个 package 脚本, 因此本地预检查和 CI 不会出现两套逻辑. Pull Request 还会运行 `.github/workflows/precheckin.yml`, 在 Windows runner 上执行相同的构建, 测试和打包.
 
 ## 自动发布 GitHub Release
 
@@ -237,14 +247,14 @@ CI 固定使用 Qt **6.8.3**, 这是 Qt 在线仓库当前可下载的 6.8 LTS �
 git checkout main
 git pull --rebase
 
-# 2. 在发布提交上创建附注标签
-git tag -a v1.0.0 -m "VUPRS Client 1.0.0"
+# 2. 执行与 release 相同的本地构建和测试
+./precheckin.sh
 
-# 3. 只推送这个标签, 触发 GitHub Actions
-git push origin v1.0.0
+# 3. 打标签并推送发布
+./release.sh v1.0.0
 ```
 
-普通 `git push` 不会自动推送标签. 标签推送才是发布触发点.
+`release.sh` 会校验标签和发布说明, 创建附注标签并只推送该标签. 只有重建已发布版本时才使用 `./release.sh v1.0.0 --force`. 普通 `git push` 不会自动推送标签.
 
 ### GitHub Actions 执行流程
 
@@ -263,13 +273,10 @@ GitHub 启动 windows-latest 虚拟机
         ↓
 安装 Qt 6.8.3 MinGW 64 位和 MinGW 工具链
         ↓
-运行 ./build.sh (构建 + 测试)
-        ↓
 安装 Inno Setup
         ↓
-运行 scripts/build_installer.ps1 -SkipBuild
-        ↓
-生成 dist/SHA256SUMS.txt
+运行 bash scripts/package_release.sh --require-installer
+(构建 + 测试 + 绿色版 + 安装包 + SHA256)
         ↓
 上传安装包, 绿色版 zip 和校验文件
         ↓
@@ -304,15 +311,15 @@ Release 附件:
 - **找不到 Qt**: 设置 `QT_ROOT` 为 Qt 的 `mingw_64` 目录.
 - **找不到 MinGW**: 设置 `MINGW_BIN` 为 Qt 的 `Tools/mingw1310_64/bin` 目录.
 - **链接时报 `cannot open output file vuprs_client.exe`**: 先关闭正在运行的 `vuprs_client.exe`.
-- **找不到 `ISCC.exe`**: 安装 Inno Setup 6.5+ 或用 `-InnoSetupCompiler` 指定路径.
+- **找不到 `ISCC.exe`**: 安装 Inno Setup 6.5+ 或用 `--iscc` 指定路径.
 - **安装包触发 SmartScreen**: 当前安装包未签名; 代码签名需要证书和 `signtool`.
 - **升级安装时文件被占用**: 先关闭旧版本程序.
 
 ## 发布检查清单
 
 1. 修改 `project(... VERSION ...)` 并更新发布说明.
-2. 运行 `./build.sh`, 确认测试通过.
-3. 运行 `scripts/build_installer.ps1`.
+2. 运行 `./precheckin.sh`; 它会执行 release 构建, 测试和打包.
+3. 合入 main 后运行 `./release.sh v<版本>`.
 4. 在干净的 Windows 10/11 x64 虚拟机上以普通用户安装.
 5. 验证快捷方式, 中英文安装界面, `.vbf` / `.vscn` 关联, 回放和卸载.
 6. 可选: 对 exe 和安装包进行代码签名.

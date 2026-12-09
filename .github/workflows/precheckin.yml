@@ -1,0 +1,79 @@
+name: Pre-checkin
+
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: precheckin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  precheckin:
+    name: Pre-checkin
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: "win64_mingw"
+          tools: "tools_mingw1310"
+          cache: true
+
+      - name: Configure tool paths
+        run: |
+          set -euo pipefail
+          qt="${QT_ROOT_DIR:-}"
+          if [ -z "${qt}" ] || [ ! -d "$(cygpath -u "${qt}")" ]; then
+              echo "QT_ROOT_DIR was not set by the Qt action" >&2
+              exit 1
+          fi
+
+          mingw=""
+          if [ -n "${IQTA_TOOLS:-}" ]; then
+              gpp="$(find "$(cygpath -u "${IQTA_TOOLS}")" -name g++.exe -type f -print -quit)"
+              if [ -n "${gpp}" ]; then
+                  mingw="$(dirname "${gpp}")"
+              fi
+          fi
+          if [ -z "${mingw}" ] && command -v g++.exe >/dev/null 2>&1; then
+              mingw="$(dirname "$(command -v g++.exe)")"
+          fi
+          if [ -z "${mingw}" ]; then
+              echo "MinGW bin directory was not found" >&2
+              exit 1
+          fi
+
+          echo "QT_ROOT=$(cygpath -m "${qt}")" >> "${GITHUB_ENV}"
+          echo "MINGW_BIN=$(cygpath -m "${mingw}")" >> "${GITHUB_ENV}"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build, test and package
+        run: bash scripts/package_release.sh --require-installer
+
+      - name: Upload pre-checkin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vuprs-client-precheck
+          path: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+            build-portable/*.zip
+          retention-days: 7
