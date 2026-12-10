@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       skip_test:
-        description: Build and package without running ctest
+        description: Build without running ctest
+        type: boolean
+        default: false
+      package:
+        description: Also create portable and installer artifacts
         type: boolean
         default: false
       docs_only:
@@ -38,6 +42,7 @@ jobs:
       - name: Show requested options
         run: |
           echo "skip_test=${{ inputs.skip_test }}"
+          echo "package=${{ inputs.package }}"
           echo "docs_only=${{ inputs.docs_only }}"
 
       - name: Verify docs-only change
@@ -97,11 +102,21 @@ jobs:
           echo "MINGW_BIN=$(cygpath -m "${mingw}")" >> "${GITHUB_ENV}"
 
       - name: Install Inno Setup
-        if: ${{ !inputs.docs_only }}
+        if: ${{ !inputs.docs_only && inputs.package }}
         run: choco install innosetup --no-progress -y
 
+      - name: Build and test
+        if: ${{ !inputs.docs_only && !inputs.package }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${{ inputs.skip_test }}" = "true" ]; then
+            args+=(--no-tests)
+          fi
+          bash build.sh "${args[@]}"
+
       - name: Build, test and package
-        if: ${{ !inputs.docs_only }}
+        if: ${{ !inputs.docs_only && inputs.package }}
         run: |
           set -euo pipefail
           args=(--require-installer)
@@ -111,7 +126,7 @@ jobs:
           bash scripts/package_release.sh "${args[@]}"
 
       - name: Upload pre-checkin package
-        if: ${{ !inputs.docs_only }}
+        if: ${{ !inputs.docs_only && inputs.package }}
         uses: actions/upload-artifact@v4
         with:
           name: vuprs-client-precheck

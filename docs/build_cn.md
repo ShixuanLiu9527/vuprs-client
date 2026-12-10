@@ -206,13 +206,14 @@ bash scripts/build_installer.sh --skip-build
 
 ## 预检查
 
-预检查工作流位于 `.github/workflows/precheckin.yml`, 使用与 release 相同的 `scripts/package_release.sh` 完成构建, 测试和打包, 但不会发布 Release. 它按需运行, 不会在每个 Pull Request 上自动运行.
+预检查工作流位于 `.github/workflows/precheckin.yml`, 默认只做构建和测试, 不生成打包产物. 它按需运行, 不会在每个 Pull Request 上自动运行.
 
 在 Git Bash 中触发并等待结果:
 
 ```bash
 ./precheckin.sh
 ./precheckin.sh --skip-test
+./precheckin.sh --package
 ./precheckin.sh --docs-only --push
 ```
 
@@ -223,10 +224,11 @@ bash scripts/build_installer.sh --skip-build
 ```text
 precheckin
 precheckin --skip-test
+precheckin --package
 precheckin --docs-only
 ```
 
-`--docs-only` 会检查相对 main 是否只修改了 `docs/`, 并跳过构建; `--skip-test` 仍然构建和打包, 但跳过 `ctest`.
+`--docs-only` 会检查相对 main 是否只修改了 `docs/`, 并跳过构建; `--skip-test` 仍然构建, 但跳过 `ctest`; `--package` 额外执行 `scripts/package_release.sh` 并上传绿色版和安装包产物.
 
 如需完全在本机执行 release 等价构建:
 

@@ -212,13 +212,14 @@ If `build-portable` or `dist` contains stale output, delete those directories fi
 
 ## Pre-checkin
 
-The pre-checkin workflow is defined in `.github/workflows/precheckin.yml`. It builds, tests and packages the client with the same `scripts/package_release.sh` used by the release workflow, but does not publish a release. It runs on demand, not automatically on every pull request.
+The pre-checkin workflow is defined in `.github/workflows/precheckin.yml`. By default it only builds and tests the client, producing no package artifacts. It runs on demand, not automatically on every pull request.
 
 From Git Bash, trigger the workflow and wait for the result:
 
 ```bash
 ./precheckin.sh
 ./precheckin.sh --skip-test
+./precheckin.sh --package
 ./precheckin.sh --docs-only --push
 ```
 
@@ -229,10 +230,11 @@ A pull request can also be checked by commenting:
 ```text
 precheckin
 precheckin --skip-test
+precheckin --package
 precheckin --docs-only
 ```
 
-`--docs-only` validates that only `docs/` files changed against `main` and skips the build. `--skip-test` still builds and packages but skips `ctest`.
+`--docs-only` validates that only `docs/` files changed against `main` and skips the build. `--skip-test` still builds but skips `ctest`. `--package` additionally runs `scripts/package_release.sh` and uploads the portable/installer artifacts.
 
 For a local release-equivalent build without GitHub, run:
 
