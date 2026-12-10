@@ -217,7 +217,7 @@ bash scripts/build_installer.sh --skip-build
 ./precheckin.sh --docs-only --push
 ```
 
-脚本要求 `gh` 已登录, 且分支已推送到 origin. 运行结果会写入 `Pre-checkin` commit status.
+脚本要求 `gh` 已登录, 且分支已推送到 origin. 运行时会创建 `Pre-checkin` Check Run, 在 Pull Request 的 Checks 页面可以看到进度和结果.
 
 也可以在 Pull Request 中评论:
 

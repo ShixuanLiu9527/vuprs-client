@@ -223,7 +223,7 @@ From Git Bash, trigger the workflow and wait for the result:
 ./precheckin.sh --docs-only --push
 ```
 
-The script requires an authenticated `gh` and the branch must already exist on origin. It reports the `Pre-checkin` commit status.
+The script requires an authenticated `gh` and the branch must already exist on origin. It creates a `Pre-checkin` GitHub Check Run so progress and the final result are visible in the pull request Checks view.
 
 A pull request can also be checked by commenting:
 
