@@ -204,15 +204,38 @@ bash scripts/build_installer.sh --skip-build
 
 如果 `build-portable` 或 `dist` 里还有旧产物, 可以先删除, 或谨慎使用 `--skip-build` / `--skip-portable`.
 
-## 本地预检查
+## 预检查
 
-在 Git Bash 中执行与 release 相同的构建, 测试和打包:
+预检查工作流位于 `.github/workflows/precheckin.yml`, 使用与 release 相同的 `scripts/package_release.sh` 完成构建, 测试和打包, 但不会发布 Release. 它按需运行, 不会在每个 Pull Request 上自动运行.
+
+在 Git Bash 中触发并等待结果:
 
 ```bash
 ./precheckin.sh
+./precheckin.sh --skip-test
+./precheckin.sh --docs-only --push
 ```
 
-该脚本调用 `scripts/package_release.sh`, 内部使用 `build.sh` (Release 构建 + `ctest`), 生成绿色版 zip, 并在安装了 Inno Setup 时生成安装包. 使用 `--require-installer` 可以将缺少 `ISCC.exe` 作为硬失败. GitHub workflow 也复用同一个 package 脚本, 因此本地预检查和 CI 不会出现两套逻辑. Pull Request 还会运行 `.github/workflows/precheckin.yml`, 在 Windows runner 上执行相同的构建, 测试和打包.
+脚本要求 `gh` 已登录, 且分支已推送到 origin. 运行结果会写入 `Pre-checkin` commit status.
+
+也可以在 Pull Request 中评论:
+
+```text
+precheckin
+precheckin --skip-test
+precheckin --docs-only
+```
+
+`--docs-only` 会检查相对 main 是否只修改了 `docs/`, 并跳过构建; `--skip-test` 仍然构建和打包, 但跳过 `ctest`.
+
+如需完全在本机执行 release 等价构建:
+
+```bash
+bash scripts/package_release.sh
+bash scripts/package_release.sh --require-installer
+```
+
+`package_release.sh` 调用 `build.sh` (Release 构建 + `ctest`), 生成绿色版 zip, 并在安装了 Inno Setup 时生成安装包. 使用 `--require-installer` 可以将缺少 `ISCC.exe` 作为硬失败.
 
 ## 自动发布 GitHub Release
 
@@ -247,7 +270,7 @@ CI 固定使用 Qt **6.8.3**, 这是 Qt 在线仓库当前可下载的 6.8 LTS �
 git checkout main
 git pull --rebase
 
-# 2. 执行与 release 相同的本地构建和测试
+# 2. 触发预检查构建, 测试和打包
 ./precheckin.sh
 
 # 3. 打标签并推送发布
@@ -318,7 +341,7 @@ Release 附件:
 ## 发布检查清单
 
 1. 修改 `project(... VERSION ...)` 并更新发布说明.
-2. 运行 `./precheckin.sh`; 它会执行 release 构建, 测试和打包.
+2. 运行 `./precheckin.sh`; 它会触发预检查构建, 测试和打包.
 3. 合入 main 后运行 `./release.sh v<版本>`.
 4. 在干净的 Windows 10/11 x64 虚拟机上以普通用户安装.
 5. 验证快捷方式, 中英文安装界面, `.vbf` / `.vscn` 关联, 回放和卸载.
