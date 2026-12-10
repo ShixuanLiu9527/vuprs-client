@@ -210,15 +210,38 @@ bash scripts/build_installer.sh --skip-build
 
 If `build-portable` or `dist` contains stale output, delete those directories first or use `--skip-build`/`--skip-portable` carefully.
 
-## Local Pre-checkin
+## Pre-checkin
 
-Run the release-equivalent build, tests and packaging from Git Bash:
+The pre-checkin workflow is defined in `.github/workflows/precheckin.yml`. It builds, tests and packages the client with the same `scripts/package_release.sh` used by the release workflow, but does not publish a release. It runs on demand, not automatically on every pull request.
+
+From Git Bash, trigger the workflow and wait for the result:
 
 ```bash
 ./precheckin.sh
+./precheckin.sh --skip-test
+./precheckin.sh --docs-only --push
 ```
 
-This calls `scripts/package_release.sh`, which uses `build.sh` (Release build + `ctest`), creates the portable zip and builds the installer when Inno Setup is installed. Use `--require-installer` to make a missing ISCC.exe a hard failure. The same package script is used by the GitHub workflows, so local pre-checkin and CI cannot drift apart. Pull requests also run `.github/workflows/precheckin.yml`, which performs the same build, tests and packaging on a Windows runner.
+The script requires an authenticated `gh` and the branch must already exist on origin. It reports the `Pre-checkin` commit status.
+
+A pull request can also be checked by commenting:
+
+```text
+precheckin
+precheckin --skip-test
+precheckin --docs-only
+```
+
+`--docs-only` validates that only `docs/` files changed against `main` and skips the build. `--skip-test` still builds and packages but skips `ctest`.
+
+For a local release-equivalent build without GitHub, run:
+
+```bash
+bash scripts/package_release.sh
+bash scripts/package_release.sh --require-installer
+```
+
+`package_release.sh` calls `build.sh` (Release build + `ctest`), creates the portable zip and builds the installer when Inno Setup is installed. Use `--require-installer` to make a missing ISCC.exe a hard failure.
 
 ## Automated GitHub Release
 
@@ -253,7 +276,7 @@ CI pins Qt **6.8.3**, the latest 6.8 LTS patch available in Qt's online reposito
 git checkout main
 git pull --rebase
 
-# 2. Run the local release-equivalent build and tests
+# 2. Trigger the pre-checkin build, tests and packaging
 ./precheckin.sh
 
 # 3. Tag and push the release
@@ -334,7 +357,7 @@ The workflow currently does not sign the executable or installer. Add a certific
 ## Release Checklist
 
 1. Update `project(... VERSION ...)` and release notes.
-2. Run `./precheckin.sh`; it performs the release build, tests and packaging.
+2. Run `./precheckin.sh`; it triggers the pre-checkin build, tests and packaging.
 3. Run `./release.sh v<version>` after merging to main.
 4. Install on a clean Windows 10/11 x64 VM as a normal user.
 5. Verify shortcuts, Chinese/English installer UI, `.vbf`/`.vscn` associations, playback and uninstall.

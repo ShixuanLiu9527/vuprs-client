@@ -20,6 +20,7 @@ BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 PORTABLE_DIR="${PORTABLE_DIR:-${ROOT_DIR}/build-portable}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
 SKIP_BUILD=0
+SKIP_TESTS=0
 SKIP_INSTALLER=0
 REQUIRE_INSTALLER=0
 CLEAN=0
@@ -34,6 +35,7 @@ Options:
   --portable-dir DIR    Portable output directory (default: build-portable)
   --dist-dir DIR        Installer/checksum output directory (default: dist)
   --skip-build          Reuse the current executable
+  --skip-tests          Build without running ctest
   --skip-installer      Do not create the Inno Setup installer
   --require-installer   Fail when Inno Setup is not installed
   --clean               Remove the build directory before configuring
@@ -60,6 +62,10 @@ while [ $# -gt 0 ]; do
             ;;
         --skip-build)
             SKIP_BUILD=1
+            shift
+            ;;
+        --skip-tests)
+            SKIP_TESTS=1
             shift
             ;;
         --skip-installer)
@@ -105,6 +111,9 @@ if [ "${SKIP_BUILD}" -eq 0 ]; then
     build_args=()
     if [ "${CLEAN}" -eq 1 ]; then
         build_args+=(--clean)
+    fi
+    if [ "${SKIP_TESTS}" -eq 1 ]; then
+        build_args+=(--no-tests)
     fi
     BUILD_DIR="${BUILD_DIR}" bash "${ROOT_DIR}/build.sh" "${build_args[@]}"
 fi

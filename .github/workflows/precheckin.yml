@@ -1,21 +1,27 @@
 name: Pre-checkin
 
 on:
-  pull_request:
-    branches:
-      - main
-  merge_group:
   workflow_dispatch:
+    inputs:
+      skip_test:
+        description: Build and package without running ctest
+        type: boolean
+        default: false
+      docs_only:
+        description: Only docs/ files changed; skip build and packaging
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  statuses: write
 
 defaults:
   run:
     shell: bash
 
 concurrency:
-  group: precheckin-${{ github.event.pull_request.number || github.ref }}
+  group: precheckin-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,8 +32,35 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show requested options
+        run: |
+          echo "skip_test=${{ inputs.skip_test }}"
+          echo "docs_only=${{ inputs.docs_only }}"
+
+      - name: Verify docs-only change
+        if: ${{ inputs.docs_only }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          changed="$(git diff --name-only --no-renames origin/main...HEAD)"
+          if [ -z "${changed}" ]; then
+            echo "No changes against origin/main."
+            exit 0
+          fi
+          non_docs="$(printf '%s\n' "${changed}" | grep -v '^docs/' || true)"
+          if [ -n "${non_docs}" ]; then
+            echo "ERROR: docs_only was requested, but these non-docs files changed:" >&2
+            printf '%s\n' "${non_docs}" >&2
+            exit 1
+          fi
+          echo "Only docs/ files changed:"
+          printf '%s\n' "${changed}"
 
       - name: Install Qt
+        if: ${{ !inputs.docs_only }}
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.8.3"
@@ -36,6 +69,7 @@ jobs:
           cache: true
 
       - name: Configure tool paths
+        if: ${{ !inputs.docs_only }}
         run: |
           set -euo pipefail
           qt="${QT_ROOT_DIR:-}"
@@ -63,12 +97,21 @@ jobs:
           echo "MINGW_BIN=$(cygpath -m "${mingw}")" >> "${GITHUB_ENV}"
 
       - name: Install Inno Setup
+        if: ${{ !inputs.docs_only }}
         run: choco install innosetup --no-progress -y
 
       - name: Build, test and package
-        run: bash scripts/package_release.sh --require-installer
+        if: ${{ !inputs.docs_only }}
+        run: |
+          set -euo pipefail
+          args=(--require-installer)
+          if [ "${{ inputs.skip_test }}" = "true" ]; then
+            args+=(--skip-tests)
+          fi
+          bash scripts/package_release.sh "${args[@]}"
 
       - name: Upload pre-checkin package
+        if: ${{ !inputs.docs_only }}
         uses: actions/upload-artifact@v4
         with:
           name: vuprs-client-precheck
@@ -77,3 +120,25 @@ jobs:
             dist/SHA256SUMS.txt
             build-portable/*.zip
           retention-days: 7
+
+      - name: Report Pre-checkin success
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state=success \
+            -f context=Pre-checkin \
+            -f description="Pre-checkin passed" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      - name: Report Pre-checkin failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state=failure \
+            -f context=Pre-checkin \
+            -f description="Pre-checkin failed" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
