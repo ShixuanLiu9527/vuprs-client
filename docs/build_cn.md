@@ -217,7 +217,9 @@ bash scripts/build_installer.sh --skip-build
 ./precheckin.sh --docs-only --push
 ```
 
-脚本要求 `gh` 已登录, 且分支已推送到 origin. 运行时会创建 `Pre-checkin` Check Run, 在 Pull Request 的 Checks 页面可以看到进度和结果.
+脚本要求 `gh` 已登录, 且分支已推送到 origin. 工作流会在被测 commit 上发布 `Pre-checkin` commit status, 在 Pull Request 的 Checks 页面可以看到进度和结果; 同时创建 `Pre-checkin (details)` Check Run 链接到同一次运行.
+
+`main` 分支上启用了名为 `Require Pre-checkin` 的 ruleset, 要求 `Pre-checkin` 状态通过后才能合入. 预检查按需运行: 推送新 commit 后, 需要针对该 commit 重新触发预检查. 在状态通过之前, PR 会显示等待检查并阻止合入.
 
 也可以在 Pull Request 中评论:
 
@@ -280,7 +282,7 @@ CI 固定使用 Qt **6.8.3**, 这是 Qt 在线仓库当前可下载的 6.8 LTS �
 git checkout main
 git pull --rebase
 
-# 2. 触发预检查构建, 测试和打包
+# 2. 触发预检查构建和测试 (打包请加 --package)
 ./precheckin.sh
 
 # 3. 打标签并推送发布
@@ -351,7 +353,7 @@ Release 附件:
 ## 发布检查清单
 
 1. 修改 `project(... VERSION ...)` 并更新发布说明.
-2. 运行 `./precheckin.sh`; 它会触发预检查构建, 测试和打包.
+2. 运行 `./precheckin.sh`; 它会触发预检查构建和测试, 加 `--package` 可同时打包.
 3. 合入 main 后运行 `./release.sh v<版本>`.
 4. 在干净的 Windows 10/11 x64 虚拟机上以普通用户安装.
 5. 验证快捷方式, 中英文安装界面, `.vbf` / `.vscn` 关联, 回放和卸载.
