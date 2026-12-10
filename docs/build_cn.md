@@ -230,6 +230,14 @@ precheckin --docs-only
 
 `--docs-only` 会检查相对 main 是否只修改了 `docs/`, 并跳过构建; `--skip-test` 仍然构建, 但跳过 `ctest`; `--package` 额外执行 `scripts/package_release.sh` 并上传绿色版和安装包产物.
 
+| 参数 | 构建 | ctest | 打包/artifact |
+| :--- | :---: | :---: | :---: |
+| 无 | 是 | 是 | 否 |
+| `--skip-test` | 是 | 否 | 否 |
+| `--package` | 是 | 是 | 是 |
+| `--package --skip-test` | 是 | 否 | 是 |
+| `--docs-only` | 否 | 否 | 否 |
+
 如需完全在本机执行 release 等价构建:
 
 ```bash

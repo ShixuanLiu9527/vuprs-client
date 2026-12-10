@@ -236,6 +236,14 @@ precheckin --docs-only
 
 `--docs-only` validates that only `docs/` files changed against `main` and skips the build. `--skip-test` still builds but skips `ctest`. `--package` additionally runs `scripts/package_release.sh` and uploads the portable/installer artifacts.
 
+| Option | Build | ctest | Package/artifact |
+| :--- | :---: | :---: | :---: |
+| none | yes | yes | no |
+| `--skip-test` | yes | no | no |
+| `--package` | yes | yes | yes |
+| `--package --skip-test` | yes | no | yes |
+| `--docs-only` | no | no | no |
+
 For a local release-equivalent build without GitHub, run:
 
 ```bash
