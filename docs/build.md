@@ -223,7 +223,9 @@ From Git Bash, trigger the workflow and wait for the result:
 ./precheckin.sh --docs-only --push
 ```
 
-The script requires an authenticated `gh` and the branch must already exist on origin. It reports the `Pre-checkin` commit status.
+The script requires an authenticated `gh` and the branch must already exist on origin. The workflow publishes a `Pre-checkin` commit status on the tested commit, so progress and the final result are visible in the pull request Checks view. It also creates a `Pre-checkin (details)` Check Run that links to the same workflow run.
+
+The active repository ruleset `Require Pre-checkin` requires that `Pre-checkin` status to pass before a pull request can merge into `main`. Runs are on demand: after pushing a new commit, trigger a run for that exact commit. Until the status succeeds, GitHub shows the check as pending or expected and the pull request cannot merge.
 
 A pull request can also be checked by commenting:
 
@@ -235,6 +237,14 @@ precheckin --docs-only
 ```
 
 `--docs-only` validates that only `docs/` files changed against `main` and skips the build. `--skip-test` still builds but skips `ctest`. `--package` additionally runs `scripts/package_release.sh` and uploads the portable/installer artifacts.
+
+| Option | Build | ctest | Package/artifact |
+| :--- | :---: | :---: | :---: |
+| none | yes | yes | no |
+| `--skip-test` | yes | no | no |
+| `--package` | yes | yes | yes |
+| `--package --skip-test` | yes | no | yes |
+| `--docs-only` | no | no | no |
 
 For a local release-equivalent build without GitHub, run:
 
@@ -278,7 +288,7 @@ CI pins Qt **6.8.3**, the latest 6.8 LTS patch available in Qt's online reposito
 git checkout main
 git pull --rebase
 
-# 2. Trigger the pre-checkin build, tests and packaging
+# 2. Trigger the pre-checkin build and tests (add --package for packaging)
 ./precheckin.sh
 
 # 3. Tag and push the release
@@ -359,7 +369,7 @@ The workflow currently does not sign the executable or installer. Add a certific
 ## Release Checklist
 
 1. Update `project(... VERSION ...)` and release notes.
-2. Run `./precheckin.sh`; it triggers the pre-checkin build, tests and packaging.
+2. Run `./precheckin.sh`; it triggers the pre-checkin build and tests. Add `--package` to include packaging.
 3. Run `./release.sh v<version>` after merging to main.
 4. Install on a clean Windows 10/11 x64 VM as a normal user.
 5. Verify shortcuts, Chinese/English installer UI, `.vbf`/`.vscn` associations, playback and uninstall.
